@@ -114,11 +114,11 @@ def neighbors_in_radius(
     entries: Iterable[StateTableEntry],
     radius: float,
 ) -> list[StateTableEntry]:
-    """Return entries for other drones within *radius*."""
+    """Return entries for other live drones within *radius*."""
     own_position = position_of(own_state)
     neighbors: list[StateTableEntry] = []
     for entry in entries:
-        if entry.drone_id == own_state.drone_id:
+        if entry.drone_id == own_state.drone_id or not entry.alive:
             continue
         if own_position.distance_to(position_of(entry)) <= radius:
             neighbors.append(entry)

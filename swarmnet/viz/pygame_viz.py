@@ -18,12 +18,18 @@ import pygame
 import zmq
 
 from swarmnet.comms.serializer import decode, encode
-from swarmnet.core.config import BASE_PORT, FPS, WORLD_HEIGHT, WORLD_WIDTH
+from swarmnet.core.config import (
+    BASE_PORT,
+    FPS,
+    GOSSIP_ENTRY_TIMEOUT_MS,
+    WORLD_HEIGHT,
+    WORLD_WIDTH,
+)
 from swarmnet.flocking.formation import formation_target
 from swarmnet.flocking.reynolds import FlockingConfig, Vector2D
 
 PANEL_WIDTH = 260
-STALE_AFTER_SECONDS = 3.0
+STALE_AFTER_SECONDS = GOSSIP_ENTRY_TIMEOUT_MS / 1000.0
 
 BACKGROUND = (18, 24, 33)
 PANEL = (28, 35, 46)
@@ -51,6 +57,7 @@ class DroneSnapshot:
     battery: float
     leader_id: int | None
     last_seen: float
+    alive: bool = True
 
     @classmethod
     def from_message(cls, msg: dict[str, Any]) -> DroneSnapshot:
@@ -67,6 +74,7 @@ class DroneSnapshot:
             battery=float(msg["battery"]),
             leader_id=int(leader_id) if leader_id is not None else None,
             last_seen=time.time(),
+            alive=bool(msg.get("alive", True)),
         )
 
 
@@ -85,6 +93,8 @@ class PygameVisualizer:
         self.running = True
         self.flocking = FlockingConfig()
         self.active_slider: str | None = None
+        self._synced_term: int | None = None
+        self._last_local_control: float = 0.0
 
         self._ctx = zmq.Context()
         self._poller = zmq.Poller()
@@ -136,6 +146,20 @@ class PygameVisualizer:
             if msg.get("type") == "state_broadcast":
                 snapshot = DroneSnapshot.from_message(msg)
                 self.snapshots[snapshot.drone_id] = snapshot
+                if (
+                    snapshot.alive
+                    and snapshot.raft_state == "leader"
+                    and (
+                        snapshot.term != self._synced_term
+                        or time.monotonic() - self._last_local_control > 0.3
+                    )
+                ):
+                    if isinstance(msg.get("formation_shape"), str):
+                        self.formation_shape = msg["formation_shape"]
+                    waypoint = msg.get("waypoint")
+                    if isinstance(waypoint, list) and len(waypoint) == 2:
+                        self.waypoint = Vector2D(float(waypoint[0]), float(waypoint[1]))
+                    self._synced_term = snapshot.term
 
     def _handle_events(self) -> None:
         """Handle Pygame input events."""
@@ -182,6 +206,7 @@ class PygameVisualizer:
 
     def _move_waypoint(self, dx: float, dy: float) -> None:
         """Move the local target and ask the leader to replicate it."""
+        self._last_local_control = time.monotonic()
         self.waypoint = Vector2D(
             min(max(self.waypoint.x + dx, 0.0), WORLD_WIDTH),
             min(max(self.waypoint.y + dy, 0.0), WORLD_HEIGHT),
@@ -198,6 +223,7 @@ class PygameVisualizer:
 
     def _set_formation(self, shape: str) -> None:
         """Set formation shape through the current leader."""
+        self._last_local_control = time.monotonic()
         self.formation_shape = shape
         self._send_control(
             {"type": "control", "command": "set_formation", "shape": shape},
@@ -234,9 +260,22 @@ class PygameVisualizer:
             except zmq.ZMQError:
                 pass
 
+    def _is_stale(self, snapshot: DroneSnapshot, now: float | None = None) -> bool:
+        """Return True if a snapshot has expired or reported dead."""
+        current = time.time() if now is None else now
+        return (not snapshot.alive) or (current - snapshot.last_seen > STALE_AFTER_SECONDS)
+
+    def _live_snapshots(self, now: float | None = None) -> list[DroneSnapshot]:
+        """Return currently live snapshots sorted by drone ID."""
+        current = time.time() if now is None else now
+        return sorted(
+            (s for s in self.snapshots.values() if not self._is_stale(s, current)),
+            key=lambda s: s.drone_id,
+        )
+
     def _leader_id(self) -> int | None:
-        """Return the current leader ID from snapshots, if known."""
-        for snapshot in self.snapshots.values():
+        """Return the current live leader ID from snapshots, if known."""
+        for snapshot in self._live_snapshots():
             if snapshot.raft_state == "leader":
                 return snapshot.drone_id
         return None
@@ -267,11 +306,13 @@ class PygameVisualizer:
         pygame.draw.line(self.screen, TARGET, (point[0], point[1] - 12), (point[0], point[1] + 12), 2)
 
     def _draw_formation_overlay(self) -> None:
-        for drone_id in range(self.n_total):
+        live = self._live_snapshots()
+        slot_count = len(live) if live else self.n_total
+        for slot_index in range(slot_count):
             target = formation_target(
                 self.waypoint,
-                drone_id,
-                self.n_total,
+                slot_index,
+                slot_count,
                 self.formation_shape,
             )
             pygame.draw.circle(
@@ -284,10 +325,18 @@ class PygameVisualizer:
 
     def _draw_drones(self) -> None:
         now = time.time()
-        for snapshot in self.snapshots.values():
-            stale = now - snapshot.last_seen > STALE_AFTER_SECONDS
-            color = self._drone_color(snapshot, stale)
+        snapshots = sorted(
+            self.snapshots.values(),
+            key=lambda s: (not self._is_stale(s, now), s.drone_id),
+        )
+        for snapshot in snapshots:
+            stale = self._is_stale(snapshot, now)
             pos = (round(snapshot.x), round(snapshot.y))
+            if stale:
+                self._draw_stale_drone(snapshot, pos)
+                continue
+
+            color = self._drone_color(snapshot, False)
             pygame.draw.circle(self.screen, color, pos, 10)
             if snapshot.raft_state == "leader":
                 pygame.draw.circle(self.screen, LEADER, pos, 15, 2)
@@ -298,6 +347,22 @@ class PygameVisualizer:
                 label = f"{snapshot.drone_id} {snapshot.battery:.0f}%"
                 self._draw_text(label, (pos[0] + 13, pos[1] - 10), TEXT, self.small_font)
 
+    def _draw_stale_drone(
+        self, snapshot: DroneSnapshot, pos: tuple[int, int]
+    ) -> None:
+        """Render a stale/dead drone faded and without active member markers."""
+        faded = pygame.Surface((24, 24), pygame.SRCALPHA)
+        pygame.draw.circle(faded, (*MUTED, 70), (12, 12), 9)
+        pygame.draw.circle(faded, (*MUTED, 110), (12, 12), 9, 1)
+        self.screen.blit(faded, (pos[0] - 12, pos[1] - 12))
+        if self.show_labels:
+            self._draw_text(
+                f"{snapshot.drone_id} (stale)",
+                (pos[0] + 13, pos[1] - 10),
+                GRID,
+                self.small_font,
+            )
+
     def _draw_velocity(self, snapshot: DroneSnapshot, color: tuple[int, int, int]) -> None:
         start = (round(snapshot.x), round(snapshot.y))
         end = (
@@ -307,7 +372,7 @@ class PygameVisualizer:
         pygame.draw.line(self.screen, color, start, end, 2)
 
     def _draw_convex_hull(self) -> None:
-        points = [(snapshot.x, snapshot.y) for snapshot in self.snapshots.values()]
+        points = [(snapshot.x, snapshot.y) for snapshot in self._live_snapshots()]
         hull = convex_hull(points)
         if len(hull) >= 3:
             pygame.draw.lines(
@@ -322,7 +387,7 @@ class PygameVisualizer:
         panel_rect = pygame.Rect(WORLD_WIDTH, 0, PANEL_WIDTH, WORLD_HEIGHT)
         pygame.draw.rect(self.screen, PANEL, panel_rect)
         leader = self._leader_id()
-        live = len(self.snapshots)
+        live = len(self._live_snapshots())
         self._draw_text("SwarmNet", (WORLD_WIDTH + 18, 18), TEXT, self.font)
         self._draw_text(f"leader: {leader if leader is not None else '?'}", (WORLD_WIDTH + 18, 50), MUTED, self.font)
         self._draw_text(f"nodes: {live}/{self.n_total}", (WORLD_WIDTH + 18, 75), MUTED, self.font)

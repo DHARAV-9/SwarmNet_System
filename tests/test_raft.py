@@ -28,6 +28,11 @@ from swarmnet.consensus.heartbeat import (
 )
 from swarmnet.consensus.log import LogEntry, RaftLog
 from swarmnet.consensus.raft import RaftStateMachine
+from swarmnet.core.config import (
+    ELECTION_TIMEOUT_MAX_MS,
+    ELECTION_TIMEOUT_MIN_MS,
+    HEARTBEAT_INTERVAL_MS,
+)
 from swarmnet.core.state import DroneState
 
 
@@ -538,3 +543,62 @@ class TestRaftLog:
         assert restored.index == 1
         assert restored.term == 1
         assert restored.command == "CMD1"
+
+    def test_heartbeat_sends_missing_entries_to_lagging_follower(self):
+        state = make_state(0, n=3)
+        messenger = make_messenger(0, n=3)
+        state.become_candidate()
+        state.votes_received = {0, 1}
+        state.become_leader()
+        state.log = [
+            {"index": 1, "term": 1, "command": "WAYPOINT 200.00 150.00 circle", "committed": True}
+        ]
+        state.commit_index = 1
+        state.next_index[1] = 1  # Follower 1 is missing entry 1
+        state.next_index[2] = 2  # Follower 2 is caught up
+
+        send_heartbeat(state, messenger)
+
+        hbs = {m["entries"][0]["index"] if m["entries"] else 0 for m in messenger.get_sent_of_type("append_entries")}
+        assert hbs == {0, 1}
+
+    def test_voted_for_resets_on_higher_term_and_persists_same_term(self):
+        state = make_state(1, n=3)
+        state.become_candidate()
+        assert state.voted_for == 1
+        assert state.current_term == 1
+
+        # Stepping down on AppendEntries in the same term preserves voted_for
+        messenger = make_messenger(1, n=3)
+        handle_append_entries(
+            {
+                "type": "append_entries",
+                "term": 1,
+                "leader_id": 0,
+                "prev_log_index": 0,
+                "prev_log_term": 0,
+                "entries": [],
+                "leader_commit": 0,
+            },
+            state,
+            messenger,
+        )
+        assert state.raft_state == "follower"
+        assert state.voted_for == 1
+
+        # Seeing a higher term resets voted_for so this node can vote in the new term
+        state.become_follower(2)
+        assert state.voted_for is None
+        assert state.current_term == 2
+
+    def test_election_timeout_exceeds_multiple_heartbeat_intervals(self):
+        assert ELECTION_TIMEOUT_MIN_MS >= HEARTBEAT_INTERVAL_MS * 3
+        assert ELECTION_TIMEOUT_MAX_MS > ELECTION_TIMEOUT_MIN_MS
+
+        state = make_state(1, n=3)
+        messenger = make_messenger(1, n=3)
+        raft = RaftStateMachine(state, messenger, n_total=3, seed=42)
+        # Missing one heartbeat (~2 * HEARTBEAT_INTERVAL_MS) must not trigger election
+        state.last_heartbeat = time.monotonic() - (HEARTBEAT_INTERVAL_MS * 2) / 1000.0
+        raft.tick(messages=[])
+        assert state.raft_state == "follower"

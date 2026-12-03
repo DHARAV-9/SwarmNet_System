@@ -83,10 +83,12 @@ class DroneState:
         self.votes_received = set()
 
     def become_follower(self, term: int) -> None:
-        """Transition to follower for *term*, resetting election state."""
+        """Transition to follower for *term*, resetting voted_for on higher term."""
+        if term > self.current_term:
+            self.voted_for = None
         self.raft_state = "follower"
         self.current_term = term
-        self.reset_election_state()
+        self.votes_received = set()
         self.last_heartbeat = time.monotonic()
 
     def become_candidate(self) -> None:
@@ -126,4 +128,5 @@ class DroneState:
             "battery": self.battery,
             "leader_id": self.leader_id,
             "task": self.task,
+            "alive": self.alive,
         }

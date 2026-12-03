@@ -8,7 +8,7 @@ merged using last-writer-wins timestamps, matching the Phase 2 TRD merge rule.
 from __future__ import annotations
 
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any, Iterable, Mapping
 
 from swarmnet.core.state import DroneState
@@ -28,6 +28,7 @@ class StateTableEntry:
     raft_state: str
     term: int
     timestamp: float
+    alive: bool = True
 
     @classmethod
     def from_drone_state(
@@ -47,6 +48,7 @@ class StateTableEntry:
             raft_state=state.raft_state,
             term=int(state.current_term),
             timestamp=time.time() if timestamp is None else float(timestamp),
+            alive=bool(state.alive),
         )
 
     @classmethod
@@ -63,6 +65,7 @@ class StateTableEntry:
             raft_state=str(data["raft_state"]),
             term=int(data["term"]),
             timestamp=float(data["timestamp"]),
+            alive=bool(data.get("alive", True)),
         )
 
     def to_dict(self) -> dict[str, Any]:
@@ -78,6 +81,7 @@ class StateTableEntry:
             "raft_state": self.raft_state,
             "term": self.term,
             "timestamp": self.timestamp,
+            "alive": self.alive,
         }
 
 
@@ -141,6 +145,23 @@ class GossipStateTable:
     def known_ids(self) -> set[int]:
         """Return all drone IDs currently known to this table."""
         return set(self.entries)
+
+    def alive_entries(self) -> list[StateTableEntry]:
+        """Return entries for drones currently considered alive."""
+        return [entry for entry in self.entries.values() if entry.alive]
+
+    def alive_ids(self) -> set[int]:
+        """Return IDs for drones currently considered alive."""
+        return {entry.drone_id for entry in self.entries.values() if entry.alive}
+
+    def expire_stale(self, now: float, timeout_s: float) -> list[int]:
+        """Mark entries not refreshed within *timeout_s* as dead."""
+        expired: list[int] = []
+        for drone_id, entry in list(self.entries.items()):
+            if entry.alive and (now - entry.timestamp) > timeout_s:
+                self.entries[drone_id] = replace(entry, alive=False)
+                expired.append(drone_id)
+        return expired
 
     def has_converged(
         self,

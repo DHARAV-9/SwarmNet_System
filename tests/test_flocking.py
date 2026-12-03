@@ -10,6 +10,7 @@ from swarmnet.flocking.reynolds import (
     alignment_force,
     cohesion_force,
     compute_next_state,
+    neighbors_in_radius,
     separation_force,
 )
 from swarmnet.gossip.state_table import StateTableEntry
@@ -21,6 +22,7 @@ def make_entry(
     y: float,
     vx: float = 0.0,
     vy: float = 0.0,
+    alive: bool = True,
 ) -> StateTableEntry:
     """Build a table entry for flocking tests."""
     return StateTableEntry(
@@ -34,6 +36,7 @@ def make_entry(
         raft_state="follower",
         term=1,
         timestamp=1.0,
+        alive=alive,
     )
 
 
@@ -109,3 +112,47 @@ def test_v_formation_keeps_leader_at_waypoint():
 
     assert formation_target(waypoint, 0, n_total=5, shape="v") == waypoint
     assert formation_target(waypoint, 1, n_total=5, shape="v").y > waypoint.y
+
+
+def test_dead_entries_are_excluded_from_neighbors_and_flocking_forces():
+    state = DroneState(drone_id=0, x=0.0, y=0.0, vx=0.0, vy=0.0)
+    dead_close = make_entry(1, 5.0, 0.0, vx=3.0, vy=0.0, alive=False)
+    live_far = make_entry(2, 50.0, 0.0, vx=0.0, vy=2.0, alive=True)
+
+    neighbors = neighbors_in_radius(state, [dead_close, live_far], radius=100.0)
+    assert [n.drone_id for n in neighbors] == [2]
+
+    step = compute_next_state(
+        state,
+        known_entries=[dead_close],
+        target=Vector2D(100.0, 0.0),
+        config=FlockingConfig(w_sep=1.5, w_ali=1.0, w_coh=1.0, w_way=2.0),
+        dt_ticks=1.0,
+    )
+    assert step.separation == Vector2D(0.0, 0.0)
+    assert step.alignment == Vector2D(0.0, 0.0)
+    assert step.cohesion == Vector2D(0.0, 0.0)
+
+
+def test_formation_target_recomputes_slots_for_alive_drones():
+    waypoint = Vector2D(400.0, 300.0)
+    alive_ids = [0, 2, 4]
+    targets = [
+        formation_target(
+            waypoint,
+            drone_id,
+            n_total=5,
+            shape="circle",
+            alive_ids=alive_ids,
+        )
+        for drone_id in alive_ids
+    ]
+
+    # Should produce 3 distinct evenly spaced slots around the circle, not 5
+    angles = sorted(math.atan2(t.y - waypoint.y, t.x - waypoint.x) for t in targets)
+    diffs = [
+        (angles[(i + 1) % 3] - angles[i]) % (2 * math.pi)
+        for i in range(3)
+    ]
+    for diff in diffs:
+        assert math.isclose(diff, 2 * math.pi / 3, rel_tol=1e-6)

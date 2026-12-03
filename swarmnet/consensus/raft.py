@@ -55,11 +55,21 @@ class RaftStateMachine:
         messenger: Messenger,
         n_total: int,
         seed: int | None = None,
+        heartbeat_interval_ms: int = HEARTBEAT_INTERVAL_MS,
+        election_timeout_min_ms: int = ELECTION_TIMEOUT_MIN_MS,
+        election_timeout_max_ms: int = ELECTION_TIMEOUT_MAX_MS,
     ) -> None:
         self.state = state
         self.messenger = messenger
         self.n_total = n_total
         self._rng = random.Random(seed)
+        self.heartbeat_interval_ms = heartbeat_interval_ms
+        self.election_timeout_min_ms = max(
+            election_timeout_min_ms, heartbeat_interval_ms * 3
+        )
+        self.election_timeout_max_ms = max(
+            election_timeout_max_ms, self.election_timeout_min_ms
+        )
 
         # Timestamps (monotonic seconds)
         self._election_timeout = self._new_election_timeout()
@@ -207,7 +217,7 @@ class RaftStateMachine:
     def _leader_tick(self, now: float) -> None:
         """Send periodic heartbeats."""
         elapsed_ms = (now - self._last_heartbeat_sent) * 1000
-        if elapsed_ms >= HEARTBEAT_INTERVAL_MS:
+        if elapsed_ms >= self.heartbeat_interval_ms:
             send_heartbeat(self.state, self.messenger)
             self._last_heartbeat_sent = now
 
@@ -218,5 +228,5 @@ class RaftStateMachine:
     def _new_election_timeout(self) -> float:
         """Return a random election timeout in ms within the configured range."""
         return self._rng.uniform(
-            ELECTION_TIMEOUT_MIN_MS, ELECTION_TIMEOUT_MAX_MS
+            self.election_timeout_min_ms, self.election_timeout_max_ms
         )

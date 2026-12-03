@@ -6,7 +6,11 @@ import time
 from typing import Iterable
 
 from swarmnet.comms.messenger import Messenger
-from swarmnet.core.config import GOSSIP_FANOUT, GOSSIP_INTERVAL_MS
+from swarmnet.core.config import (
+    GOSSIP_ENTRY_TIMEOUT_MS,
+    GOSSIP_FANOUT,
+    GOSSIP_INTERVAL_MS,
+)
 from swarmnet.core.state import DroneState
 from swarmnet.gossip.state_table import GossipStateTable
 from swarmnet.metrics.collector import MetricsCollector
@@ -24,18 +28,22 @@ class GossipAgent:
         metrics: MetricsCollector | None = None,
         interval_ms: int = GOSSIP_INTERVAL_MS,
         fanout: int = GOSSIP_FANOUT,
+        entry_timeout_ms: int = GOSSIP_ENTRY_TIMEOUT_MS,
         seed: int | None = None,
     ) -> None:
         if interval_ms <= 0:
             raise ValueError("interval_ms must be positive")
         if fanout < 0:
             raise ValueError("fanout must be non-negative")
+        if entry_timeout_ms <= 0:
+            raise ValueError("entry_timeout_ms must be positive")
 
         self.state = state
         self.messenger = messenger
         self.metrics = metrics
         self.interval_ms = interval_ms
         self.fanout = fanout
+        self.entry_timeout_s = entry_timeout_ms / 1000.0
         self.state_table = GossipStateTable()
         self.state_table.upsert_local_state(state)
 
@@ -47,8 +55,13 @@ class GossipAgent:
 
     @property
     def expected_ids(self) -> set[int]:
-        """All drone IDs expected in the local convergence check."""
-        return {self.state.drone_id, *self.state.peers}
+        """All drone IDs not marked dead in the local convergence check."""
+        live_peers = {
+            pid
+            for pid in self.state.peers
+            if (entry := self.state_table.get(pid)) is None or entry.alive
+        }
+        return {self.state.drone_id, *live_peers}
 
     def start_convergence_round(self) -> None:
         """Reset convergence measurement for a fresh gossip window."""
@@ -59,13 +72,16 @@ class GossipAgent:
         self,
         incoming_messages: Iterable[dict] | None = None,
         now: float | None = None,
+        wall_time: float | None = None,
     ) -> None:
-        """Process inbound gossip and send on the configured interval."""
+        """Process inbound gossip, expire stale entries, and send on interval."""
         monotonic_now = time.monotonic() if now is None else now
+        current_wall = time.time() if wall_time is None else wall_time
 
-        self.state_table.upsert_local_state(self.state)
+        self.state_table.upsert_local_state(self.state, timestamp=current_wall)
         for msg in incoming_messages or []:
             self.handle_message(msg)
+        self.state_table.expire_stale(current_wall, self.entry_timeout_s)
 
         self._maybe_record_convergence()
 
@@ -127,11 +143,18 @@ class GossipAgent:
         return sent
 
     def select_peers(self) -> list[int]:
-        """Choose up to fanout random peers without replacement."""
+        """Choose up to fanout random non-dead peers without replacement."""
         if self.fanout == 0 or not self.state.peers:
             return []
-        sample_size = min(self.fanout, len(self.state.peers))
-        return self._rng.sample(self.state.peers, sample_size)
+        candidates = [
+            pid
+            for pid in self.state.peers
+            if (entry := self.state_table.get(pid)) is None or entry.alive
+        ]
+        if not candidates:
+            return []
+        sample_size = min(self.fanout, len(candidates))
+        return self._rng.sample(candidates, sample_size)
 
     def _maybe_record_convergence(self) -> None:
         """Record a gossip metric when this node has a fresh full table."""

@@ -2,6 +2,7 @@
 
 from swarmnet.flocking.formation import (
     FORMATION_SHAPES,
+    formation_slot,
     formation_target,
     normalize_formation_shape,
 )
@@ -18,6 +19,7 @@ __all__ = [
     "FlockingStep",
     "Vector2D",
     "compute_next_state",
+    "formation_slot",
     "formation_target",
     "normalize_formation_shape",
 ]

@@ -36,7 +36,11 @@ from swarmnet.core.config import (
     WORLD_WIDTH,
 )
 from swarmnet.core.state import DroneState
-from swarmnet.flocking.formation import formation_target, normalize_formation_shape
+from swarmnet.flocking.formation import (
+    formation_slot,
+    formation_target,
+    normalize_formation_shape,
+)
 from swarmnet.flocking.reynolds import FlockingConfig, Vector2D, compute_next_state
 from swarmnet.gossip.gossip_agent import GossipAgent
 from swarmnet.metrics.collector import MetricsCollector
@@ -120,6 +124,10 @@ class DroneNode:
         self._waypoint = Vector2D(WORLD_WIDTH / 2, WORLD_HEIGHT / 2)
         self._formation_shape = "v"
         self._waypoint_announced_term: int | None = None
+        self._start_monotonic = time.monotonic()
+        self._alive_slot_ids: tuple[int, ...] = tuple(range(n_total))
+        self._slot_index = drone_id
+        self._alive_count = n_total
         self._last_flocking_tick = time.monotonic()
         self._last_formation_metric = 0.0
         self._last_formation_error = 0.0
@@ -223,15 +231,22 @@ class DroneNode:
 
         dt_ticks = elapsed_ms / FLOCKING_TICK_MS
         self._last_flocking_tick = now
+        alive_ids = self._alive_ids_for_formation(now)
+        if alive_ids != self._alive_slot_ids:
+            self._alive_slot_ids = alive_ids
+            self._slot_index, self._alive_count = formation_slot(
+                self.drone_id, alive_ids
+            )
         target = formation_target(
             self._waypoint,
             self.drone_id,
             self.n_total,
             self._formation_shape,
+            alive_ids=self._alive_slot_ids,
         )
         step = compute_next_state(
             self.state,
-            self.gossip.state_table.entries.values(),
+            self.gossip.state_table.alive_entries(),
             target,
             self.flocking_config,
             dt_ticks=dt_ticks,
@@ -261,6 +276,8 @@ class DroneNode:
     def _broadcast_payload(self) -> dict:
         """Return live state plus dashboard-only operational diagnostics."""
         payload = self.state.to_broadcast_dict()
+        payload["formation_shape"] = self._formation_shape
+        payload["waypoint"] = [self._waypoint.x, self._waypoint.y]
         payload["diagnostics"] = {
             "gossip_rounds": self.gossip.last_convergence_rounds,
             "formation_error": self._last_formation_error,
@@ -341,12 +358,40 @@ class DroneNode:
             min(max(float(y), 0.0), WORLD_HEIGHT),
         )
 
+    def _alive_ids_for_formation(self, now: float) -> tuple[int, ...]:
+        """Return sorted IDs of drones eligible for formation slots."""
+        in_grace = (now - self._start_monotonic) <= self.gossip.entry_timeout_s
+        alive: list[int] = []
+        for pid in range(self.n_total):
+            if pid == self.drone_id:
+                alive.append(pid)
+                continue
+            entry = self.gossip.state_table.get(pid)
+            if entry is None:
+                if in_grace:
+                    alive.append(pid)
+            elif entry.alive:
+                alive.append(pid)
+        return tuple(alive)
+
+    def _replay_committed_waypoint(self) -> None:
+        """Replay committed log entries up to commit_index for waypoint/formation."""
+        self._apply_committed_commands()
+        for entry in reversed(self.state.log[: self.state.commit_index]):
+            command = str(entry.get("command", ""))
+            parts = command.split()
+            if len(parts) >= 4 and parts[0] == "WAYPOINT":
+                self._set_waypoint(float(parts[1]), float(parts[2]))
+                self._formation_shape = normalize_formation_shape(parts[3])
+                return
+
     def _announce_waypoint_if_leader(self) -> None:
-        """Publish this term's current waypoint through the Raft log."""
+        """Replay committed formation/waypoint and publish it in the new term."""
         if self.state.raft_state != "leader":
             return
         if self._waypoint_announced_term == self.state.current_term:
             return
+        self._replay_committed_waypoint()
         if self._replicate_waypoint_command():
             self._waypoint_announced_term = self.state.current_term
 
@@ -457,7 +502,11 @@ class DroneNode:
             if task.assigned_to == self.drone_id:
                 continue
             entry = self.gossip.state_table.get(task.assigned_to)
-            is_stale = entry is None or current_time - entry.timestamp > stale_after
+            is_stale = (
+                entry is None
+                or not entry.alive
+                or current_time - entry.timestamp > stale_after
+            )
             if is_stale and self._replicate_task_failure(task.task_id):
                 self._pending_task_failures.add(task.task_id)
 
@@ -532,13 +581,14 @@ class DroneNode:
             if self.state.leader_id is not None
             else "leader=?"
         )
+        alive_count = len(self.gossip.state_table.alive_entries())
         print(
             f"[DRONE {self.drone_id}] "
             f"state={self.state.raft_state:<10s} "
             f"term={self.state.current_term:<3d} "
             f"{leader_str:<12s} "
             f"battery={self.state.battery:.1f}% "
-            f"gossip={len(self.gossip.state_table)}/{self.n_total}"
+            f"gossip={alive_count}/{self.n_total}"
         )
 
     # ------------------------------------------------------------------

@@ -91,6 +91,29 @@ class TestGossipStateTable:
         table.upsert(make_entry(2, timestamp=20.0))
         assert table.has_converged({0, 1, 2}, since_timestamp=10.0)
 
+    def test_expire_stale_marks_old_entries_dead_and_prevents_resurrection(self):
+        table = GossipStateTable(
+            [
+                make_entry(0, timestamp=100.0),
+                make_entry(1, timestamp=95.0),
+            ]
+        )
+
+        expired = table.expire_stale(now=100.0, timeout_s=2.0)
+
+        assert expired == [1]
+        assert table.get(1) is not None and not table.get(1).alive
+        assert table.alive_ids() == {0}
+        assert [e.drone_id for e in table.alive_entries()] == [0]
+
+        # Older or equal timestamp gossiped by another peer must not resurrect drone 1
+        assert table.merge({"1": make_entry(1, timestamp=95.0).to_dict()}) == 0
+        assert not table.get(1).alive
+
+        # A genuinely newer live update revives it
+        assert table.merge({"1": make_entry(1, timestamp=100.5).to_dict()}) == 1
+        assert table.get(1).alive
+
 
 class TestGossipAgent:
     def test_gossip_once_sends_state_table_to_random_fanout(self):
@@ -156,6 +179,27 @@ class TestGossipAgent:
         assert len(records) == 1
         assert records[0].value == 1.0
         assert agent.last_convergence_rounds == 1
+
+    def test_tick_expires_stale_peers_and_excludes_them_from_peer_selection(self):
+        state = make_state(0, n=3)
+        messenger = FakeMessenger(0, state.peers)
+        agent = GossipAgent(
+            state,
+            messenger,
+            interval_ms=200,
+            fanout=2,
+            entry_timeout_ms=2000,
+            seed=1,
+        )
+        agent.state_table.upsert(make_entry(1, timestamp=100.0))
+        agent.state_table.upsert(make_entry(2, timestamp=95.0))
+
+        agent.tick(now=10.0, wall_time=100.0)
+
+        assert agent.state_table.get(1).alive
+        assert not agent.state_table.get(2).alive
+        assert agent.expected_ids == {0, 1}
+        assert agent.select_peers() == [1]
 
 
 class TestMetricsExport:

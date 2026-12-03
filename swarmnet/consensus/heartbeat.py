@@ -18,21 +18,30 @@ logger = logging.getLogger(__name__)
 
 
 def send_heartbeat(state: DroneState, messenger: Messenger) -> None:
-    """Leader broadcasts a heartbeat (empty AppendEntries) to all peers.
+    """Leader broadcasts AppendEntries heartbeats (and catch-up entries) to peers.
 
-    Per Raft spec, the heartbeat carries the leader's term, ID, and commit
-    index so followers can update their own commit state.
+    Per Raft spec, each peer receives any uncommitted/unreplicated log entries
+    starting at ``next_index[peer_id]`` or an empty heartbeat when caught up.
     """
-    msg = {
-        "type": "append_entries",
-        "term": state.current_term,
-        "leader_id": state.drone_id,
-        "prev_log_index": len(state.log),
-        "prev_log_term": state.log[-1]["term"] if state.log else 0,
-        "entries": [],  # empty = heartbeat
-        "leader_commit": state.commit_index,
-    }
-    sent = messenger.send_to_all(msg)
+    sent = 0
+    for peer_id in state.peers:
+        next_idx = state.next_index.get(peer_id, len(state.log) + 1)
+        prev_log_index = min(max(0, next_idx - 1), len(state.log))
+        prev_log_term = (
+            state.log[prev_log_index - 1]["term"] if prev_log_index > 0 else 0
+        )
+        entries = state.log[prev_log_index:]
+        msg = {
+            "type": "append_entries",
+            "term": state.current_term,
+            "leader_id": state.drone_id,
+            "prev_log_index": prev_log_index,
+            "prev_log_term": prev_log_term,
+            "entries": entries,
+            "leader_commit": state.commit_index,
+        }
+        if messenger.send_to(peer_id, msg):
+            sent += 1
     logger.debug(
         "[DRONE %d] Heartbeat sent to %d/%d peers (term=%d)",
         state.drone_id,

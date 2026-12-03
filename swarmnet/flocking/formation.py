@@ -8,6 +8,7 @@ grid, or circle formations.
 from __future__ import annotations
 
 import math
+from typing import Iterable
 
 from swarmnet.flocking.reynolds import Vector2D
 
@@ -55,16 +56,26 @@ def formation_offset(
     return Vector2D(side * rank * spacing, rank * spacing)
 
 
+def formation_slot(drone_id: int, alive_ids: Iterable[int]) -> tuple[int, int]:
+    """Return ``(slot_index, alive_count)`` for *drone_id* among *alive_ids*."""
+    ordered = sorted(set(alive_ids) | {drone_id})
+    return ordered.index(drone_id), len(ordered)
+
+
 def formation_target(
     waypoint: Vector2D | tuple[float, float],
     drone_id: int,
     n_total: int,
     shape: str = "v",
     spacing: float = DEFAULT_SPACING,
+    alive_ids: Iterable[int] | None = None,
 ) -> Vector2D:
     """Return the absolute target point for a drone in formation."""
     if isinstance(waypoint, Vector2D):
         base = waypoint
     else:
         base = Vector2D(float(waypoint[0]), float(waypoint[1]))
+    if alive_ids is not None:
+        slot_index, n_alive = formation_slot(drone_id, alive_ids)
+        return base + formation_offset(slot_index, n_alive, shape, spacing)
     return base + formation_offset(drone_id, n_total, shape, spacing)
