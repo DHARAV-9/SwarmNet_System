@@ -250,3 +250,44 @@ INFO  [tone_alarm] notify neutral
 
 PX4 Exiting...
 Exiting NOW.
+[1;31m[Err] [MulticopterMotorModel.cc:569] [0m[1;31mAliasing on motor [[0m[1;31m2[0m[1;31m] might occur. Consider making smaller simulation time steps or raising the rotorVelocitySlowdownSim param.[0m
+[1;31m[Err] [MulticopterMotorModel.cc:569] [0m[1;31mAliasing on motor [[0m[1;31m0[0m[1;31m] might occur. Consider making smaller simulation time steps or raising the rotorVelocitySlowdownSim param.[0m
+[1;31m[Err] [MulticopterMotorModel.cc:569] [0m[1;31mAliasing on motor [[0m[1;31m2[0m[1;31m] might occur. Consider making smaller simulation time steps or raising the rotorVelocitySlowdownSim param.[0m
+
+ODE INTERNAL ERROR 1: assertion "aabbBound >= dMinIntExact && aabbBound < dMaxIntExact" failed in collide() [collision_space.cpp:460]
+Stack trace (most recent call last):
+#31   Object "/lib/aarch64-linux-gnu/libc.so.6", at 0xffff9ea774d7, in __libc_start_main
+#30   Object "/lib/aarch64-linux-gnu/libc.so.6", at 0xffff9ea773ff, in 
+#29   Object "gz sim --verbose=1 -r -s /opt/PX4-Autopilot/Tools/simulation/gz/worlds/default.sdf", at 0xaaaaac540adf, in 
+#28   Object "/lib/aarch64-linux-gnu/libruby-3.0.so.3.0", at 0xffff9eca3e0b, in ruby_run_node
+#27   Object "/lib/aarch64-linux-gnu/libruby-3.0.so.3.0", at 0xffff9eca04d7, in 
+#26   Object "/lib/aarch64-linux-gnu/libruby-3.0.so.3.0", at 0xffff9ee29c63, in rb_vm_exec
+#25   Object "/lib/aarch64-linux-gnu/libruby-3.0.so.3.0", at 0xffff9ee24a1b, in 
+#24   Object "/lib/aarch64-linux-gnu/libruby-3.0.so.3.0", at 0xffff9ee22073, in 
+#23   Object "/lib/aarch64-linux-gnu/libruby-3.0.so.3.0", at 0xffff9ee1fff7, in 
+#22   Object "/usr/lib/aarch64-linux-gnu/ruby/3.0.0/fiddle.so", at 0xffff9c5e5dc3, in 
+#21   Object "/lib/aarch64-linux-gnu/libruby-3.0.so.3.0", at 0xffff9edee5e3, in rb_nogvl
+#20   Object "/usr/lib/aarch64-linux-gnu/ruby/3.0.0/fiddle.so", at 0xffff9c5e56fb, in 
+#19   Object "/lib/aarch64-linux-gnu/libffi.so.8", at 0xffff9c5c3a93, in 
+#18   Object "/lib/aarch64-linux-gnu/libffi.so.8", at 0xffff9c5c6e0f, in 
+#17   Object "/usr/lib/aarch64-linux-gnu/libgz-sim8-gz.so.8.15.0", at 0xffff9c4ee7ff, in runServer
+#16   Object "/lib/aarch64-linux-gnu/libgz-sim8.so.8", at 0xffff99b26c07, in 
+#15   Object "/lib/aarch64-linux-gnu/libgz-sim8.so.8", at 0xffff99b3ae07, in gz::sim::v8::SimulationRunner::Run(unsigned long)
+#14   Object "/lib/aarch64-linux-gnu/libgz-sim8.so.8", at 0xffff99b3a487, in gz::sim::v8::SimulationRunner::Step(gz::sim::v8::UpdateInfo const&)
+#13   Object "/lib/aarch64-linux-gnu/libgz-sim8.so.8", at 0xffff99b36efb, in gz::sim::v8::SimulationRunner::UpdateSystems()
+#12   Object "/usr/lib/aarch64-linux-gnu/gz-sim-8/plugins/libgz-sim-physics-system.so", at 0xffff907ef707, in gz::sim::v8::systems::Physics::Update(gz::sim::v8::UpdateInfo const&, gz::sim::v8::EntityComponentManager&)
+#11   Object "/usr/lib/aarch64-linux-gnu/gz-sim-8/plugins/libgz-sim-physics-system.so", at 0xffff907efd43, in gz::sim::v8::systems::PhysicsPrivate::Step(std::chrono::duration<long, std::ratio<1l, 1000000000l> > const&)
+#10   Object "/usr/lib/aarch64-linux-gnu/gz-physics-7/engine-plugins/libgz-physics-dartsim-plugin.so", at 0xffff80e46077, in gz::physics::dartsim::SimulationFeatures::WorldForwardStep(gz::physics::Identity const&, gz::physics::SpecifyData<gz::physics::RequireData<gz::physics::WorldPoses>, gz::physics::ExpectData<gz::physics::ChangedWorldPoses, gz::physics::Contacts, gz::physics::JointPositions> >&, gz::physics::CompositeData&, gz::physics::ExpectData<gz::physics::ApplyExternalForceTorques, gz::physics::ApplyGeneralizedForces, gz::physics::VelocityControlCommands, gz::physics::ServoControlCommands, std::chrono::duration<long, std::ratio<1l, 1000000000l> > > const&)
+#9    Object "/lib/aarch64-linux-gnu/libdart.so.6.13", at 0xffff80749587, in dart::simulation::World::step(bool)
+#8    Object "/lib/aarch64-linux-gnu/libdart.so.6.13", at 0xffff8072fde7, in dart::constraint::ConstraintSolver::solve()
+#7    Object "/lib/aarch64-linux-gnu/libdart.so.6.13", at 0xffff8072e877, in dart::constraint::ConstraintSolver::updateConstraints()
+#6    Object "/usr/lib/aarch64-linux-gnu/gz-physics-7/engine-plugins/libgz-physics-dartsim-plugin.so", at 0xffff80e131ab, in dart::collision::GzOdeCollisionDetector::collide(dart::collision::CollisionGroup*, dart::collision::CollisionOption const&, dart::collision::CollisionResult*)
+#5    Object "/lib/aarch64-linux-gnu/libdart-collision-ode.so.6.13", at 0xffff80bc5fc7, in dart::collision::OdeCollisionDetector::collide(dart::collision::CollisionGroup*, dart::collision::CollisionOption const&, dart::collision::CollisionResult*)
+#4    Object "/lib/aarch64-linux-gnu/libode.so.8", at 0xffff80ade3ef, in dxHashSpace::collide(void*, void (*)(void*, dxGeom*, dxGeom*))
+#3    Object "/lib/aarch64-linux-gnu/libode.so.8", at 0xffff80ae4613, in dDebug
+#2    Object "/lib/aarch64-linux-gnu/libc.so.6", at 0xffff9ea77133, in abort
+#1    Object "/lib/aarch64-linux-gnu/libc.so.6", at 0xffff9ea8a83b, in raise
+#0    Object "/lib/aarch64-linux-gnu/libc.so.6", at 0xffff9ead2038, in 
+Aborted (Signal sent by tkill() 4966 0)
+
+EXIT_STATUS: 0

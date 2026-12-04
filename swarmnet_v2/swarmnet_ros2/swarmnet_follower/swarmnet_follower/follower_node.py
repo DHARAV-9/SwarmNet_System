@@ -31,9 +31,11 @@ class FollowerNode(Node):
         self.declare_parameter("telemetry_timeout_s", 2.0, fixed)
         self.declare_parameter("battery_timeout_s", 5.0, fixed)
         self.declare_parameter("mavros_local_frame_id", "map", fixed)
+        self.declare_parameter("mavros_velocity_frame_id", "base_link", fixed)
         self.declare_parameter("local_origin_world_enu", [float("nan")] * 3, fixed)
         self.drone_id = int(self.get_parameter("drone_id").value)
         self.local_frame_id = self.get_parameter("mavros_local_frame_id").value
+        self.velocity_frame_id = self.get_parameter("mavros_velocity_frame_id").value
         origin = tuple(self.get_parameter("local_origin_world_enu").value)
         self.frame = None if len(origin) == 3 and all(map(isnan, origin)) else LocalFrame(origin)
         if self.frame is None:
@@ -95,7 +97,7 @@ class FollowerNode(Node):
         velocity = message.twist.linear
         self.telemetry.velocity = (
             ((velocity.x, velocity.y, velocity.z), time.monotonic())
-            if message.header.frame_id == self.local_frame_id else None
+            if message.header.frame_id in {self.local_frame_id, self.velocity_frame_id} else None
         )
 
     def on_battery(self, message: BatteryState) -> None:
