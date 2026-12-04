@@ -40,7 +40,7 @@ class FlightCycle(Node):
         self.mode_publisher = self.create_publisher(OffboardControlMode, f"{prefix}/in/offboard_control_mode", 10)
         self.target_publisher = self.create_publisher(TrajectorySetpoint, f"{prefix}/in/trajectory_setpoint", 10)
         self.command_publisher = self.create_publisher(VehicleCommand, f"{prefix}/in/vehicle_command", 10)
-        self.create_subscription(VehicleStatus, f"{prefix}/out/vehicle_status", self.on_status, qos_profile_sensor_data)
+        self.create_subscription(VehicleStatus, f"{prefix}/out/vehicle_status_v1", self.on_status, qos_profile_sensor_data)
         self.create_subscription(VehicleLocalPosition, f"{prefix}/out/vehicle_local_position", self.on_position, qos_profile_sensor_data)
         self.create_subscription(VehicleLandDetected, f"{prefix}/out/vehicle_land_detected", self.on_landed, qos_profile_sensor_data)
         self.create_timer(0.05, self.tick)

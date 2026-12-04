@@ -1,6 +1,5 @@
 #!/bin/sh
 . "${R}etc/init.d-posix/rcS"
-set -e
 
 vehicle_id=$((px4_instance + 1))
 offboard_local=${SWARM_OFFBOARD_PORT:-$((15000 + px4_instance))}
@@ -8,9 +7,15 @@ offboard_remote=${SWARM_MAVROS_PORT:-$((16000 + px4_instance))}
 gcs_local=${SWARM_GCS_SOURCE_PORT:-$((18570 + px4_instance))}
 
 param set MAV_SYS_ID "$vehicle_id"
+# sim-only: disable GCS data-link-loss preflight block (4001_gz_x500 defaults NAV_DLL_ACT=2)
+param set NAV_DLL_ACT 0
+# sim-only: allow OFFBOARD flight without RC transmitter/stick input
 param set COM_RCL_EXCEPT 4
 param set COM_RC_IN_MODE 4
 param show MAV_SYS_ID
+param show NAV_DLL_ACT
+param show COM_RCL_EXCEPT
+param show COM_RC_IN_MODE
 
 mavlink stop-all
 mavlink start -u "$gcs_local" -o "${QGC_PORT:-14550}" -t "$SWARM_QGC_IP" -r 4000000

@@ -11,6 +11,7 @@ if [[ ! -d "$PX4_DIR" ]]; then
 fi
 
 mkdir -p "$SWARM_STATE_DIR"
+rm -f "$SWARM_STATE_DIR/etc"
 cd "$SWARM_STATE_DIR"
 
 if [[ ! -x "$PX4_DIR/build/px4_sitl_default/bin/px4" ]]; then
