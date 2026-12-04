@@ -58,3 +58,321 @@ COMMAND: ./venv/bin/python swarmnet_v2/scripts/step6_metrics_verify.py
 HOVER_READY n_drones=2 stable_s=2.5
 
 >>> [ros2_nodes] source /opt/ros/humble/setup.bash && source /ros2_ws/install/setup.bash && /ros2_ws/install/swarmnet_metrics/lib/swarmnet_metrics/metric_collector --ros-args -p n_drones:=2 -p duration_s:=60.0 -p rate_hz:=10.0 -p csv_path:=/evidence/step6_n2_hover.csv -p summary_path:=/evidence/step6_n2_hover_summary.json
+{
+  "csv_path": "/evidence/step6_n2_hover.csv",
+  "summary": {
+    "sample_count": 1200,
+    "tick_count": 600,
+    "n_drones": 2,
+    "duration_wall_s": 59.899667739868164,
+    "duration_sim_s": 59.908,
+    "real_time_factor": 1.00013910361186,
+    "mean_gz_rtf": 0.9851667959898307,
+    "min_separation_m": 1.8879574932028174,
+    "stale_samples": 0,
+    "truth_error": {
+      "count": 1200,
+      "rms_m": 0.04963151063141228,
+      "p95_m": 0.07284425999039236,
+      "max_m": 0.11364729570287779
+    },
+    "est_error": {
+      "count": 1200,
+      "rms_m": 0.023435317969505168,
+      "p95_m": 0.03799869936891335,
+      "max_m": 0.09337455908619427
+    },
+    "estimator_error": {
+      "count": 1200,
+      "rms_m": 0.04161582423035731,
+      "p95_m": 0.06055069509415026,
+      "max_m": 0.06731949217437529
+    },
+    "per_drone": {
+      "1": {
+        "truth_error": {
+          "count": 600,
+          "rms_m": 0.051865958876655155,
+          "p95_m": 0.07516118966754505,
+          "max_m": 0.11364729570287779
+        },
+        "est_error": {
+          "count": 600,
+          "rms_m": 0.024815956875773478,
+          "p95_m": 0.040521741880419834,
+          "max_m": 0.09337455908619427
+        },
+        "estimator_error": {
+          "count": 600,
+          "rms_m": 0.04338878896215742,
+          "p95_m": 0.06158997904233067,
+          "max_m": 0.06731949217437529
+        },
+        "stale_samples": 0
+      },
+      "2": {
+        "truth_error": {
+          "count": 600,
+          "rms_m": 0.04729160607250612,
+          "p95_m": 0.06623515169138722,
+          "max_m": 0.07580613632898506
+        },
+        "est_error": {
+          "count": 600,
+          "rms_m": 0.02196808004818296,
+          "p95_m": 0.03515214856424178,
+          "max_m": 0.0556381436850095
+        },
+        "estimator_error": {
+          "count": 600,
+          "rms_m": 0.03976388619264168,
+          "p95_m": 0.05906507407565519,
+          "max_m": 0.06616196832342297
+        },
+        "stale_samples": 0
+      }
+    }
+  }
+}
+
+>>> [px4_sitl] python3 /px4_config/scripts/gz_wrench_perturb.py --entity x500_0 --fx 8.0 --duration 3.0
+Applied persistent wrench force=(8.0, 0.0, 0.0) N to x500_0 for 3.00 s
+Cleared persistent wrench on x500_0
+{
+  "csv_path": "/evidence/step6_n2_perturbed.csv",
+  "summary": {
+    "sample_count": 500,
+    "tick_count": 250,
+    "n_drones": 2,
+    "duration_wall_s": 24.89971351623535,
+    "duration_sim_s": 24.852000000000004,
+    "real_time_factor": 0.9980837724817904,
+    "mean_gz_rtf": 0.9792443619841722,
+    "min_separation_m": 0.34890061865760624,
+    "stale_samples": 0,
+    "truth_error": {
+      "count": 498,
+      "rms_m": 0.6823541370252998,
+      "p95_m": 1.7938188496217378,
+      "max_m": 3.246640750976299
+    },
+    "est_error": {
+      "count": 498,
+      "rms_m": 0.6771208874788172,
+      "p95_m": 1.644467615174436,
+      "max_m": 3.433800224888503
+    },
+    "estimator_error": {
+      "count": 500,
+      "rms_m": 0.0986854043317702,
+      "p95_m": 0.2771800413047714,
+      "max_m": 0.3699513944494126
+    },
+    "per_drone": {
+      "1": {
+        "truth_error": {
+          "count": 249,
+          "rms_m": 0.9455939212179109,
+          "p95_m": 2.6995401189975845,
+          "max_m": 3.246640750976299
+        },
+        "est_error": {
+          "count": 249,
+          "rms_m": 0.9389036351640777,
+          "p95_m": 2.6711337098792614,
+          "max_m": 3.433800224888503
+        },
+        "estimator_error": {
+          "count": 250,
+          "rms_m": 0.12961551098041332,
+          "p95_m": 0.316006521579424,
+          "max_m": 0.3699513944494126
+        },
+        "stale_samples": 0
+      },
+      "2": {
+        "truth_error": {
+          "count": 249,
+          "rms_m": 0.19252655086200027,
+          "p95_m": 0.3681659750266155,
+          "max_m": 0.9187524382652721
+        },
+        "est_error": {
+          "count": 249,
+          "rms_m": 0.18826937190069526,
+          "p95_m": 0.3077246846085946,
+          "max_m": 0.9877322584770489
+        },
+        "estimator_error": {
+          "count": 250,
+          "rms_m": 0.05174395973962826,
+          "p95_m": 0.07370947041054343,
+          "max_m": 0.2768448869631398
+        },
+        "stale_samples": 0
+      }
+    }
+  }
+}
+
+>>> [ros2_nodes] source /opt/ros/humble/setup.bash && source /ros2_ws/install/setup.bash && python3 /swarmnet/scripts/fleet_hover_control.py land --n-drones 2 --timeout 90
+[cmd] drone 1 AUTO.LAND -> True
+[cmd] drone 2 AUTO.LAND -> True
+LANDED_DISARMED n_drones=2
+
+=== STEP 6 COMPARISON (CALM 60s vs PERTURBED 25s) ===
+{
+  "calm_60s": {
+    "sample_count": 1200,
+    "tick_count": 600,
+    "n_drones": 2,
+    "duration_wall_s": 59.899667739868164,
+    "duration_sim_s": 59.908,
+    "real_time_factor": 1.00013910361186,
+    "mean_gz_rtf": 0.9851667959898307,
+    "min_separation_m": 1.8879574932028174,
+    "stale_samples": 0,
+    "truth_error": {
+      "count": 1200,
+      "rms_m": 0.04963151063141228,
+      "p95_m": 0.07284425999039236,
+      "max_m": 0.11364729570287779
+    },
+    "est_error": {
+      "count": 1200,
+      "rms_m": 0.023435317969505168,
+      "p95_m": 0.03799869936891335,
+      "max_m": 0.09337455908619427
+    },
+    "estimator_error": {
+      "count": 1200,
+      "rms_m": 0.04161582423035731,
+      "p95_m": 0.06055069509415026,
+      "max_m": 0.06731949217437529
+    },
+    "per_drone": {
+      "1": {
+        "truth_error": {
+          "count": 600,
+          "rms_m": 0.051865958876655155,
+          "p95_m": 0.07516118966754505,
+          "max_m": 0.11364729570287779
+        },
+        "est_error": {
+          "count": 600,
+          "rms_m": 0.024815956875773478,
+          "p95_m": 0.040521741880419834,
+          "max_m": 0.09337455908619427
+        },
+        "estimator_error": {
+          "count": 600,
+          "rms_m": 0.04338878896215742,
+          "p95_m": 0.06158997904233067,
+          "max_m": 0.06731949217437529
+        },
+        "stale_samples": 0
+      },
+      "2": {
+        "truth_error": {
+          "count": 600,
+          "rms_m": 0.04729160607250612,
+          "p95_m": 0.06623515169138722,
+          "max_m": 0.07580613632898506
+        },
+        "est_error": {
+          "count": 600,
+          "rms_m": 0.02196808004818296,
+          "p95_m": 0.03515214856424178,
+          "max_m": 0.0556381436850095
+        },
+        "estimator_error": {
+          "count": 600,
+          "rms_m": 0.03976388619264168,
+          "p95_m": 0.05906507407565519,
+          "max_m": 0.06616196832342297
+        },
+        "stale_samples": 0
+      }
+    }
+  },
+  "perturbed_25s": {
+    "sample_count": 500,
+    "tick_count": 250,
+    "n_drones": 2,
+    "duration_wall_s": 24.89971351623535,
+    "duration_sim_s": 24.852000000000004,
+    "real_time_factor": 0.9980837724817904,
+    "mean_gz_rtf": 0.9792443619841722,
+    "min_separation_m": 0.34890061865760624,
+    "stale_samples": 0,
+    "truth_error": {
+      "count": 498,
+      "rms_m": 0.6823541370252998,
+      "p95_m": 1.7938188496217378,
+      "max_m": 3.246640750976299
+    },
+    "est_error": {
+      "count": 498,
+      "rms_m": 0.6771208874788172,
+      "p95_m": 1.644467615174436,
+      "max_m": 3.433800224888503
+    },
+    "estimator_error": {
+      "count": 500,
+      "rms_m": 0.0986854043317702,
+      "p95_m": 0.2771800413047714,
+      "max_m": 0.3699513944494126
+    },
+    "per_drone": {
+      "1": {
+        "truth_error": {
+          "count": 249,
+          "rms_m": 0.9455939212179109,
+          "p95_m": 2.6995401189975845,
+          "max_m": 3.246640750976299
+        },
+        "est_error": {
+          "count": 249,
+          "rms_m": 0.9389036351640777,
+          "p95_m": 2.6711337098792614,
+          "max_m": 3.433800224888503
+        },
+        "estimator_error": {
+          "count": 250,
+          "rms_m": 0.12961551098041332,
+          "p95_m": 0.316006521579424,
+          "max_m": 0.3699513944494126
+        },
+        "stale_samples": 0
+      },
+      "2": {
+        "truth_error": {
+          "count": 249,
+          "rms_m": 0.19252655086200027,
+          "p95_m": 0.3681659750266155,
+          "max_m": 0.9187524382652721
+        },
+        "est_error": {
+          "count": 249,
+          "rms_m": 0.18826937190069526,
+          "p95_m": 0.3077246846085946,
+          "max_m": 0.9877322584770489
+        },
+        "estimator_error": {
+          "count": 250,
+          "rms_m": 0.05174395973962826,
+          "p95_m": 0.07370947041054343,
+          "max_m": 0.2768448869631398
+        },
+        "stale_samples": 0
+      }
+    }
+  }
+}
+STEP6_METRICS_VERIFY_PASS
+
+
+
+
+
+EXIT_STATUS: 0
