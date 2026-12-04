@@ -1,0 +1,16 @@
+UTC: 2026-12-04T10:42:38.736018+00:00
+CWD: /Users/dharavbhatt/swaram_net/swarmnet_v2
+COMMAND: docker compose exec -T px4_sitl bash -lc '
+        cd /var/log/swarmnet/px4/instance_0
+        /opt/PX4-Autopilot/build/px4_sitl_default/bin/px4-mavlink status
+        /opt/PX4-Autopilot/build/px4_sitl_default/bin/px4-commander status
+      '
+
+INFO  [commander] Armed
+INFO  [commander] navigation mode: Offboard
+INFO  [commander] user intended navigation mode: Offboard
+INFO  [commander] in failsafe: no
+commander: cycle: 1883 events, 4000us elapsed, 2.12us avg, min 0us max 4000us 92.180us rms
+commander: preflight check: 211 events, 0us elapsed, 0.00us avg, min 0us max 0us 0.000us rms
+
+EXIT_STATUS: 0

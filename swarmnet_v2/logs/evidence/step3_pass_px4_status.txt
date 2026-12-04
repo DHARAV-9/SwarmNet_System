@@ -1,0 +1,107 @@
+UTC: 2026-12-04T10:42:24.316207+00:00
+CWD: /Users/dharavbhatt/swaram_net/swarmnet_v2
+COMMAND: docker compose exec -T px4_sitl bash -lc '
+  cd /var/log/swarmnet/px4/instance_0
+  /opt/PX4-Autopilot/build/px4_sitl_default/bin/px4-mavlink status
+  echo "--- telemetry_status ---"
+  /opt/PX4-Autopilot/build/px4_sitl_default/bin/px4-listener telemetry_status
+  echo "--- commander status ---"
+  /opt/PX4-Autopilot/build/px4_sitl_default/bin/px4-commander status
+'
+
+--- telemetry_status ---
+
+TOPIC: telemetry_status 2 instances
+
+Instance 0:
+ telemetry_status
+    timestamp: 11608000 (0.200000 seconds ago)
+    data_rate: 4000000.00000
+    rate_multiplier: 1.00000
+    tx_rate_avg: 3183.26709
+    tx_error_rate_avg: 0.00000
+    tx_message_count: 661
+    tx_buffer_overruns: 0
+    rx_rate_avg: 20.91634
+    rx_message_count: 9
+    rx_message_lost_count: 0
+    rx_buffer_overruns: 0
+    rx_parse_errors: 0
+    rx_packet_drop_count: 0
+    rx_message_lost_rate: 0.00000
+    type: 0
+    mode: 0
+    flow_control: False
+    forwarding: False
+    mavlink_v2: True
+    ftp: False
+    streams: 55
+    heartbeat_type_antenna_tracker: False
+    heartbeat_type_gcs: True
+    heartbeat_type_onboard_controller: False
+    heartbeat_type_gimbal: False
+    heartbeat_type_adsb: False
+    heartbeat_type_camera: False
+    heartbeat_type_parachute: False
+    heartbeat_type_open_drone_id: False
+    heartbeat_component_telemetry_radio: False
+    heartbeat_component_log: False
+    heartbeat_component_osd: False
+    heartbeat_component_vio: False
+    heartbeat_component_pairing_manager: False
+    heartbeat_component_udp_bridge: False
+    heartbeat_component_uart_bridge: False
+    open_drone_id_system_healthy: False
+    parachute_system_healthy: False
+
+
+Instance 1:
+ telemetry_status
+    timestamp: 11136000 (0.672000 seconds ago)
+    data_rate: 4000000.00000
+    rate_multiplier: 1.00000
+    tx_rate_avg: 25288.84570
+    tx_error_rate_avg: 0.00000
+    tx_message_count: 3163
+    tx_buffer_overruns: 0
+    rx_rate_avg: 0.00000
+    rx_message_count: 0
+    rx_message_lost_count: 0
+    rx_buffer_overruns: 0
+    rx_parse_errors: 0
+    rx_packet_drop_count: 0
+    rx_message_lost_rate: 0.00000
+    type: 0
+    mode: 2
+    flow_control: False
+    forwarding: False
+    mavlink_v2: True
+    ftp: False
+    streams: 61
+    heartbeat_type_antenna_tracker: False
+    heartbeat_type_gcs: False
+    heartbeat_type_onboard_controller: False
+    heartbeat_type_gimbal: False
+    heartbeat_type_adsb: False
+    heartbeat_type_camera: False
+    heartbeat_type_parachute: False
+    heartbeat_type_open_drone_id: False
+    heartbeat_component_telemetry_radio: False
+    heartbeat_component_log: False
+    heartbeat_component_osd: False
+    heartbeat_component_vio: False
+    heartbeat_component_pairing_manager: False
+    heartbeat_component_udp_bridge: False
+    heartbeat_component_uart_bridge: False
+    open_drone_id_system_healthy: False
+    parachute_system_healthy: False
+
+--- commander status ---
+INFO  [commander] Disarmed
+INFO  [commander] navigation mode: Hold
+INFO  [commander] user intended navigation mode: Hold
+INFO  [commander] in failsafe: no
+commander: cycle: 688 events, 4000us elapsed, 5.81us avg, min 0us max 4000us 152.499us rms
+commander: preflight check: 77 events, 0us elapsed, 0.00us avg, min 0us max 0us 0.000us rms
+
+EXIT_STATUS: 0

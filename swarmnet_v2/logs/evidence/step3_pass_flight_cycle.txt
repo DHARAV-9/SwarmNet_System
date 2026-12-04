@@ -1,0 +1,17 @@
+UTC: 2026-12-04T10:42:24.556578+00:00
+CWD: /Users/dharavbhatt/swaram_net/swarmnet_v2
+COMMAND: docker compose exec -T ros2_nodes bash -lc '
+  source /opt/ros/humble/setup.bash
+  source /ros2_ws/install/setup.bash
+  exec python3 /swarmnet/scripts/flight_cycle.py --altitude 2.0 --hover-seconds 30.0
+'
+
+{"event": "prestream", "elapsed_s": 0.3056685840128921, "measured_z_ned": 0.029608532786369324}
+{"event": "arming", "elapsed_s": 2.353977958962787, "measured_z_ned": 0.05521596968173981}
+{"event": "takeoff", "elapsed_s": 2.453963167965412, "measured_z_ned": 0.0557437390089035}
+{"event": "hover", "elapsed_s": 8.75378712901147, "measured_z_ned": -1.6037551164627075}
+{"event": "landing", "elapsed_s": 38.75485118397046, "measured_z_ned": -2.0199780464172363}
+{"event": "disarming", "elapsed_s": 43.45428143598838, "measured_z_ned": 0.03950326144695282}
+{"event": "disarmed", "elapsed_s": 43.50303968600929, "measured_z_ned": 0.03777515888214111}
+
+EXIT_STATUS: 0

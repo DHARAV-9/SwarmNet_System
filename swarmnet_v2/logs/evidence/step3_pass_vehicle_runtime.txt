@@ -1,0 +1,252 @@
+UTC: 2026-12-04T10:42:08.078579+00:00
+CWD: /opt/PX4-Autopilot
+COMMAND: bash /px4_config/scripts/spawn_one_drone.sh
+
+INFO  [px4] instance: 0
+
+______  __   __    ___ 
+| ___ \ \ \ / /   /   |
+| |_/ /  \ V /   / /| |
+|  __/   /   \  / /_| |
+| |     / /^\ \ \___  |
+\_|     \/   \/     |_/
+
+px4 starting.
+
+INFO  [px4] startup script: /bin/sh /px4_config/scripts/swarm_startup.sh 0
+env SYS_AUTOSTART: 4001
+INFO  [param] selected parameter default file parameters.bson
+INFO  [param] importing from 'parameters.bson'
+INFO  [parameters] BSON document size 369 bytes, decoded 369 bytes (INT32:16, FLOAT:3)
+INFO  [param] selected parameter backup file parameters_backup.bson
+INFO  [dataman] data manager file './dataman' size is 1208528 bytes
+INFO  [init] Gazebo simulator
+INFO  [init] Starting gazebo with world: /opt/PX4-Autopilot/Tools/simulation/gz/worlds/default.sdf
+INFO  [init] Gazebo world is ready
+INFO  [init] Spawning model at position: 0 0 0.15
+INFO  [init] Spawning model
+INFO  [gz_bridge] world: default, model: x500_0
+INFO  [lockstep_scheduler] setting initial absolute time to 3224000 us
+INFO  [commander] LED: open /dev/led0 failed (22)
+WARN  [health_and_arming_checks] Preflight Fail: ekf2 missing data
+WARN  [health_and_arming_checks] Preflight Fail: system power unavailable
+INFO  [uxrce_dds_client] init UDP agent IP:127.0.0.1, port:8888
+INFO  [mavlink] mode: Normal, data rate: 4000000 B/s on udp port 18570 remote port 14550
+INFO  [tone_alarm] home set
+INFO  [mavlink] mode: Onboard, data rate: 4000000 B/s on udp port 14580 remote port 14540
+INFO  [mavlink] mode: Onboard, data rate: 4000 B/s on udp port 14280 remote port 14030
+INFO  [mavlink] mode: Gimbal, data rate: 400000 B/s on udp port 13030 remote port 13280
+INFO  [logger] logger started (mode=all)
+INFO  [logger] Start file log (type: full)
+INFO  [logger] [logger] ./log/2026-12-04/10_42_16.ulg	
+INFO  [logger] Opened full log file: ./log/2026-12-04/10_42_16.ulg
+INFO  [mavlink] MAVLink only on localhost (set param MAV_{i}_BROADCAST = 1 to enable network)
+INFO  [mavlink] MAVLink only on localhost (set param MAV_{i}_BROADCAST = 1 to enable network)
+Symbols: x = used, + = saved, * = unsaved
+x   MAV_SYS_ID [515,981] : 1
+
+ 1009/1925 parameters used.
+Symbols: x = used, + = saved, * = unsaved
+x + NAV_DLL_ACT [647,1131] : 0
+
+ 1009/1925 parameters used.
+Symbols: x = used, + = saved, * = unsaved
+x + COM_RCL_EXCEPT [292,519] : 4
+
+ 1009/1925 parameters used.
+Symbols: x = used, + = saved, * = unsaved
+x + COM_RC_IN_MODE [294,521] : 4
+
+ 1009/1925 parameters used.
+.INFO  [mavlink] exiting channel 0
+INFO  [mavlink] exiting channel 1
+INFO  [mavlink] exiting channel 3
+INFO  [mavlink] exiting channel 2
+INFO  [mavlink] waiting for instances to stop
+INFO  [mavlink] all instances stopped
+INFO  [mavlink] mode: Normal, data rate: 4000000 B/s on udp port 18570 remote port 14550
+INFO  [mavlink] mode: Onboard, data rate: 4000000 B/s on udp port 15000 remote port 16000
+ERROR [uxrce_dds_client] got no ping from agent
+ERROR [uxrce_dds_client] session setup failed, will retry now
+INFO  [uxrce_dds_client] init UDP agent IP:172.21.0.3, port:8888
+INFO  [mavlink] MAVLink only on localhost (set param MAV_{i}_BROADCAST = 1 to enable network)
+INFO  [uxrce_dds_client] Running, disconnected
+INFO  [uxrce_dds_client] Using transport:     udp
+INFO  [uxrce_dds_client] Agent IP:            172.21.0.3
+INFO  [uxrce_dds_client] Agent port:          8888
+INFO  [uxrce_dds_client] Custom participant:  no
+INFO  [uxrce_dds_client] Localhost only:      no
+INFO  [uxrce_dds_client] timesync converged: false
+uxrce_dds_client: cycle: 0 events, 0us elapsed, 0.00us avg, min 0us max 0us 0.000us rms
+uxrce_dds_client: cycle interval: 0 events, 0.00us avg, min 0us max 0us 0.000us rms
+SwarmNet PX4 instance 0 ready
+
+instance #0:
+	GCS heartbeat valid
+	mavlink chan: #0
+	type:		GENERIC LINK OR RADIO
+	flow control: OFF
+	rates:
+	  tx: 2822.7 B/s
+	  txerr: 0.0 B/s
+	  tx rate mult: 1.000
+	  tx rate max: 4000000 B/s
+	  rx: 20.9 B/s
+	  rx loss: 0.0%
+	Received Messages:
+	  sysid:255, compid:190, Total: 2 (lost: 0)
+	FTP enabled: NO, TX enabled: YES
+	mode: Normal
+	Forwarding: Off
+	MAVLink version: 2
+	transport protocol: UDP (18570, remote port: 14550)
+	Broadcast enabled: NO
+	partner IP: 192.168.65.254
+
+instance #1:
+	mavlink chan: #1
+	type:		GENERIC LINK OR RADIO
+	flow control: OFF
+	rates:
+	  tx: 21833.7 B/s
+	  txerr: 0.0 B/s
+	  tx rate mult: 1.000
+	  tx rate max: 4000000 B/s
+	  rx: 0.0 B/s
+	  rx loss: 0.0%
+	FTP enabled: NO, TX enabled: YES
+	mode: Onboard
+	Forwarding: Off
+	MAVLink version: 2
+	transport protocol: UDP (15000, remote port: 16000)
+	Broadcast enabled: NO
+	partner IP: 172.21.0.3
+INFO  [px4] Startup script returned successfully
+INFO  [commander] [32mReady for takeoff![0m
+INFO  [uxrce_dds_client] synchronized with time offset 1796380932695589us
+INFO  [uxrce_dds_client] successfully created rt/drone_1/fmu/out/register_ext_component_reply data writer, topic id: 198
+INFO  [uxrce_dds_client] successfully created rt/drone_1/fmu/out/arming_check_request data writer, topic id: 17
+INFO  [uxrce_dds_client] successfully created rt/drone_1/fmu/out/mode_completed data writer, topic id: 150
+INFO  [uxrce_dds_client] successfully created rt/drone_1/fmu/out/battery_status data writer, topic id: 20
+INFO  [uxrce_dds_client] successfully created rt/drone_1/fmu/out/collision_constraints data writer, topic id: 27
+INFO  [uxrce_dds_client] successfully created rt/drone_1/fmu/out/estimator_status_flags data writer, topic id: 85
+INFO  [uxrce_dds_client] successfully created rt/drone_1/fmu/out/failsafe_flags data writer, topic id: 91
+INFO  [uxrce_dds_client] successfully created rt/drone_1/fmu/out/manual_control_setpoint data writer, topic id: 141
+INFO  [uxrce_dds_client] successfully created rt/drone_1/fmu/out/message_format_response data writer, topic id: 147
+INFO  [uxrce_dds_client] successfully created rt/drone_1/fmu/out/position_setpoint_triplet data writer, topic id: 185
+INFO  [uxrce_dds_client] successfully created rt/drone_1/fmu/out/sensor_combined data writer, topic id: 217
+INFO  [uxrce_dds_client] successfully created rt/drone_1/fmu/out/timesync_status data writer, topic id: 240
+INFO  [uxrce_dds_client] successfully created rt/drone_1/fmu/out/vehicle_land_detected data writer, topic id: 268
+INFO  [uxrce_dds_client] successfully created rt/drone_1/fmu/out/vehicle_attitude data writer, topic id: 255
+INFO  [uxrce_dds_client] successfully created rt/drone_1/fmu/out/vehicle_control_mode data writer, topic id: 262
+INFO  [uxrce_dds_client] successfully created rt/drone_1/fmu/out/vehicle_command_ack data writer, topic id: 259
+INFO  [uxrce_dds_client] successfully created rt/drone_1/fmu/out/vehicle_global_position data writer, topic id: 263
+INFO  [uxrce_dds_client] successfully created rt/drone_1/fmu/out/vehicle_gps_position data writer, topic id: 265
+INFO  [uxrce_dds_client] successfully created rt/drone_1/fmu/out/vehicle_local_position data writer, topic id: 269
+INFO  [uxrce_dds_client] successfully created rt/drone_1/fmu/out/vehicle_odometry data writer, topic id: 274
+INFO  [uxrce_dds_client] successfully created rt/drone_1/fmu/out/vehicle_status_v1 data writer, topic id: 279
+INFO  [uxrce_dds_client] successfully created rt/drone_1/fmu/out/airspeed_validated data writer, topic id: 14
+INFO  [uxrce_dds_client] successfully created rt/drone_1/fmu/out/vtol_vehicle_status data writer, topic id: 288
+INFO  [uxrce_dds_client] successfully created rt/drone_1/fmu/out/home_position data writer, topic id: 123
+INFO  [uxrce_dds_client] time sync converged
+
+instance #0:
+	GCS heartbeat valid
+	mavlink chan: #0
+	type:		GENERIC LINK OR RADIO
+	flow control: OFF
+	rates:
+	  tx: 3471.1 B/s
+	  txerr: 0.0 B/s
+	  tx rate mult: 1.000
+	  tx rate max: 4000000 B/s
+	  rx: 41.8 B/s
+	  rx loss: 0.0%
+	Received Messages:
+	  sysid:255, compid:190, Total: 9 (lost: 0)
+	    msgid:    0, Rate:  1.0 Hz, last 0.20s ago
+	FTP enabled: NO, TX enabled: YES
+	mode: Normal
+	Forwarding: Off
+	MAVLink version: 2
+	transport protocol: UDP (18570, remote port: 14550)
+	Broadcast enabled: NO
+	partner IP: 192.168.65.254
+
+instance #1:
+	mavlink chan: #1
+	type:		GENERIC LINK OR RADIO
+	flow control: OFF
+	rates:
+	  tx: 25388.4 B/s
+	  txerr: 0.0 B/s
+	  tx rate mult: 1.000
+	  tx rate max: 4000000 B/s
+	  rx: 0.0 B/s
+	  rx loss: 0.0%
+	FTP enabled: NO, TX enabled: YES
+	mode: Onboard
+	Forwarding: Off
+	MAVLink version: 2
+	transport protocol: UDP (15000, remote port: 16000)
+	Broadcast enabled: NO
+	partner IP: 172.21.0.3
+INFO  [commander] Armed by external command	
+INFO  [tone_alarm] arming warning
+INFO  [commander] Takeoff detected	
+
+instance #0:
+	GCS heartbeat valid
+	mavlink chan: #0
+	type:		GENERIC LINK OR RADIO
+	flow control: OFF
+	rates:
+	  tx: 3536.9 B/s
+	  txerr: 0.0 B/s
+	  tx rate mult: 1.000
+	  tx rate max: 4000000 B/s
+	  rx: 20.9 B/s
+	  rx loss: 0.0%
+	Received Messages:
+	  sysid:255, compid:190, Total: 25 (lost: 0)
+	    msgid:    4, Rate:  0.1 Hz, last 2.48s ago
+	    msgid:    0, Rate:  1.0 Hz, last 0.58s ago
+	FTP enabled: NO, TX enabled: YES
+	mode: Normal
+	Forwarding: Off
+	MAVLink version: 2
+	transport protocol: UDP (18570, remote port: 14550)
+	Broadcast enabled: NO
+	partner IP: 192.168.65.254
+	ping statistics:
+	  last: 84.00 ms
+	  mean: 42.00 ms
+	  max: 84.00 ms
+	  min: 84.00 ms
+	  dropped packets: 0
+
+instance #1:
+	mavlink chan: #1
+	type:		GENERIC LINK OR RADIO
+	flow control: OFF
+	rates:
+	  tx: 26023.9 B/s
+	  txerr: 0.0 B/s
+	  tx rate mult: 1.000
+	  tx rate max: 4000000 B/s
+	  rx: 0.0 B/s
+	  rx loss: 0.0%
+	FTP enabled: NO, TX enabled: YES
+	mode: Onboard
+	Forwarding: Off
+	MAVLink version: 2
+	transport protocol: UDP (15000, remote port: 16000)
+	Broadcast enabled: NO
+	partner IP: 172.21.0.3
+INFO  [commander] Landing at current position	
+INFO  [commander] Landing detected	
+INFO  [commander] Disarmed by external command	
+INFO  [tone_alarm] notify neutral
+
+PX4 Exiting...
+Exiting NOW.

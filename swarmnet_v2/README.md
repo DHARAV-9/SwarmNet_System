@@ -21,11 +21,16 @@ CPUs. For later experiments, consider 10 GiB Docker RAM on a 16 GB Mac,
 leaving more than 5 GB for macOS; scale only after measurements. No Docker
 Desktop allocation has been changed automatically.
 
-The endpoint plan has no overlapping host publications: PX4 sends QGC
-telemetry to `host.docker.internal:14550` on macOS; PX4 offboard local ports
-are `15000+i` and ROS2 listening ports are `16000+i`, inside the bridge.
-No host UDP ranges are published. These settings are a plan until Step 3
-configures PX4's MAVLink startup and verifies real traffic.
+The verified MAVLink route has no overlapping host publications: PX4 instance
+`i` sends GCS telemetry from UDP `18570+i` to `host.docker.internal:14550`
+(`192.168.65.254:14550`), which Docker Desktop NATs to QGroundControl v5.1.5
+listening on `UDP *:14550` on macOS with bidirectional return traffic to
+`18570+i`. PX4 offboard local ports are `15000+i` and ROS2 MAVROS listening
+ports are `16000+i`, inside the bridge; no host UDP ranges are published.
+Step 3 verified this QGC route (`sysid=255, compid=190`, `heartbeat_type_gcs: True`,
+mean ping 42 ms) and a complete `arm -> takeoff (2 m) -> hover (30 s) -> land -> disarm`
+cycle via XRCE-DDS (`flight_cycle.py` with `vehicle_status_v1`) using sim-only
+`NAV_DLL_ACT=0`, `COM_RCL_EXCEPT=4`, and `COM_RC_IN_MODE=4`.
 
 Run the recorded Step 1 gate from the repository root:
 
@@ -41,15 +46,11 @@ not images published to a registry. The gate must pass before Step 2.
 After two failed attempts stop and inspect the evidence.
 
 Repair checkpoint: Step 1 containers started healthy; Step 2 built all three
-ROS2 packages and discovered `master_node` and `follower_node`. The state
-topic contract is `/swarm/drone_<id>/state`. Two grounded SITL vehicles have
-since delivered measured MAVROS pose; independent airborne hold is unverified.
-
-**Step 3 stopped after two failed launch attempts.** The first attempt
-lacked the script mount; after container recreation, PX4 failed to resolve
-`etc/init.d-posix/rcS` from the startup wrapper. Step 5 fixed that startup
-path, but it did not establish the Step 3 QGC and flight gate or finish the
-Step 4 airborne telemetry gate. Steps 6–8 have not started.
+ROS2 packages and discovered `master_node` and `follower_node`. Step 3 passed:
+QGC v5.1.5 connected over `host.docker.internal:14550` and one simulated vehicle
+completed `arm -> takeoff 2 m -> hover 30 s -> land -> disarm`. The state
+topic contract is `/swarm/drone_<id>/state`. Step 4 live-aircraft telemetry,
+Step 5 airborne hold, and Steps 6–8 remain to be completed.
 
 ## Step 4: measured state contract
 

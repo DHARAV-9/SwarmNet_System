@@ -1,11 +1,13 @@
 # SwarmNet V2 repair evidence
 
 Step 1 passed on attempt 2. Step 2 passed its first gate attempt.
-Step 3 stopped after two failed launch attempts, as required by the repair plan.
+Step 3 passed on continuation run `step3_pass`: QGC v5.1.5 connected on
+`host.docker.internal:14550` and one vehicle completed arm, 2 m takeoff, 30 s
+hover, land, and disarm.
 Step 4 code was started at the user's request on 2026-11-23. Its live-aircraft
 gate has not passed. Step 5 verified that two grounded SITL instances sent
 independent MAVROS telemetry, then stopped after two failed hold attempts.
-Steps 6–8 have not started. No flight is verified.
+Steps 6–8 have not started. Only single-vehicle flight is verified so far.
 
 ## Selected stack
 
@@ -56,7 +58,7 @@ in QGC require Step 3 and remain unverified.
 | --- | --- | --- |
 | 1 | Passed on attempt 2 | [Attempt 2](../swarmnet_v2/logs/evidence/step1_attempt2_gate.txt) |
 | 2 | Passed on attempt 1 | [Container build/discovery](../swarmnet_v2/logs/evidence/step2_attempt1_gate.txt) |
-| 3 | Failed twice; stopped | [Attempt 1](../swarmnet_v2/logs/evidence/step3_attempt1_px4_launch.txt), [attempt 2](../swarmnet_v2/logs/evidence/step3_attempt2_px4_launch.txt) |
+| 3 | Passed (`step3_pass`) | [Flight cycle](../swarmnet_v2/logs/evidence/step3_pass_flight_cycle.txt), [PX4 status](../swarmnet_v2/logs/evidence/step3_pass_px4_status.txt), [Vehicle log](../swarmnet_v2/logs/evidence/step3_pass_vehicle_runtime.txt) |
 | 4 | Implemented; live gate unverified | [Host tests](../swarmnet_v2/logs/evidence/step4_host_tests.txt), [ROS2 fixture test](../swarmnet_v2/logs/evidence/step4_ros_build_and_smoke.txt) |
 | 5 | Two grounded streams verified; hold gate failed twice | [Attempt 1](../swarmnet_v2/logs/evidence/step5_attempt1_hold.txt), [attempt 2](../swarmnet_v2/logs/evidence/step5_attempt2_hold.txt) |
 | 6 | Not started | Step 5 gate required |
@@ -89,7 +91,7 @@ images built as ARM64, and Compose reported both services healthy.
 Idle snapshot: PX4 880 KiB/0.02% CPU, ROS2 9.305 MiB/0.00% CPU. These
 containers run `sleep infinity`; these values are not flight performance.
 
-Highest verified flight count: **unverified; no hover demonstrated**.
+Highest verified flight count: **N=1 (30 s hover at 2 m)**.
 N=10 real-telemetry hover for 60 seconds: **not demonstrated**.
 RTF, flight RAM, flight CPU, tracking error and separation: **not measured**.
 
@@ -151,10 +153,29 @@ The disconnected UI observation is recorded separately as a human-readable
 [UI inspection](../swarmnet_v2/logs/evidence/step3_qgc_ui_observation.txt),
 not misrepresented as command stdout or successful vehicle telemetry.
 
-Highest verified N: **no flying vehicle**. No arm, takeoff, hover, landing,
-disarm, RTF or flight resource measurement was collected. In particular,
-**N=10 did not demonstrate a 60-second hover**. Step 5 corrected rcS path
-resolution but did not demonstrate the Step 3 flight and QGC gate.
+## Step 3 result — passed on continuation (`step3_pass`)
+
+Historical attempts 1 and 2 (2026-10-31) failed before startup completed; see
+`step3_attempt1_*` and `step3_attempt2_*`. On continuation (2026-12-04):
+- Confirmed in PX4 `v1.16.0` source (`rcAndDataLinkCheck.cpp`, `4001_gz_x500`)
+  that `NAV_DLL_ACT=2` triggered `Preflight Fail: No connection to the ground control station`.
+- Set sim-only `NAV_DLL_ACT 0`, `COM_RCL_EXCEPT 4`, `COM_RC_IN_MODE 4` in
+  `swarm_startup.sh` (removed `set -e`), and cleared stale `etc` symlinks in `spawn_one_drone.sh`.
+- Fixed `flight_cycle.py` to subscribe to `/drone_1/fmu/out/vehicle_status_v1`
+  (`VehicleStatus.MESSAGE_VERSION = 1`).
+- Verified QGC v5.1.5 connected via `px4_sitl:18570 -> host.docker.internal:14550`
+  (`heartbeat_type_gcs: True`, `sysid:255, compid:190`, mean ping `42.00 ms`):
+  [PX4 status](../swarmnet_v2/logs/evidence/step3_pass_px4_status.txt),
+  [Vehicle runtime](../swarmnet_v2/logs/evidence/step3_pass_vehicle_runtime.txt).
+- Verified full flight sequence (`arm -> takeoff 2 m -> hover 30 s -> land -> disarm`)
+  with `EXIT_STATUS: 0`:
+  [Flight cycle](../swarmnet_v2/logs/evidence/step3_pass_flight_cycle.txt),
+  [In-flight status](../swarmnet_v2/logs/evidence/step3_pass_inflight_status.txt),
+  [XRCE agent](../swarmnet_v2/logs/evidence/step3_pass_agent_runtime.txt).
+
+Highest verified N: **1 flying vehicle** (arm, 2 m takeoff, 30 s hover, land,
+disarm). **N=10 did not demonstrate a 60-second hover**, and RTF/CPU/RAM were
+not measured yet.
 
 ## Step 4 result — tested with fixtures, live gate unverified
 
