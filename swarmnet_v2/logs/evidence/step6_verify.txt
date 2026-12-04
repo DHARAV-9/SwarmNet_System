@@ -1,0 +1,60 @@
+UTC: 2026-12-04T12:10:38.402176+00:00
+CWD: /Users/dharavbhatt/swaram_net
+COMMAND: ./venv/bin/python swarmnet_v2/scripts/step6_metrics_verify.py
+
+
+>>> [ros2_nodes] source /opt/ros/humble/setup.bash && source /ros2_ws/install/setup.bash && python3 /swarmnet/scripts/fleet_hover_control.py calibrate --n-drones 2 --output /tmp/step6_follower_params.yaml --port 17000 --settle 2.0 --timeout 120
+{
+  "calibrated_file": "/tmp/step6_follower_params.yaml",
+  "vehicles": {
+    "1": {
+      "gt_world_enu": [
+        -1.0,
+        9.662934333840418e-18,
+        -0.013000186828092702
+      ],
+      "mavros_local": [
+        0.015178913250565529,
+        -0.011326389387249947,
+        -0.02051389217376709
+      ],
+      "local_origin_world_enu": [
+        -1.0151789132505655,
+        0.011326389387249957,
+        0.007513705345674387
+      ]
+    },
+    "2": {
+      "gt_world_enu": [
+        1.0,
+        3.814190194801645e-18,
+        -0.015073377242773245
+      ],
+      "mavros_local": [
+        -0.016156917437911034,
+        -0.0026532828342169523,
+        0.03993228077888489
+      ],
+      "local_origin_world_enu": [
+        1.016156917437911,
+        0.0026532828342169562,
+        -0.05500565802165813
+      ]
+    }
+  }
+}
+
+>>> [ros2_nodes] source /opt/ros/humble/setup.bash && source /ros2_ws/install/setup.bash && python3 /swarmnet/scripts/fleet_hover_control.py takeoff --n-drones 2 --tolerance 0.45 --hold-stable-s 2.5 --timeout 120
+[cmd] drone 1 OFFBOARD -> True
+[cmd] drone 1 ARM -> False
+[cmd] drone 2 OFFBOARD -> True
+[cmd] drone 2 ARM -> True
+[takeoff] d1:mode=POSCTL armed=False err=2.492m, d2:mode=AUTO.LOITER armed=False err=2.522m
+[cmd] drone 1 ARM -> True
+[takeoff] d1:mode=OFFBOARD armed=True err=2.479m, d2:mode=OFFBOARD armed=True err=2.519m
+[takeoff] d1:mode=OFFBOARD armed=True err=2.513m, d2:mode=OFFBOARD armed=True err=1.684m
+[takeoff] d1:mode=OFFBOARD armed=True err=0.896m, d2:mode=OFFBOARD armed=True err=0.543m
+[takeoff] d1:mode=OFFBOARD armed=True err=0.334m, d2:mode=OFFBOARD armed=True err=0.206m
+HOVER_READY n_drones=2 stable_s=2.5
+
+>>> [ros2_nodes] source /opt/ros/humble/setup.bash && source /ros2_ws/install/setup.bash && /ros2_ws/install/swarmnet_metrics/lib/swarmnet_metrics/metric_collector --ros-args -p n_drones:=2 -p duration_s:=60.0 -p rate_hz:=10.0 -p csv_path:=/evidence/step6_n2_hover.csv -p summary_path:=/evidence/step6_n2_hover_summary.json
