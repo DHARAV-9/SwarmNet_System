@@ -1,11 +1,3 @@
-"""
-heartbeat.py — Raft heartbeat sender and receiver.
-
-The leader sends empty AppendEntries RPCs (heartbeats) every
-``HEARTBEAT_INTERVAL_MS`` to prevent followers from starting elections.
-Followers reset their election timer on receiving a valid heartbeat.
-"""
-
 from __future__ import annotations
 
 import logging
