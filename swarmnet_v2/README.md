@@ -154,5 +154,7 @@ docker compose exec -T ros2_nodes bash -lc '
 
 The checker requires two 8 s holds with measured positions within 0.35 m
 of the commanded local targets. It moves only vehicle 1 and checks that vehicle 2
-stays within its original tolerance throughout the move. See the repair
-report for the startup evidence and the arming rejection; no hold passed.
+stays within its original tolerance throughout the move while logging each
+vehicle's `observed_setpoint`. Step 5 passed (`EXIT_STATUS: 0`) with Vehicle 1
+and Vehicle 2 holding distinct altitudes (`~2 m` vs `~3 m`) and Vehicle 2
+remaining within `0.046 m` while Vehicle 1 moved `-0.9 m` East.

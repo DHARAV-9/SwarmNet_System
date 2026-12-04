@@ -5,10 +5,9 @@ Step 3 passed on continuation run `step3_pass`: QGC v5.1.5 connected on
 `host.docker.internal:14550` and one vehicle completed arm, 2 m takeoff, 30 s
 hover, land, and disarm.
 Step 4 live-aircraft gate passed on 2026-12-04 after adding `clean_sim.sh` and
-accepting MAVROS2's `base_link` velocity `frame_id`. Step 5 verified that two
-grounded SITL instances sent independent MAVROS telemetry, then stopped after two
-failed hold attempts. Steps 6–8 have not started. Only single-vehicle flight is
-verified so far.
+accepting MAVROS2's `base_link` velocity `frame_id`. Step 5 (`N=2`) passed on
+2026-12-04: two airborne vehicles held distinct targets (`2 m` and `3 m`) and
+moved independently without cross-control. Steps 6–8 remain to be run.
 
 ## Selected stack
 
@@ -61,7 +60,7 @@ in QGC require Step 3 and remain unverified.
 | 2 | Passed on attempt 1 | [Container build/discovery](../swarmnet_v2/logs/evidence/step2_attempt1_gate.txt) |
 | 3 | Passed (`step3_pass`) | [Flight cycle](../swarmnet_v2/logs/evidence/step3_pass_flight_cycle.txt), [PX4 status](../swarmnet_v2/logs/evidence/step3_pass_px4_status.txt), [Vehicle log](../swarmnet_v2/logs/evidence/step3_pass_vehicle_runtime.txt) |
 | 4 | Passed (live PX4 + kill) | [Live verify](../swarmnet_v2/logs/evidence/step4_live_verify.txt), [Host tests](../swarmnet_v2/logs/evidence/step4_host_tests.txt), [ROS2 fixture test](../swarmnet_v2/logs/evidence/step4_ros_build_and_smoke.txt) |
-| 5 | Two grounded streams verified; hold gate failed twice | [Attempt 1](../swarmnet_v2/logs/evidence/step5_attempt1_hold.txt), [attempt 2](../swarmnet_v2/logs/evidence/step5_attempt2_hold.txt) |
+| 5 | Passed (`N=2` hold) | [Hold log](../swarmnet_v2/logs/evidence/step5_pass_hold.txt), [Vehicle 1](../swarmnet_v2/logs/evidence/step5_pass_vehicle1.txt), [Vehicle 2](../swarmnet_v2/logs/evidence/step5_pass_vehicle2.txt) |
 | 6 | Not started | Step 5 gate required |
 | 7 | Not started | Step 6 gate required |
 | 8 | Not started | Step 7 gate required |
@@ -92,7 +91,7 @@ images built as ARM64, and Compose reported both services healthy.
 Idle snapshot: PX4 880 KiB/0.02% CPU, ROS2 9.305 MiB/0.00% CPU. These
 containers run `sleep infinity`; these values are not flight performance.
 
-Highest verified flight count: **N=1 (30 s hover at 2 m)**.
+Highest verified flight count: **N=2 (independent airborne holds at 2 m and 3 m)**.
 N=10 real-telemetry hover for 60 seconds: **not demonstrated**.
 RTF, flight RAM, flight CPU, tracking error and separation: **not measured**.
 
@@ -206,7 +205,10 @@ from `clean_sim.sh`):
   [MAVROS log](../swarmnet_v2/logs/evidence/step4_live_mavros.txt),
   [PX4 log](../swarmnet_v2/logs/evidence/step4_live_vehicle_runtime.txt).
 
-## Step 5 result — two grounded vehicles, independent hold unverified
+## Step 5 result — passed (`N=2` independent airborne holds)
+
+Historical attempts 1 and 2 (2026-11-23) established multi-vehicle startup and
+failed arming with `NAV_DLL_ACT=2`:
 
 PX4's positional argument must name the build's `etc` directory. PX4
 symlinks it as `etc` in each instance directory; using `rootfs` previously
@@ -240,13 +242,32 @@ Step 3 build [started successfully](../swarmnet_v2/logs/evidence/step5_compose_u
    and `Preflight Fail: No connection to the ground control station`.
    Both vehicles remained disarmed; no landing or hover was demonstrated.
 
-No third attempt. The next flight check requires a working QGC heartbeat
-and resolution of any remaining preflight failures. The revised grid
-supports up to 254 addressable vehicles (255 reserved for the GCS);
-[N=50 dry run](../swarmnet_v2/logs/evidence/step5_n50_dry_run.txt) yields
-5 rows × 10 columns at 2 m spacing. This proves the configuration only.
-Highest verified count: **two booted and grounded; zero flown**. No flight
-RTF, CPU/RAM, or hover error was measured.
+### Step 5 continuation (2026-12-04)
+
+Starting from `clean_sim.sh`, per-instance isolation was verified in
+[Vehicle 1](../swarmnet_v2/logs/evidence/step5_pass_vehicle1.txt),
+[Vehicle 2](../swarmnet_v2/logs/evidence/step5_pass_vehicle2.txt), and
+[Manifest](../swarmnet_v2/logs/evidence/step5_pass_manifest.txt):
+
+- **Vehicle 1:** `px4_instance=0`, `MAV_SYS_ID=1`, `UXRCE_DDS_KEY=1`,
+  `uXRCE namespace: drone_1`, sim-only `NAV_DLL_ACT=0`, `COM_RCL_EXCEPT=4`,
+  `COM_RC_IN_MODE=4`, offboard `15000->16000`, GCS `18570->14550`, spawn `(-1.0, 0.0, 0.15)`.
+- **Vehicle 2:** `px4_instance=1`, `MAV_SYS_ID=2`, `UXRCE_DDS_KEY=2`,
+  `uXRCE namespace: drone_2`, sim-only `NAV_DLL_ACT=0`, `COM_RCL_EXCEPT=4`,
+  `COM_RC_IN_MODE=4`, offboard `15001->16001`, GCS `18571->14550`, spawn `(1.0, 0.0, 0.15)`.
+
+Both vehicles armed, switched to `OFFBOARD`, held distinct altitudes (~2 m vs
+~3 m) in `first hold` (max errors `0.342 m` and `0.350 m`), and when Vehicle 1
+moved `-0.9 m` East in `second hold`, Vehicle 2 held its unchanged target with
+`0.046 m` maximum error during the move and `0.039 m` in `second hold`, with
+each vehicle's `observed_setpoint` matching only its own target before both
+landed and disarmed (`EXIT_STATUS: 0`):
+[Hold log](../swarmnet_v2/logs/evidence/step5_pass_hold.txt),
+[MAVROS bridges](../swarmnet_v2/logs/evidence/step5_pass_bridges.txt),
+[Spawn log](../swarmnet_v2/logs/evidence/step5_pass_spawn.txt).
+
+Highest verified count: **2 airborne vehicles holding independent targets**.
+Step 6 (`swarmnet_metrics`) and Steps 7–8 (`N=5`, `N=10`, RTF/RAM/CPU) are next.
 
 ## Step 2 result
 

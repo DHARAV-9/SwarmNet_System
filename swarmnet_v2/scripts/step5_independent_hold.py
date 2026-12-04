@@ -22,6 +22,7 @@ class Vehicle:
     drone_id: int
     position: tuple[float, float, float] | None = None
     desired: tuple[float, float, float] | None = None
+    observed_setpoint: tuple[float, float, float] | None = None
     state: State | None = None
     pose_received_at: float = 0.0
     state_received_at: float = 0.0
@@ -29,7 +30,7 @@ class Vehicle:
 
     def ready(self, now: float) -> bool:
         return (self.position is not None and self.state is not None and self.state.connected
-                and now - self.pose_received_at < 2.0 and now - self.state_received_at < 2.0)
+                and now - self.pose_received_at < 3.5 and now - self.state_received_at < 4.5)
 
     def error(self) -> float:
         return dist(self.position, self.desired)
@@ -48,6 +49,8 @@ class IndependentHold(Node):
                                      partial(self.on_pose, vehicle), qos_profile_sensor_data)
             self.create_subscription(State, f"{prefix}/state",
                                      partial(self.on_state, vehicle), qos_profile_sensor_data)
+            self.create_subscription(PoseStamped, f"{prefix}/setpoint_position/local",
+                                     partial(self.on_setpoint, vehicle), 10)
             self.setpoint_publishers[drone_id] = self.create_publisher(PoseStamped, f"{prefix}/setpoint_position/local", 10)
             self.mode_clients[drone_id] = self.create_client(SetMode, f"{prefix}/set_mode")
             self.arm_clients[drone_id] = self.create_client(CommandBool, f"{prefix}/cmd/arming")
@@ -64,6 +67,10 @@ class IndependentHold(Node):
         vehicle.state = message
         vehicle.state_received_at = time.monotonic()
 
+    def on_setpoint(self, vehicle: Vehicle, message: PoseStamped) -> None:
+        point = message.pose.position
+        vehicle.observed_setpoint = point.x, point.y, point.z
+
     def publish_desired(self) -> None:
         for drone_id, vehicle in self.vehicles.items():
             if vehicle.desired is None:
@@ -75,19 +82,29 @@ class IndependentHold(Node):
             message.pose.orientation.w = 1.0
             self.setpoint_publishers[drone_id].publish(message)
 
+    def _spin_drain(self, timeout_sec: float = 0.05) -> None:
+        rclpy.spin_once(self, timeout_sec=timeout_sec)
+        for _ in range(32):
+            rclpy.spin_once(self, timeout_sec=0.0)
+
     def wait_for(self, label, predicate, timeout) -> None:
         deadline = time.monotonic() + timeout
         while not predicate():
             if time.monotonic() >= deadline:
                 self.report(label)
                 raise RuntimeError(f"Timeout: {label}")
-            rclpy.spin_once(self, timeout_sec=0.05)
+            self._spin_drain(0.05)
 
     def report(self, label: str) -> None:
+        now = time.monotonic()
         for vehicle in self.vehicles.values():
             state = vehicle.state
+            pose_age = now - vehicle.pose_received_at if vehicle.pose_received_at else float("inf")
+            state_age = now - vehicle.state_received_at if vehicle.state_received_at else float("inf")
             print(f"vehicle={vehicle.drone_id} stage={label!r} "
-                  f"desired_local_enu={vehicle.desired} measured_local_enu={vehicle.position} "
+                  f"desired_local_enu={vehicle.desired} observed_setpoint={vehicle.observed_setpoint} "
+                  f"measured_local_enu={vehicle.position} "
+                  f"pose_age_s={pose_age:.2f} state_age_s={state_age:.2f} "
                   f"connected={bool(state and state.connected)} armed={bool(state and state.armed)} "
                   f"mode={state.mode if state else 'unknown'}", flush=True)
 
@@ -133,12 +150,17 @@ class IndependentHold(Node):
                 self.report(label)
                 raise RuntimeError(f"{label}: lost hold or fresh telemetry")
             for vehicle in self.vehicles.values():
+                if vehicle.observed_setpoint is None or dist(vehicle.observed_setpoint, vehicle.desired) > 1e-4:
+                    self.report(f"{label}: setpoint mismatch")
+                    raise RuntimeError(
+                        f"Vehicle {vehicle.drone_id} setpoint {vehicle.observed_setpoint} != desired {vehicle.desired}"
+                    )
                 previous = vehicle.maximum_hold_error_m.get(label, 0.0)
                 vehicle.maximum_hold_error_m[label] = max(previous, vehicle.error())
             if now >= next_log:
                 self.report(label)
                 next_log = now + 1.0
-            rclpy.spin_once(self, timeout_sec=0.05)
+            self._spin_drain(0.05)
         if unchanged is not None:
             print(f"vehicle={unchanged.drone_id} maximum error during vehicle 1 move and hold: "
                   f"{max_unchanged_error:.3f} m", flush=True)

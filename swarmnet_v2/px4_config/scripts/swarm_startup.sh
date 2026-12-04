@@ -7,12 +7,14 @@ offboard_remote=${SWARM_MAVROS_PORT:-$((16000 + px4_instance))}
 gcs_local=${SWARM_GCS_SOURCE_PORT:-$((18570 + px4_instance))}
 
 param set MAV_SYS_ID "$vehicle_id"
+param set UXRCE_DDS_KEY "$vehicle_id"
 # sim-only: disable GCS data-link-loss preflight block (4001_gz_x500 defaults NAV_DLL_ACT=2)
 param set NAV_DLL_ACT 0
 # sim-only: allow OFFBOARD flight without RC transmitter/stick input
 param set COM_RCL_EXCEPT 4
 param set COM_RC_IN_MODE 4
 param show MAV_SYS_ID
+param show UXRCE_DDS_KEY
 param show NAV_DLL_ACT
 param show COM_RCL_EXCEPT
 param show COM_RC_IN_MODE
@@ -28,4 +30,5 @@ uxrce_dds_client start -t udp -h "$SWARM_ROS_IP" -p 8888 -n "drone_$vehicle_id"
 mavlink boot_complete
 mavlink status
 uxrce_dds_client status
+echo "SwarmNet uXRCE namespace: drone_$vehicle_id"
 echo "SwarmNet PX4 instance $px4_instance ready"
