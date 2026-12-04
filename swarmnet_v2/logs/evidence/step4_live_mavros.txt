@@ -1,4 +1,4 @@
-UTC: 2026-12-04T11:47:19.993662+00:00
+UTC: 2026-12-04T11:54:12.814036+00:00
 CWD: /ros2_ws
 COMMAND: bash -lc '
   source /opt/ros/humble/setup.bash
@@ -6,205 +6,195 @@ COMMAND: bash -lc '
   exec ros2 launch swarmnet_master mavros_fleet.launch.py n_drones:=1 px4_host:=px4_sitl
 '
 
-[INFO] [launch]: All log files can be found below /root/.ros/log/2026-12-04-11-47-20-177027-50e086fef34d-8846
+[INFO] [launch]: All log files can be found below /root/.ros/log/2026-12-04-11-54-12-998264-50e086fef34d-49
 [INFO] [launch]: Default logging verbosity is set to INFO
-[INFO] [mavros_node-1]: process started with pid [8864]
-[mavros_node-1] [INFO] [1796384840.193071012] [drone_1.mavros.bridge]: Starting mavros_node container
-[mavros_node-1] [INFO] [1796384840.193101512] [drone_1.mavros.bridge]: FCU URL: udp://:16000@px4_sitl:15000
-[mavros_node-1] [INFO] [1796384840.193105470] [drone_1.mavros.bridge]: GCS URL: 
-[mavros_node-1] [INFO] [1796384840.193108012] [drone_1.mavros.bridge]: UAS Prefix: /uas1
-[mavros_node-1] [INFO] [1796384840.193110345] [drone_1.mavros.bridge]: Starting mavros router node
-[mavros_node-1] [WARN] [1796384840.193121845] [rcl.logging_rosout]: Publisher already registered for provided node name. If this is due to multiple nodes with the same name then all logs for that logger name will go out over the existing publisher. As soon as any node with that name is destructed it will unregister the publisher, preventing any further logs for that name from being published on the rosout topic.
-[mavros_node-1] [INFO] [1796384840.194642595] [drone_1.mavros.bridge]: Built-in SIMD instructions: ARM NEON
-[mavros_node-1] [INFO] [1796384840.194657970] [drone_1.mavros.bridge]: Built-in MAVLink package version: 2026.9.9
-[mavros_node-1] [INFO] [1796384840.194662720] [drone_1.mavros.bridge]: Known MAVLink dialects: common ardupilotmega ASLUAV AVSSUAS all csAirLink cubepilot development icarous loweheiser marsh paparazzi standard stemstudios storm32 uAvionix
-[mavros_node-1] [INFO] [1796384840.194666762] [drone_1.mavros.bridge]: MAVROS Router started
-[mavros_node-1] [INFO] [1796384840.194709345] [drone_1.mavros.bridge]: Starting mavros uas node
-[mavros_node-1] [WARN] [1796384840.194732970] [rcl.logging_rosout]: Publisher already registered for provided node name. If this is due to multiple nodes with the same name then all logs for that logger name will go out over the existing publisher. As soon as any node with that name is destructed it will unregister the publisher, preventing any further logs for that name from being published on the rosout topic.
-[mavros_node-1] [INFO] [1796384840.206675220] [drone_1.mavros.bridge]: Requested to add endpoint: type: 0, url: udp://:16000@px4_sitl:15000
-[mavros_node-1] [INFO] [1796384840.206701137] [drone_1.mavros.bridge]: Endpoint link[1000] created
-[mavros_node-1] [INFO] [1796384840.207068303] [drone_1.mavros.bridge]: link[1000] opened successfully
-[mavros_node-1] [INFO] [1796384840.207083845] [drone_1.mavros.bridge]: Requested to add endpoint: type: 2, url: /uas1
-[mavros_node-1] [INFO] [1796384840.207091720] [drone_1.mavros.bridge]: Endpoint link[1001] created
-[mavros_node-1] [INFO] [1796384840.207312345] [drone_1.mavros.bridge]: link[1001] opened successfully
-[mavros_node-1] [INFO] [1796384840.217611678] [drone_1.mavros.bridge]: link[1000] detected remote address 1.1
-[mavros_node-1] [INFO] [1796384840.217686387] [drone_1.mavros.bridge]: UAS Executor started, threads: 4
-[mavros_node-1] [INFO] [1796384840.223415928] [drone_1.mavros.bridge]: Plugin actuator_control created
-[mavros_node-1] [INFO] [1796384840.223442137] [drone_1.mavros.bridge]: Plugin actuator_control initialized
-[mavros_node-1] [INFO] [1796384840.231769095] [drone_1.mavros.bridge]: Plugin adsb created
-[mavros_node-1] [INFO] [1796384840.231789387] [drone_1.mavros.bridge]: Plugin adsb initialized
-[mavros_node-1] [INFO] [1796384840.232621387] [drone_1.mavros.bridge]: Plugin altitude created
-[mavros_node-1] [INFO] [1796384840.232639512] [drone_1.mavros.bridge]: Plugin altitude initialized
-[mavros_node-1] [INFO] [1796384840.233465637] [drone_1.mavros.bridge]: Plugin cam_imu_sync created
-[mavros_node-1] [INFO] [1796384840.233476387] [drone_1.mavros.bridge]: Plugin cam_imu_sync initialized
-[mavros_node-1] [INFO] [1796384840.234471928] [drone_1.mavros.bridge]: Plugin camera created
-[mavros_node-1] [INFO] [1796384840.234485595] [drone_1.mavros.bridge]: Plugin camera initialized
-[mavros_node-1] [INFO] [1796384840.235322345] [drone_1.mavros.bridge]: Plugin cellular_status created
-[mavros_node-1] [INFO] [1796384840.235332512] [drone_1.mavros.bridge]: Plugin cellular_status initialized
-[mavros_node-1] [INFO] [1796384840.237077720] [drone_1.mavros.bridge]: Plugin command created
-[mavros_node-1] [INFO] [1796384840.237102678] [drone_1.mavros.bridge]: Plugin command initialized
-[mavros_node-1] [INFO] [1796384840.237945887] [drone_1.mavros.bridge]: Plugin companion_process_status created
-[mavros_node-1] [INFO] [1796384840.237960012] [drone_1.mavros.bridge]: Plugin companion_process_status initialized
-[mavros_node-1] [INFO] [1796384840.246847178] [drone_1.mavros.bridge]: Plugin debug_value created
-[mavros_node-1] [INFO] [1796384840.246868137] [drone_1.mavros.bridge]: Plugin debug_value initialized
-[mavros_node-1] [INFO] [1796384840.247839637] [drone_1.mavros.bridge.distance_sensor]: DS: Plugin not configured!
-[mavros_node-1] [INFO] [1796384840.247886720] [drone_1.mavros.bridge]: Plugin distance_sensor created
-[mavros_node-1] [INFO] [1796384840.247923887] [drone_1.mavros.bridge]: Plugin distance_sensor initialized
-[mavros_node-1] [INFO] [1796384840.249024387] [drone_1.mavros.bridge]: Plugin esc_status created
-[mavros_node-1] [INFO] [1796384840.249043137] [drone_1.mavros.bridge]: Plugin esc_status initialized
-[mavros_node-1] [INFO] [1796384840.250096553] [drone_1.mavros.bridge]: Plugin esc_telemetry created
-[mavros_node-1] [INFO] [1796384840.250110595] [drone_1.mavros.bridge]: Plugin esc_telemetry initialized
-[mavros_node-1] [INFO] [1796384840.251416303] [drone_1.mavros.bridge]: Plugin fake_gps created
-[mavros_node-1] [INFO] [1796384840.251461928] [drone_1.mavros.bridge]: Plugin fake_gps initialized
-[mavros_node-1] [INFO] [1796384840.253775553] [drone_1.mavros.bridge]: Plugin ftp created
-[mavros_node-1] [INFO] [1796384840.253794595] [drone_1.mavros.bridge]: Plugin ftp initialized
-[mavros_node-1] [INFO] [1796384840.255290387] [drone_1.mavros.bridge]: Plugin geofence created
-[mavros_node-1] [INFO] [1796384840.255314637] [drone_1.mavros.bridge]: Plugin geofence initialized
-[mavros_node-1] [INFO] [1796384840.257922720] [drone_1.mavros.bridge]: Plugin gimbal_control created
-[mavros_node-1] [INFO] [1796384840.257943970] [drone_1.mavros.bridge]: Plugin gimbal_control initialized
-[mavros_node-1] [INFO] [1796384840.260119553] [drone_1.mavros.bridge]: Plugin global_position created
-[mavros_node-1] [INFO] [1796384840.260144428] [drone_1.mavros.bridge]: Plugin global_position initialized
-[mavros_node-1] [INFO] [1796384840.261388345] [drone_1.mavros.bridge]: Plugin gps_input created
-[mavros_node-1] [INFO] [1796384840.261400345] [drone_1.mavros.bridge]: Plugin gps_input initialized
-[mavros_node-1] [INFO] [1796384840.262668053] [drone_1.mavros.bridge]: Plugin gps_rtk created
-[mavros_node-1] [INFO] [1796384840.262690303] [drone_1.mavros.bridge]: Plugin gps_rtk initialized
-[mavros_node-1] [INFO] [1796384840.264057053] [drone_1.mavros.bridge]: Plugin gps_status created
-[mavros_node-1] [INFO] [1796384840.264074928] [drone_1.mavros.bridge]: Plugin gps_status initialized
-[mavros_node-1] [INFO] [1796384840.265486012] [drone_1.mavros.bridge]: Plugin guided_target created
-[mavros_node-1] [INFO] [1796384840.265554095] [drone_1.mavros.bridge]: Plugin guided_target initialized
-[mavros_node-1] [INFO] [1796384840.267162095] [drone_1.mavros.bridge]: Plugin hil created
-[mavros_node-1] [INFO] [1796384840.267181053] [drone_1.mavros.bridge]: Plugin hil initialized
-[mavros_node-1] [INFO] [1796384840.268830178] [drone_1.mavros.bridge]: Plugin home_position created
-[mavros_node-1] [INFO] [1796384840.268848303] [drone_1.mavros.bridge]: Plugin home_position initialized
-[mavros_node-1] [INFO] [1796384840.270652762] [drone_1.mavros.bridge]: Plugin imu created
-[mavros_node-1] [INFO] [1796384840.270671470] [drone_1.mavros.bridge]: Plugin imu initialized
-[mavros_node-1] [INFO] [1796384840.272240512] [drone_1.mavros.bridge]: Plugin landing_target created
-[mavros_node-1] [INFO] [1796384840.272274887] [drone_1.mavros.bridge]: Plugin landing_target initialized
-[mavros_node-1] [INFO] [1796384840.274014595] [drone_1.mavros.bridge]: Plugin local_position created
-[mavros_node-1] [INFO] [1796384840.274031678] [drone_1.mavros.bridge]: Plugin local_position initialized
-[mavros_node-1] [INFO] [1796384840.275832095] [drone_1.mavros.bridge]: Plugin log_transfer created
-[mavros_node-1] [INFO] [1796384840.275855678] [drone_1.mavros.bridge]: Plugin log_transfer initialized
-[mavros_node-1] [INFO] [1796384840.277175637] [drone_1.mavros.bridge]: Plugin mag_calibration_status created
-[mavros_node-1] [INFO] [1796384840.277193470] [drone_1.mavros.bridge]: Plugin mag_calibration_status initialized
-[mavros_node-1] [INFO] [1796384840.347061553] [drone_1.mavros.bridge]: Plugin manual_control created
-[mavros_node-1] [INFO] [1796384840.347092720] [drone_1.mavros.bridge]: Plugin manual_control initialized
-[mavros_node-1] [INFO] [1796384840.348886137] [drone_1.mavros.bridge]: Plugin mocap_pose_estimate created
-[mavros_node-1] [INFO] [1796384840.348905845] [drone_1.mavros.bridge]: Plugin mocap_pose_estimate initialized
-[mavros_node-1] [INFO] [1796384840.350995262] [drone_1.mavros.bridge]: Plugin mount_control created
-[mavros_node-1] [INFO] [1796384840.351049845] [drone_1.mavros.bridge]: Plugin mount_control initialized
-[mavros_node-1] [INFO] [1796384840.352445928] [drone_1.mavros.bridge]: Plugin nav_controller_output created
-[mavros_node-1] [INFO] [1796384840.352463678] [drone_1.mavros.bridge]: Plugin nav_controller_output initialized
-[mavros_node-1] [INFO] [1796384840.354018053] [drone_1.mavros.bridge]: Plugin obstacle_distance created
-[mavros_node-1] [INFO] [1796384840.354055303] [drone_1.mavros.bridge]: Plugin obstacle_distance initialized
-[mavros_node-1] [INFO] [1796384840.355668345] [drone_1.mavros.bridge]: Plugin obstacle_distance_3d created
-[mavros_node-1] [INFO] [1796384840.355720303] [drone_1.mavros.bridge]: Plugin obstacle_distance_3d initialized
-[mavros_node-1] [INFO] [1796384840.357394345] [drone_1.mavros.bridge]: Plugin odometry created
-[mavros_node-1] [INFO] [1796384840.357533512] [drone_1.mavros.bridge]: Plugin odometry initialized
-[mavros_node-1] [INFO] [1796384840.359293262] [drone_1.mavros.bridge]: Plugin onboard_computer_status created
-[mavros_node-1] [INFO] [1796384840.359317470] [drone_1.mavros.bridge]: Plugin onboard_computer_status initialized
-[mavros_node-1] [INFO] [1796384840.361101220] [drone_1.mavros.bridge]: Plugin open_drone_id created
-[mavros_node-1] [INFO] [1796384840.361114887] [drone_1.mavros.bridge]: Plugin open_drone_id initialized
-[mavros_node-1] [INFO] [1796384840.363091970] [drone_1.mavros.bridge]: Plugin optical_flow created
-[mavros_node-1] [INFO] [1796384840.363119553] [drone_1.mavros.bridge]: Plugin optical_flow initialized
-[mavros_node-1] [INFO] [1796384840.364869720] [drone_1.mavros.bridge]: Plugin param created
-[mavros_node-1] [INFO] [1796384840.364892012] [drone_1.mavros.bridge]: Plugin param initialized
-[mavros_node-1] [INFO] [1796384840.366680512] [drone_1.mavros.bridge]: Plugin play_tune created
-[mavros_node-1] [INFO] [1796384840.366741678] [drone_1.mavros.bridge]: Plugin play_tune initialized
-[mavros_node-1] [INFO] [1796384840.368543012] [drone_1.mavros.bridge]: Plugin px4flow created
-[mavros_node-1] [INFO] [1796384840.368564220] [drone_1.mavros.bridge]: Plugin px4flow initialized
-[mavros_node-1] [INFO] [1796384840.370763345] [drone_1.mavros.bridge]: Plugin rallypoint created
-[mavros_node-1] [INFO] [1796384840.370804053] [drone_1.mavros.bridge]: Plugin rallypoint initialized
-[mavros_node-1] [INFO] [1796384840.372429803] [drone_1.mavros.bridge]: Plugin rangefinder created
-[mavros_node-1] [INFO] [1796384840.372443303] [drone_1.mavros.bridge]: Plugin rangefinder initialized
-[mavros_node-1] [INFO] [1796384840.374232053] [drone_1.mavros.bridge]: Plugin rc_io created
-[mavros_node-1] [INFO] [1796384840.374253595] [drone_1.mavros.bridge]: Plugin rc_io initialized
-[mavros_node-1] [INFO] [1796384840.375844220] [drone_1.mavros.bridge]: Plugin setpoint_accel created
-[mavros_node-1] [INFO] [1796384840.375885137] [drone_1.mavros.bridge]: Plugin setpoint_accel initialized
-[mavros_node-1] [INFO] [1796384840.447519887] [drone_1.mavros.bridge]: Plugin setpoint_attitude created
-[mavros_node-1] [INFO] [1796384840.447581387] [drone_1.mavros.bridge]: Plugin setpoint_attitude initialized
-[mavros_node-1] [INFO] [1796384840.450259512] [drone_1.mavros.bridge]: Plugin setpoint_position created
-[mavros_node-1] [INFO] [1796384840.450291970] [drone_1.mavros.bridge]: Plugin setpoint_position initialized
-[mavros_node-1] [INFO] [1796384840.452903928] [drone_1.mavros.bridge]: Plugin setpoint_raw created
-[mavros_node-1] [INFO] [1796384840.452972095] [drone_1.mavros.bridge]: Plugin setpoint_raw initialized
-[mavros_node-1] [INFO] [1796384840.455613553] [drone_1.mavros.bridge]: Plugin setpoint_trajectory created
-[mavros_node-1] [INFO] [1796384840.455669095] [drone_1.mavros.bridge]: Plugin setpoint_trajectory initialized
-[mavros_node-1] [INFO] [1796384840.458042595] [drone_1.mavros.bridge]: Plugin setpoint_velocity created
-[mavros_node-1] [INFO] [1796384840.458060845] [drone_1.mavros.bridge]: Plugin setpoint_velocity initialized
-[mavros_node-1] [INFO] [1796384840.460561387] [drone_1.mavros.bridge]: Plugin sim_state created
-[mavros_node-1] [INFO] [1796384840.460600428] [drone_1.mavros.bridge]: Plugin sim_state initialized
-[mavros_node-1] [INFO] [1796384840.464187595] [drone_1.mavros.bridge]: Plugin sys_status created
-[mavros_node-1] [INFO] [1796384840.464266553] [drone_1.mavros.bridge]: Plugin sys_status initialized
-[mavros_node-1] [INFO] [1796384840.465999803] [drone_1.mavros.bridge.time]: TM: Timesync mode: MAVLINK
-[mavros_node-1] [INFO] [1796384840.466678262] [drone_1.mavros.bridge]: Plugin sys_time created
-[mavros_node-1] [INFO] [1796384840.466696178] [drone_1.mavros.bridge]: Plugin sys_time initialized
-[mavros_node-1] [INFO] [1796384840.468475095] [drone_1.mavros.bridge]: Plugin tdr_radio created
-[mavros_node-1] [INFO] [1796384840.468495095] [drone_1.mavros.bridge]: Plugin tdr_radio initialized
-[mavros_node-1] [INFO] [1796384840.470759428] [drone_1.mavros.bridge]: Plugin terrain created
-[mavros_node-1] [INFO] [1796384840.470777928] [drone_1.mavros.bridge]: Plugin terrain initialized
-[mavros_node-1] [INFO] [1796384840.473069512] [drone_1.mavros.bridge]: Plugin trajectory created
-[mavros_node-1] [INFO] [1796384840.473109178] [drone_1.mavros.bridge]: Plugin trajectory initialized
-[mavros_node-1] [INFO] [1796384840.475092637] [drone_1.mavros.bridge]: Plugin tunnel created
-[mavros_node-1] [INFO] [1796384840.475110678] [drone_1.mavros.bridge]: Plugin tunnel initialized
-[mavros_node-1] [INFO] [1796384840.476788637] [drone_1.mavros.bridge]: Plugin vfr_hud created
-[mavros_node-1] [INFO] [1796384840.476814720] [drone_1.mavros.bridge]: Plugin vfr_hud initialized
-[mavros_node-1] [INFO] [1796384840.547186012] [drone_1.mavros.bridge]: Plugin vibration created
-[mavros_node-1] [INFO] [1796384840.547215053] [drone_1.mavros.bridge]: Plugin vibration initialized
-[mavros_node-1] [INFO] [1796384840.550674720] [drone_1.mavros.bridge]: Plugin vision_pose created
-[mavros_node-1] [INFO] [1796384840.550797303] [drone_1.mavros.bridge]: Plugin vision_pose initialized
-[mavros_node-1] [INFO] [1796384840.553653095] [drone_1.mavros.bridge]: Plugin vision_speed created
-[mavros_node-1] [INFO] [1796384840.553745595] [drone_1.mavros.bridge]: Plugin vision_speed initialized
-[mavros_node-1] [INFO] [1796384840.557515928] [drone_1.mavros.bridge]: Plugin waypoint created
-[mavros_node-1] [INFO] [1796384840.557551387] [drone_1.mavros.bridge]: Plugin waypoint initialized
-[mavros_node-1] [INFO] [1796384840.560631470] [drone_1.mavros.bridge]: Plugin wheel_odometry created
-[mavros_node-1] [INFO] [1796384840.560656178] [drone_1.mavros.bridge]: Plugin wheel_odometry initialized
-[mavros_node-1] [INFO] [1796384840.563072595] [drone_1.mavros.bridge]: Plugin wind_estimation created
-[mavros_node-1] [INFO] [1796384840.563132220] [drone_1.mavros.bridge]: Plugin wind_estimation initialized
-[mavros_node-1] [INFO] [1796384840.563646845] [drone_1.mavros.bridge]: Built-in SIMD instructions: ARM NEON
-[mavros_node-1] [INFO] [1796384840.563656470] [drone_1.mavros.bridge]: Built-in MAVLink package version: 2026.9.9
-[mavros_node-1] [INFO] [1796384840.563660428] [drone_1.mavros.bridge]: Known MAVLink dialects: common ardupilotmega ASLUAV AVSSUAS all csAirLink cubepilot development icarous loweheiser marsh paparazzi standard stemstudios storm32 uAvionix
-[mavros_node-1] [INFO] [1796384840.563664762] [drone_1.mavros.bridge]: MAVROS UAS via /uas1 started. MY ID 1.191, TARGET ID 1.1
-[mavros_node-1] [INFO] [1796384840.565519678] [drone_1.mavros.bridge]: link[1001] detected remote address 1.191
-[mavros_node-1] [INFO] [1796384840.565538262] [drone_1.mavros.bridge.imu]: IMU: High resolution IMU detected!
-[mavros_node-1] [INFO] [1796384841.066363429] [drone_1.mavros.bridge]: CON: Got HEARTBEAT, connected. FCU: PX4 Autopilot
-[mavros_node-1] [INFO] [1796384841.066812012] [drone_1.mavros.bridge.mission]: WP: detected enable_partial_push: 0
-[mavros_node-1] [INFO] [1796384841.067148554] [drone_1.mavros.bridge.imu]: IMU: High resolution IMU detected!
-[mavros_node-1] [WARN] [1796384841.738399137] [drone_1.mavros.bridge.sys]: FCU: UNK(8): EVENT 11047904 with args -0-128-0-19-1-0-0-0-0-128-43-1-128-128-43-1-128-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-
-[mavros_node-1] [ERROR] [1796384841.738895137] [drone_1.mavros.bridge.sys]: FCU: EVENT 10450063 with args -126-208-126-0-16-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-
-[mavros_node-1] [ERROR] [1796384841.739017346] [drone_1.mavros.bridge.sys]: FCU: EVENT 13835193 with args -124-0-126-0-17-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-
-[mavros_node-1] [ERROR] [1796384841.739040137] [drone_1.mavros.bridge.sys]: FCU: EVENT 10011251 with args -56-0-0-0-24-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-
-[mavros_node-1] [INFO] [1796384841.739060554] [drone_1.mavros.bridge.sys]: FCU: EVENT 377561 with args -8-0-0-0-20-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-
-[mavros_node-1] [ERROR] [1796384841.739091054] [drone_1.mavros.bridge.sys]: FCU: EVENT 3087815 with args -0-64-0-0-20-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-
-[mavros_node-1] [ERROR] [1796384841.739124637] [drone_1.mavros.bridge.sys]: FCU: EVENT 453929 with args -71-132-0-0-7-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-
-[mavros_node-1] [WARN] [1796384841.739193804] [drone_1.mavros.bridge.sys]: FCU: UNK(8): EVENT 1914663 with args -0-2-29-2-56-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-
-[mavros_node-1] [WARN] [1796384843.070770930] [drone_1.mavros.bridge.sys]: VER: broadcast request timeout, retries left 4
-[mavros_node-1] [WARN] [1796384844.068920013] [drone_1.mavros.bridge.sys]: VER: broadcast request timeout, retries left 3
-[mavros_node-1] [INFO] [1796384845.078079291] [drone_1.mavros.bridge.geofence]: GF: Using MISSION_ITEM_INT
-[mavros_node-1] [INFO] [1796384845.078227791] [drone_1.mavros.bridge.rallypoint]: RP: Using MISSION_ITEM_INT
-[mavros_node-1] [INFO] [1796384845.078299833] [drone_1.mavros.bridge.mission]: WP: Using MISSION_ITEM_INT
-[mavros_node-1] [INFO] [1796384845.078324083] [drone_1.mavros.bridge.sys]: VER: 1.1: Capabilities         0x000000000000e8ff
-[mavros_node-1] [INFO] [1796384845.078349500] [drone_1.mavros.bridge.sys]: VER: 1.1: Flight software:     011000ff (6ea3539157000000)
-[mavros_node-1] [INFO] [1796384845.078359583] [drone_1.mavros.bridge.sys]: VER: 1.1: Middleware software: 011000ff (6ea3539157000000)
-[mavros_node-1] [INFO] [1796384845.078367458] [drone_1.mavros.bridge.sys]: VER: 1.1: OS software:         060a0eff (0000000000000000)
-[mavros_node-1] [INFO] [1796384845.078374666] [drone_1.mavros.bridge.sys]: VER: 1.1: Board hardware:      00000001
-[mavros_node-1] [INFO] [1796384845.078382083] [drone_1.mavros.bridge.sys]: VER: 1.1: VID/PID:             0000:0000
-[mavros_node-1] [INFO] [1796384845.078389291] [drone_1.mavros.bridge.sys]: VER: 1.1: UID:                 4954414c44494e4f
-[mavros_node-1] [WARN] [1796384845.084782041] [drone_1.mavros.bridge.sys]: VER: unicast request timeout, retries left 2
-[mavros_node-1] [WARN] [1796384848.716147668] [drone_1.mavros.bridge.cmd]: CMD: Unexpected command 176, result 0
-[mavros_node-1] [ERROR] [1796384849.100422293] [drone_1.mavros.bridge.sys]: FCU: EVENT 133277 with args -0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-
-[mavros_node-1] [INFO] [1796384849.836394710] [drone_1.mavros.bridge.imu]: IMU: Attitude quaternion IMU detected!
-[mavros_node-1] [WARN] [1796384849.872706002] [drone_1.mavros.bridge.sys]: FCU: UNK(8): EVENT 11047904 with args -0-128-0-18-1-0-0-0-0-128-59-1-128-128-59-1-128-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-
-[mavros_node-1] [ERROR] [1796384849.872927960] [drone_1.mavros.bridge.sys]: FCU: EVENT 13835193 with args -124-0-126-0-17-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-
-[mavros_node-1] [ERROR] [1796384849.873092085] [drone_1.mavros.bridge.sys]: FCU: EVENT 10011251 with args -56-0-0-0-24-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-
-[mavros_node-1] [INFO] [1796384849.873177127] [drone_1.mavros.bridge.sys]: FCU: EVENT 377561 with args -8-0-0-0-20-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-
-[mavros_node-1] [ERROR] [1796384849.873254127] [drone_1.mavros.bridge.sys]: FCU: EVENT 3087815 with args -0-64-0-0-20-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-
-[mavros_node-1] [ERROR] [1796384849.873355002] [drone_1.mavros.bridge.sys]: FCU: EVENT 453929 with args -71-132-0-0-7-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-
-[mavros_node-1] [WARN] [1796384849.873432210] [drone_1.mavros.bridge.sys]: FCU: UNK(8): EVENT 1914663 with args -0-2-29-2-56-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-
-[mavros_node-1] [WARN] [1796384851.875452878] [drone_1.mavros.bridge.sys]: FCU: UNK(8): EVENT 11047904 with args -0-128-0-16-0-0-0-0-0-0-0-0-0-176-123-127-128-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-
-[mavros_node-1] [ERROR] [1796384851.875492086] [drone_1.mavros.bridge.sys]: FCU: EVENT 8538897 with args -255-255-255-255-20-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-
-[mavros_node-1] [INFO] [1796384851.875508128] [drone_1.mavros.bridge.sys]: FCU: EVENT 377561 with args -8-0-0-0-20-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-
-[mavros_node-1] [ERROR] [1796384851.875515795] [drone_1.mavros.bridge.sys]: FCU: EVENT 453929 with args -71-132-0-0-7-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-
-[mavros_node-1] [WARN] [1796384851.875524295] [drone_1.mavros.bridge.sys]: FCU: UNK(8): EVENT 1914663 with args -0-10-29-2-56-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-
-[mavros_node-1] [INFO] [1796384856.068158880] [drone_1.mavros.bridge.mission]: WP: mission received
-[mavros_node-1] [INFO] [1796384861.068076507] [drone_1.mavros.bridge.rallypoint]: RP: mission received
-[mavros_node-1] [INFO] [1796384866.067637051] [drone_1.mavros.bridge.geofence]: GF: mission received
-[mavros_node-1] [WARN] [1796384916.099903505] [drone_1.mavros.bridge]: CON: Lost connection, HEARTBEAT timed out.
+[INFO] [mavros_node-1]: process started with pid [67]
+[mavros_node-1] [INFO] [1796385253.015079341] [drone_1.mavros.bridge]: Starting mavros_node container
+[mavros_node-1] [INFO] [1796385253.015108716] [drone_1.mavros.bridge]: FCU URL: udp://:16000@px4_sitl:15000
+[mavros_node-1] [INFO] [1796385253.015112508] [drone_1.mavros.bridge]: GCS URL: 
+[mavros_node-1] [INFO] [1796385253.015117133] [drone_1.mavros.bridge]: UAS Prefix: /uas1
+[mavros_node-1] [INFO] [1796385253.015120091] [drone_1.mavros.bridge]: Starting mavros router node
+[mavros_node-1] [WARN] [1796385253.015132383] [rcl.logging_rosout]: Publisher already registered for provided node name. If this is due to multiple nodes with the same name then all logs for that logger name will go out over the existing publisher. As soon as any node with that name is destructed it will unregister the publisher, preventing any further logs for that name from being published on the rosout topic.
+[mavros_node-1] [INFO] [1796385253.016678133] [drone_1.mavros.bridge]: Built-in SIMD instructions: ARM NEON
+[mavros_node-1] [INFO] [1796385253.016689300] [drone_1.mavros.bridge]: Built-in MAVLink package version: 2026.9.9
+[mavros_node-1] [INFO] [1796385253.016692716] [drone_1.mavros.bridge]: Known MAVLink dialects: common ardupilotmega ASLUAV AVSSUAS all csAirLink cubepilot development icarous loweheiser marsh paparazzi standard stemstudios storm32 uAvionix
+[mavros_node-1] [INFO] [1796385253.016695383] [drone_1.mavros.bridge]: MAVROS Router started
+[mavros_node-1] [INFO] [1796385253.016730341] [drone_1.mavros.bridge]: Starting mavros uas node
+[mavros_node-1] [WARN] [1796385253.016750800] [rcl.logging_rosout]: Publisher already registered for provided node name. If this is due to multiple nodes with the same name then all logs for that logger name will go out over the existing publisher. As soon as any node with that name is destructed it will unregister the publisher, preventing any further logs for that name from being published on the rosout topic.
+[mavros_node-1] [INFO] [1796385253.031014091] [drone_1.mavros.bridge]: Requested to add endpoint: type: 0, url: udp://:16000@px4_sitl:15000
+[mavros_node-1] [INFO] [1796385253.031047508] [drone_1.mavros.bridge]: Endpoint link[1000] created
+[mavros_node-1] [INFO] [1796385253.031459925] [drone_1.mavros.bridge]: link[1000] opened successfully
+[mavros_node-1] [INFO] [1796385253.031474133] [drone_1.mavros.bridge]: Requested to add endpoint: type: 2, url: /uas1
+[mavros_node-1] [INFO] [1796385253.031482175] [drone_1.mavros.bridge]: Endpoint link[1001] created
+[mavros_node-1] [INFO] [1796385253.031630675] [drone_1.mavros.bridge]: link[1001] opened successfully
+[mavros_node-1] [INFO] [1796385253.032060008] [drone_1.mavros.bridge]: link[1000] detected remote address 1.1
+[mavros_node-1] [INFO] [1796385253.042283175] [drone_1.mavros.bridge]: UAS Executor started, threads: 4
+[mavros_node-1] [INFO] [1796385253.047969300] [drone_1.mavros.bridge]: Plugin actuator_control created
+[mavros_node-1] [INFO] [1796385253.047994008] [drone_1.mavros.bridge]: Plugin actuator_control initialized
+[mavros_node-1] [INFO] [1796385253.056128091] [drone_1.mavros.bridge]: Plugin adsb created
+[mavros_node-1] [INFO] [1796385253.056148050] [drone_1.mavros.bridge]: Plugin adsb initialized
+[mavros_node-1] [INFO] [1796385253.056853300] [drone_1.mavros.bridge]: Plugin altitude created
+[mavros_node-1] [INFO] [1796385253.056899425] [drone_1.mavros.bridge]: Plugin altitude initialized
+[mavros_node-1] [INFO] [1796385253.057650633] [drone_1.mavros.bridge]: Plugin cam_imu_sync created
+[mavros_node-1] [INFO] [1796385253.057676633] [drone_1.mavros.bridge]: Plugin cam_imu_sync initialized
+[mavros_node-1] [INFO] [1796385253.058415758] [drone_1.mavros.bridge]: Plugin camera created
+[mavros_node-1] [INFO] [1796385253.058427466] [drone_1.mavros.bridge]: Plugin camera initialized
+[mavros_node-1] [INFO] [1796385253.059164633] [drone_1.mavros.bridge]: Plugin cellular_status created
+[mavros_node-1] [INFO] [1796385253.059180675] [drone_1.mavros.bridge]: Plugin cellular_status initialized
+[mavros_node-1] [INFO] [1796385253.060619425] [drone_1.mavros.bridge]: Plugin command created
+[mavros_node-1] [INFO] [1796385253.060636050] [drone_1.mavros.bridge]: Plugin command initialized
+[mavros_node-1] [INFO] [1796385253.061382925] [drone_1.mavros.bridge]: Plugin companion_process_status created
+[mavros_node-1] [INFO] [1796385253.061396841] [drone_1.mavros.bridge]: Plugin companion_process_status initialized
+[mavros_node-1] [INFO] [1796385253.062427716] [drone_1.mavros.bridge]: Plugin debug_value created
+[mavros_node-1] [INFO] [1796385253.062444050] [drone_1.mavros.bridge]: Plugin debug_value initialized
+[mavros_node-1] [INFO] [1796385253.063202091] [drone_1.mavros.bridge.distance_sensor]: DS: Plugin not configured!
+[mavros_node-1] [INFO] [1796385253.063242383] [drone_1.mavros.bridge]: Plugin distance_sensor created
+[mavros_node-1] [INFO] [1796385253.063257133] [drone_1.mavros.bridge]: Plugin distance_sensor initialized
+[mavros_node-1] [INFO] [1796385253.064306383] [drone_1.mavros.bridge]: Plugin esc_status created
+[mavros_node-1] [INFO] [1796385253.064357966] [drone_1.mavros.bridge]: Plugin esc_status initialized
+[mavros_node-1] [INFO] [1796385253.065192966] [drone_1.mavros.bridge]: Plugin esc_telemetry created
+[mavros_node-1] [INFO] [1796385253.065210925] [drone_1.mavros.bridge]: Plugin esc_telemetry initialized
+[mavros_node-1] [INFO] [1796385253.066445675] [drone_1.mavros.bridge]: Plugin fake_gps created
+[mavros_node-1] [INFO] [1796385253.066467175] [drone_1.mavros.bridge]: Plugin fake_gps initialized
+[mavros_node-1] [INFO] [1796385253.068205008] [drone_1.mavros.bridge]: Plugin ftp created
+[mavros_node-1] [INFO] [1796385253.068250883] [drone_1.mavros.bridge]: Plugin ftp initialized
+[mavros_node-1] [INFO] [1796385253.069522258] [drone_1.mavros.bridge]: Plugin geofence created
+[mavros_node-1] [INFO] [1796385253.069547091] [drone_1.mavros.bridge]: Plugin geofence initialized
+[mavros_node-1] [INFO] [1796385253.071397258] [drone_1.mavros.bridge]: Plugin gimbal_control created
+[mavros_node-1] [INFO] [1796385253.071417091] [drone_1.mavros.bridge]: Plugin gimbal_control initialized
+[mavros_node-1] [INFO] [1796385253.073333966] [drone_1.mavros.bridge]: Plugin global_position created
+[mavros_node-1] [INFO] [1796385253.073359550] [drone_1.mavros.bridge]: Plugin global_position initialized
+[mavros_node-1] [INFO] [1796385253.074261008] [drone_1.mavros.bridge]: Plugin gps_input created
+[mavros_node-1] [INFO] [1796385253.074274425] [drone_1.mavros.bridge]: Plugin gps_input initialized
+[mavros_node-1] [INFO] [1796385253.075590966] [drone_1.mavros.bridge]: Plugin gps_rtk created
+[mavros_node-1] [INFO] [1796385253.075612091] [drone_1.mavros.bridge]: Plugin gps_rtk initialized
+[mavros_node-1] [INFO] [1796385253.077319258] [drone_1.mavros.bridge]: Plugin gps_status created
+[mavros_node-1] [INFO] [1796385253.077346258] [drone_1.mavros.bridge]: Plugin gps_status initialized
+[mavros_node-1] [INFO] [1796385253.096291675] [drone_1.mavros.bridge]: Plugin guided_target created
+[mavros_node-1] [INFO] [1796385253.096311008] [drone_1.mavros.bridge]: Plugin guided_target initialized
+[mavros_node-1] [INFO] [1796385253.097762383] [drone_1.mavros.bridge]: Plugin hil created
+[mavros_node-1] [INFO] [1796385253.097779300] [drone_1.mavros.bridge]: Plugin hil initialized
+[mavros_node-1] [INFO] [1796385253.099034258] [drone_1.mavros.bridge]: Plugin home_position created
+[mavros_node-1] [INFO] [1796385253.099052675] [drone_1.mavros.bridge]: Plugin home_position initialized
+[mavros_node-1] [INFO] [1796385253.100806967] [drone_1.mavros.bridge]: Plugin imu created
+[mavros_node-1] [INFO] [1796385253.100843467] [drone_1.mavros.bridge]: Plugin imu initialized
+[mavros_node-1] [INFO] [1796385253.102452342] [drone_1.mavros.bridge]: Plugin landing_target created
+[mavros_node-1] [INFO] [1796385253.102473008] [drone_1.mavros.bridge]: Plugin landing_target initialized
+[mavros_node-1] [INFO] [1796385253.104100925] [drone_1.mavros.bridge]: Plugin local_position created
+[mavros_node-1] [INFO] [1796385253.104128967] [drone_1.mavros.bridge]: Plugin local_position initialized
+[mavros_node-1] [INFO] [1796385253.105640258] [drone_1.mavros.bridge]: Plugin log_transfer created
+[mavros_node-1] [INFO] [1796385253.105663008] [drone_1.mavros.bridge]: Plugin log_transfer initialized
+[mavros_node-1] [INFO] [1796385253.106888300] [drone_1.mavros.bridge]: Plugin mag_calibration_status created
+[mavros_node-1] [INFO] [1796385253.106917717] [drone_1.mavros.bridge]: Plugin mag_calibration_status initialized
+[mavros_node-1] [INFO] [1796385253.108028717] [drone_1.mavros.bridge]: Plugin manual_control created
+[mavros_node-1] [INFO] [1796385253.108054883] [drone_1.mavros.bridge]: Plugin manual_control initialized
+[mavros_node-1] [INFO] [1796385253.109292967] [drone_1.mavros.bridge]: Plugin mocap_pose_estimate created
+[mavros_node-1] [INFO] [1796385253.109328508] [drone_1.mavros.bridge]: Plugin mocap_pose_estimate initialized
+[mavros_node-1] [INFO] [1796385253.110848133] [drone_1.mavros.bridge]: Plugin mount_control created
+[mavros_node-1] [INFO] [1796385253.110871300] [drone_1.mavros.bridge]: Plugin mount_control initialized
+[mavros_node-1] [INFO] [1796385253.111984258] [drone_1.mavros.bridge]: Plugin nav_controller_output created
+[mavros_node-1] [INFO] [1796385253.112034967] [drone_1.mavros.bridge]: Plugin nav_controller_output initialized
+[mavros_node-1] [INFO] [1796385253.113264008] [drone_1.mavros.bridge]: Plugin obstacle_distance created
+[mavros_node-1] [INFO] [1796385253.113282925] [drone_1.mavros.bridge]: Plugin obstacle_distance initialized
+[mavros_node-1] [INFO] [1796385253.114479050] [drone_1.mavros.bridge]: Plugin obstacle_distance_3d created
+[mavros_node-1] [INFO] [1796385253.114493425] [drone_1.mavros.bridge]: Plugin obstacle_distance_3d initialized
+[mavros_node-1] [INFO] [1796385253.115894717] [drone_1.mavros.bridge]: Plugin odometry created
+[mavros_node-1] [INFO] [1796385253.115909467] [drone_1.mavros.bridge]: Plugin odometry initialized
+[mavros_node-1] [INFO] [1796385253.117158508] [drone_1.mavros.bridge]: Plugin onboard_computer_status created
+[mavros_node-1] [INFO] [1796385253.117183092] [drone_1.mavros.bridge]: Plugin onboard_computer_status initialized
+[mavros_node-1] [INFO] [1796385253.118791717] [drone_1.mavros.bridge]: Plugin open_drone_id created
+[mavros_node-1] [INFO] [1796385253.118807717] [drone_1.mavros.bridge]: Plugin open_drone_id initialized
+[mavros_node-1] [INFO] [1796385253.120509633] [drone_1.mavros.bridge]: Plugin optical_flow created
+[mavros_node-1] [INFO] [1796385253.120572508] [drone_1.mavros.bridge]: Plugin optical_flow initialized
+[mavros_node-1] [INFO] [1796385253.122089050] [drone_1.mavros.bridge]: Plugin param created
+[mavros_node-1] [INFO] [1796385253.122146467] [drone_1.mavros.bridge]: Plugin param initialized
+[mavros_node-1] [INFO] [1796385253.123457217] [drone_1.mavros.bridge]: Plugin play_tune created
+[mavros_node-1] [INFO] [1796385253.123499717] [drone_1.mavros.bridge]: Plugin play_tune initialized
+[mavros_node-1] [INFO] [1796385253.125344383] [drone_1.mavros.bridge]: Plugin px4flow created
+[mavros_node-1] [INFO] [1796385253.125400300] [drone_1.mavros.bridge]: Plugin px4flow initialized
+[mavros_node-1] [INFO] [1796385253.127343550] [drone_1.mavros.bridge]: Plugin rallypoint created
+[mavros_node-1] [INFO] [1796385253.127371800] [drone_1.mavros.bridge]: Plugin rallypoint initialized
+[mavros_node-1] [INFO] [1796385253.128621092] [drone_1.mavros.bridge]: Plugin rangefinder created
+[mavros_node-1] [INFO] [1796385253.128699467] [drone_1.mavros.bridge]: Plugin rangefinder initialized
+[mavros_node-1] [INFO] [1796385253.130331633] [drone_1.mavros.bridge]: Plugin rc_io created
+[mavros_node-1] [INFO] [1796385253.130352717] [drone_1.mavros.bridge]: Plugin rc_io initialized
+[mavros_node-1] [INFO] [1796385253.131750425] [drone_1.mavros.bridge]: Plugin setpoint_accel created
+[mavros_node-1] [INFO] [1796385253.131766008] [drone_1.mavros.bridge]: Plugin setpoint_accel initialized
+[mavros_node-1] [INFO] [1796385253.133696508] [drone_1.mavros.bridge]: Plugin setpoint_attitude created
+[mavros_node-1] [INFO] [1796385253.133740508] [drone_1.mavros.bridge]: Plugin setpoint_attitude initialized
+[mavros_node-1] [INFO] [1796385253.196604050] [drone_1.mavros.bridge]: Plugin setpoint_position created
+[mavros_node-1] [INFO] [1796385253.196627467] [drone_1.mavros.bridge]: Plugin setpoint_position initialized
+[mavros_node-1] [INFO] [1796385253.198867925] [drone_1.mavros.bridge]: Plugin setpoint_raw created
+[mavros_node-1] [INFO] [1796385253.198898467] [drone_1.mavros.bridge]: Plugin setpoint_raw initialized
+[mavros_node-1] [INFO] [1796385253.201145508] [drone_1.mavros.bridge]: Plugin setpoint_trajectory created
+[mavros_node-1] [INFO] [1796385253.201182217] [drone_1.mavros.bridge]: Plugin setpoint_trajectory initialized
+[mavros_node-1] [INFO] [1796385253.202829258] [drone_1.mavros.bridge]: Plugin setpoint_velocity created
+[mavros_node-1] [INFO] [1796385253.202846342] [drone_1.mavros.bridge]: Plugin setpoint_velocity initialized
+[mavros_node-1] [INFO] [1796385253.204775383] [drone_1.mavros.bridge]: Plugin sim_state created
+[mavros_node-1] [INFO] [1796385253.204792758] [drone_1.mavros.bridge]: Plugin sim_state initialized
+[mavros_node-1] [INFO] [1796385253.207801633] [drone_1.mavros.bridge]: Plugin sys_status created
+[mavros_node-1] [INFO] [1796385253.207898925] [drone_1.mavros.bridge]: Plugin sys_status initialized
+[mavros_node-1] [INFO] [1796385253.209368300] [drone_1.mavros.bridge.time]: TM: Timesync mode: MAVLINK
+[mavros_node-1] [INFO] [1796385253.210098592] [drone_1.mavros.bridge]: Plugin sys_time created
+[mavros_node-1] [INFO] [1796385253.210113633] [drone_1.mavros.bridge]: Plugin sys_time initialized
+[mavros_node-1] [INFO] [1796385253.211577050] [drone_1.mavros.bridge]: Plugin tdr_radio created
+[mavros_node-1] [INFO] [1796385253.211599550] [drone_1.mavros.bridge]: Plugin tdr_radio initialized
+[mavros_node-1] [INFO] [1796385253.213342842] [drone_1.mavros.bridge]: Plugin terrain created
+[mavros_node-1] [INFO] [1796385253.213433425] [drone_1.mavros.bridge]: Plugin terrain initialized
+[mavros_node-1] [INFO] [1796385253.215306550] [drone_1.mavros.bridge]: Plugin trajectory created
+[mavros_node-1] [INFO] [1796385253.215320425] [drone_1.mavros.bridge]: Plugin trajectory initialized
+[mavros_node-1] [INFO] [1796385253.217058425] [drone_1.mavros.bridge]: Plugin tunnel created
+[mavros_node-1] [INFO] [1796385253.217073842] [drone_1.mavros.bridge]: Plugin tunnel initialized
+[mavros_node-1] [INFO] [1796385253.218552758] [drone_1.mavros.bridge]: Plugin vfr_hud created
+[mavros_node-1] [INFO] [1796385253.218592717] [drone_1.mavros.bridge]: Plugin vfr_hud initialized
+[mavros_node-1] [INFO] [1796385253.220146133] [drone_1.mavros.bridge]: Plugin vibration created
+[mavros_node-1] [INFO] [1796385253.220158008] [drone_1.mavros.bridge]: Plugin vibration initialized
+[mavros_node-1] [INFO] [1796385253.221894175] [drone_1.mavros.bridge]: Plugin vision_pose created
+[mavros_node-1] [INFO] [1796385253.221911675] [drone_1.mavros.bridge]: Plugin vision_pose initialized
+[mavros_node-1] [INFO] [1796385253.223702008] [drone_1.mavros.bridge]: Plugin vision_speed created
+[mavros_node-1] [INFO] [1796385253.223730383] [drone_1.mavros.bridge]: Plugin vision_speed initialized
+[mavros_node-1] [INFO] [1796385253.226424717] [drone_1.mavros.bridge]: Plugin waypoint created
+[mavros_node-1] [INFO] [1796385253.226457508] [drone_1.mavros.bridge]: Plugin waypoint initialized
+[mavros_node-1] [INFO] [1796385253.228855675] [drone_1.mavros.bridge]: Plugin wheel_odometry created
+[mavros_node-1] [INFO] [1796385253.228929300] [drone_1.mavros.bridge]: Plugin wheel_odometry initialized
+[mavros_node-1] [INFO] [1796385253.230532633] [drone_1.mavros.bridge]: Plugin wind_estimation created
+[mavros_node-1] [INFO] [1796385253.230583550] [drone_1.mavros.bridge]: Plugin wind_estimation initialized
+[mavros_node-1] [INFO] [1796385253.230928467] [drone_1.mavros.bridge]: Built-in SIMD instructions: ARM NEON
+[mavros_node-1] [INFO] [1796385253.230941175] [drone_1.mavros.bridge]: Built-in MAVLink package version: 2026.9.9
+[mavros_node-1] [INFO] [1796385253.230944842] [drone_1.mavros.bridge]: Known MAVLink dialects: common ardupilotmega ASLUAV AVSSUAS all csAirLink cubepilot development icarous loweheiser marsh paparazzi standard stemstudios storm32 uAvionix
+[mavros_node-1] [INFO] [1796385253.230948050] [drone_1.mavros.bridge]: MAVROS UAS via /uas1 started. MY ID 1.191, TARGET ID 1.1
+[mavros_node-1] [INFO] [1796385253.295872842] [drone_1.mavros.bridge.imu]: IMU: High resolution IMU detected!
+[mavros_node-1] [INFO] [1796385253.296289092] [drone_1.mavros.bridge.imu]: IMU: Attitude quaternion IMU detected!
+[mavros_node-1] [INFO] [1796385253.300366883] [drone_1.mavros.bridge]: link[1001] detected remote address 1.191
+[mavros_node-1] [INFO] [1796385253.700339425] [drone_1.mavros.bridge]: CON: Got HEARTBEAT, connected. FCU: PX4 Autopilot
+[mavros_node-1] [INFO] [1796385253.700669008] [drone_1.mavros.bridge.mission]: WP: detected enable_partial_push: 0
+[mavros_node-1] [INFO] [1796385253.716757967] [drone_1.mavros.bridge.imu]: IMU: High resolution IMU detected!
+[mavros_node-1] [INFO] [1796385253.717006175] [drone_1.mavros.bridge.imu]: IMU: Attitude quaternion IMU detected!
+[mavros_node-1] [WARN] [1796385254.532536301] [drone_1.mavros.bridge.sys]: FCU: UNK(8): EVENT 11047904 with args -0-128-0-16-0-0-0-0-0-176-59-127-128-176-59-127-128-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-
+[mavros_node-1] [INFO] [1796385254.532832842] [drone_1.mavros.bridge.sys]: FCU: EVENT 377561 with args -8-0-0-0-20-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-
+[mavros_node-1] [ERROR] [1796385254.532924717] [drone_1.mavros.bridge.sys]: FCU: EVENT 3087815 with args -0-64-0-0-20-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-
+[mavros_node-1] [ERROR] [1796385254.533022676] [drone_1.mavros.bridge.sys]: FCU: EVENT 453929 with args -71-132-0-0-7-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-
+[mavros_node-1] [WARN] [1796385254.533121217] [drone_1.mavros.bridge.sys]: FCU: UNK(8): EVENT 1914663 with args -0-10-29-2-56-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-
+[mavros_node-1] [WARN] [1796385255.708727468] [drone_1.mavros.bridge.sys]: VER: broadcast request timeout, retries left 4
+[mavros_node-1] [WARN] [1796385256.707835468] [drone_1.mavros.bridge.sys]: VER: broadcast request timeout, retries left 3
+[mavros_node-1] [INFO] [1796385257.708869260] [drone_1.mavros.bridge.geofence]: GF: Using MISSION_ITEM_INT
+[mavros_node-1] [INFO] [1796385257.708942219] [drone_1.mavros.bridge.rallypoint]: RP: Using MISSION_ITEM_INT
+[mavros_node-1] [INFO] [1796385257.708975969] [drone_1.mavros.bridge.mission]: WP: Using MISSION_ITEM_INT
+[mavros_node-1] [INFO] [1796385257.708994260] [drone_1.mavros.bridge.sys]: VER: 1.1: Capabilities         0x000000000000e8ff
+[mavros_node-1] [INFO] [1796385257.709007219] [drone_1.mavros.bridge.sys]: VER: 1.1: Flight software:     011000ff (6ea3539157000000)
+[mavros_node-1] [INFO] [1796385257.709014135] [drone_1.mavros.bridge.sys]: VER: 1.1: Middleware software: 011000ff (6ea3539157000000)
+[mavros_node-1] [INFO] [1796385257.709019802] [drone_1.mavros.bridge.sys]: VER: 1.1: OS software:         060a0eff (0000000000000000)
+[mavros_node-1] [INFO] [1796385257.709026885] [drone_1.mavros.bridge.sys]: VER: 1.1: Board hardware:      00000001
+[mavros_node-1] [INFO] [1796385257.709032760] [drone_1.mavros.bridge.sys]: VER: 1.1: VID/PID:             0000:0000
+[mavros_node-1] [INFO] [1796385257.709037802] [drone_1.mavros.bridge.sys]: VER: 1.1: UID:                 4954414c44494e4f
+[mavros_node-1] [WARN] [1796385257.709510719] [drone_1.mavros.bridge.sys]: VER: unicast request timeout, retries left 2
+[mavros_node-1] [WARN] [1796385258.769351844] [drone_1.mavros.bridge.sys]: FCU: UNK(8): EVENT 11047904 with args -0-128-0-0-0-0-0-0-0-176-123-127-128-176-123-127-128-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-
+[mavros_node-1] [INFO] [1796385258.769626761] [drone_1.mavros.bridge.sys]: FCU: EVENT 377561 with args -8-0-0-0-20-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-
+[mavros_node-1] [ERROR] [1796385258.769694803] [drone_1.mavros.bridge.sys]: FCU: EVENT 453929 with args -71-132-0-0-7-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-
+[mavros_node-1] [WARN] [1796385258.769757969] [drone_1.mavros.bridge.sys]: FCU: UNK(8): EVENT 1914663 with args -0-10-29-2-56-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-
+[mavros_node-1] [WARN] [1796385261.228827804] [drone_1.mavros.bridge.cmd]: CMD: Unexpected command 176, result 0
+[mavros_node-1] [INFO] [1796385261.708953721] [drone_1.mavros.bridge.sys]: FCU: EVENT 9489139 with args -4-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-
+[mavros_node-1] [INFO] [1796385263.465059971] [drone_1.mavros.bridge.sys]: FCU: EVENT 4277609 with args -0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-
+[mavros_node-1] [INFO] [1796385268.704023751] [drone_1.mavros.bridge.mission]: WP: mission received
+[mavros_node-1] [WARN] [1796385274.703053921] [drone_1.mavros.bridge.rallypoint]: RP: timeout, retries left 2
+[ERROR] [mavros_node-1]: process has died [pid 67, exit code -9, cmd '/opt/ros/humble/lib/mavros/mavros_node --ros-args -r __node:=bridge -r __ns:=/drone_1/mavros --params-file /tmp/launch_params_jy1ao_rp'].

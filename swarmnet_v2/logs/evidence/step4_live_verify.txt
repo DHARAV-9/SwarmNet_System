@@ -1,4 +1,4 @@
-UTC: 2026-12-04T11:47:24.148562+00:00
+UTC: 2026-12-04T11:54:17.028417+00:00
 CWD: /Users/dharavbhatt/swaram_net/swarmnet_v2
 COMMAND: docker compose exec -T ros2_nodes bash -lc '
   source /opt/ros/humble/setup.bash
@@ -6,19 +6,48 @@ COMMAND: docker compose exec -T ros2_nodes bash -lc '
   exec python3 /swarmnet/scripts/step4_live_verify.py
 '
 
-GROUND_CHECK desired=(0.0, 0.0, 2.0) follower_state=(-28.077, 10.482, 0.111) mavros_pose=(-28.419, 10.609, 0.106) battery=100.0%
+GROUND_CHECK desired=(0.0, 0.0, 2.0) follower_state=(-0.033, 0.000, -0.004) mavros_pose=(-0.033, 0.000, -0.004) battery=100.0%
 set_mode(OFFBOARD) -> mode_sent=True
-arm(True) -> success=False result=1
-Traceback (most recent call last):
-  File "/swarmnet/scripts/step4_live_verify.py", line 245, in <module>
-    main()
-  File "/swarmnet/scripts/step4_live_verify.py", line 238, in main
-    node.run()
-  File "/swarmnet/scripts/step4_live_verify.py", line 129, in run
-    self.call_arm(True)
-  File "/swarmnet/scripts/step4_live_verify.py", line 88, in call_arm
-    raise RuntimeError(f"PX4 rejected arm({arm}): result={res.result}")
-RuntimeError: PX4 rejected arm(True): result=1
+arm(True) -> success=True result=0
+HOVER_1 desired=(0.0, 0.0, 2.0) follower_state=(-0.015, -0.027, 1.665) mavros_pose=(-0.015, -0.027, 1.665)
+MOVED_CHECK desired=(1.2, 0.0, 2.0) follower_state=(0.875, 0.077, 1.844) mavros_pose=(0.875, 0.077, 1.844)
+PX4_KILL_REQUESTED
+PX4_KILLED t_kill=1796385270.483730 last_mavros_pose_ts=1796385270.353225 mavros_poses_during_window=0
+STATE_TICK t=1796385270.610929 dt_kill=+0.127s alive=True comms_healthy=True x=1.010 battery=90.0
+STATE_TICK t=1796385270.711977 dt_kill=+0.228s alive=True comms_healthy=True x=1.010 battery=90.0
+STATE_TICK t=1796385270.812393 dt_kill=+0.329s alive=True comms_healthy=True x=1.010 battery=90.0
+STATE_TICK t=1796385270.912151 dt_kill=+0.428s alive=True comms_healthy=True x=1.010 battery=90.0
+STATE_TICK t=1796385271.012390 dt_kill=+0.529s alive=True comms_healthy=True x=1.010 battery=90.0
+STATE_TICK t=1796385271.112205 dt_kill=+0.628s alive=True comms_healthy=True x=1.010 battery=90.0
+STATE_TICK t=1796385271.211943 dt_kill=+0.728s alive=True comms_healthy=True x=1.010 battery=90.0
+STATE_TICK t=1796385271.312916 dt_kill=+0.829s alive=True comms_healthy=True x=1.010 battery=90.0
+STATE_TICK t=1796385271.411793 dt_kill=+0.928s alive=True comms_healthy=True x=1.010 battery=90.0
+STATE_TICK t=1796385271.512246 dt_kill=+1.029s alive=True comms_healthy=True x=1.010 battery=90.0
+STATE_TICK t=1796385271.612023 dt_kill=+1.128s alive=True comms_healthy=True x=1.010 battery=90.0
+STATE_TICK t=1796385271.711998 dt_kill=+1.228s alive=False comms_healthy=False x=nan battery=nan
+STATE_TICK t=1796385271.811811 dt_kill=+1.328s alive=False comms_healthy=False x=nan battery=nan
+STATE_TICK t=1796385271.911425 dt_kill=+1.428s alive=False comms_healthy=False x=nan battery=nan
+STATE_TICK t=1796385272.011809 dt_kill=+1.528s alive=False comms_healthy=False x=nan battery=nan
+STATE_TICK t=1796385272.112003 dt_kill=+1.628s alive=False comms_healthy=False x=nan battery=nan
+STATE_TICK t=1796385272.211225 dt_kill=+1.727s alive=False comms_healthy=False x=nan battery=nan
+STATE_TICK t=1796385272.311526 dt_kill=+1.828s alive=False comms_healthy=False x=nan battery=nan
+STATE_TICK t=1796385272.410695 dt_kill=+1.927s alive=False comms_healthy=False x=nan battery=nan
+STATE_TICK t=1796385272.510762 dt_kill=+2.027s alive=False comms_healthy=False x=nan battery=nan
+STATE_TICK t=1796385272.611045 dt_kill=+2.127s alive=False comms_healthy=False x=nan battery=nan
+STATE_TICK t=1796385272.711607 dt_kill=+2.228s alive=False comms_healthy=False x=nan battery=nan
+STATE_TICK t=1796385272.811861 dt_kill=+2.328s alive=False comms_healthy=False x=nan battery=nan
+STATE_TICK t=1796385272.911373 dt_kill=+2.428s alive=False comms_healthy=False x=nan battery=nan
+STATE_TICK t=1796385273.011632 dt_kill=+2.528s alive=False comms_healthy=False x=nan battery=nan
+STATE_TICK t=1796385273.111592 dt_kill=+2.628s alive=False comms_healthy=False x=nan battery=nan
+STATE_TICK t=1796385273.212034 dt_kill=+2.728s alive=False comms_healthy=False x=nan battery=nan
+STATE_TICK t=1796385273.311974 dt_kill=+2.828s alive=False comms_healthy=False x=nan battery=nan
+STATE_TICK t=1796385273.411564 dt_kill=+2.928s alive=False comms_healthy=False x=nan battery=nan
+STATE_TICK t=1796385273.511693 dt_kill=+3.028s alive=False comms_healthy=False x=nan battery=nan
+STATE_TICK t=1796385273.611994 dt_kill=+3.128s alive=False comms_healthy=False x=nan battery=nan
+STATE_TICK t=1796385273.711777 dt_kill=+3.228s alive=False comms_healthy=False x=nan battery=nan
+STATE_TICK t=1796385273.811913 dt_kill=+3.328s alive=False comms_healthy=False x=nan battery=nan
+STATE_TICK t=1796385273.911745 dt_kill=+3.428s alive=False comms_healthy=False x=nan battery=nan
+STATE_TICK t=1796385274.011698 dt_kill=+3.528s alive=False comms_healthy=False x=nan battery=nan
+PX4_KILL_VERIFIED t_kill=1796385270.483730 t_flip=1796385271.711998 kill_to_not_alive_s=1.228 last_pose_to_not_alive_s=1.359 stated_timeout_s=2.0 unhealthy_ticks=24
 
-
-EXIT_STATUS: 1
+EXIT_STATUS: 0

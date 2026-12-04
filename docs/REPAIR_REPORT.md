@@ -4,10 +4,11 @@ Step 1 passed on attempt 2. Step 2 passed its first gate attempt.
 Step 3 passed on continuation run `step3_pass`: QGC v5.1.5 connected on
 `host.docker.internal:14550` and one vehicle completed arm, 2 m takeoff, 30 s
 hover, land, and disarm.
-Step 4 code was started at the user's request on 2026-11-23. Its live-aircraft
-gate has not passed. Step 5 verified that two grounded SITL instances sent
-independent MAVROS telemetry, then stopped after two failed hold attempts.
-Steps 6–8 have not started. Only single-vehicle flight is verified so far.
+Step 4 live-aircraft gate passed on 2026-12-04 after adding `clean_sim.sh` and
+accepting MAVROS2's `base_link` velocity `frame_id`. Step 5 verified that two
+grounded SITL instances sent independent MAVROS telemetry, then stopped after two
+failed hold attempts. Steps 6–8 have not started. Only single-vehicle flight is
+verified so far.
 
 ## Selected stack
 
@@ -59,7 +60,7 @@ in QGC require Step 3 and remain unverified.
 | 1 | Passed on attempt 2 | [Attempt 2](../swarmnet_v2/logs/evidence/step1_attempt2_gate.txt) |
 | 2 | Passed on attempt 1 | [Container build/discovery](../swarmnet_v2/logs/evidence/step2_attempt1_gate.txt) |
 | 3 | Passed (`step3_pass`) | [Flight cycle](../swarmnet_v2/logs/evidence/step3_pass_flight_cycle.txt), [PX4 status](../swarmnet_v2/logs/evidence/step3_pass_px4_status.txt), [Vehicle log](../swarmnet_v2/logs/evidence/step3_pass_vehicle_runtime.txt) |
-| 4 | Implemented; live gate unverified | [Host tests](../swarmnet_v2/logs/evidence/step4_host_tests.txt), [ROS2 fixture test](../swarmnet_v2/logs/evidence/step4_ros_build_and_smoke.txt) |
+| 4 | Passed (live PX4 + kill) | [Live verify](../swarmnet_v2/logs/evidence/step4_live_verify.txt), [Host tests](../swarmnet_v2/logs/evidence/step4_host_tests.txt), [ROS2 fixture test](../swarmnet_v2/logs/evidence/step4_ros_build_and_smoke.txt) |
 | 5 | Two grounded streams verified; hold gate failed twice | [Attempt 1](../swarmnet_v2/logs/evidence/step5_attempt1_hold.txt), [attempt 2](../swarmnet_v2/logs/evidence/step5_attempt2_hold.txt) |
 | 6 | Not started | Step 5 gate required |
 | 7 | Not started | Step 6 gate required |
@@ -177,29 +178,33 @@ Highest verified N: **1 flying vehicle** (arm, 2 m takeoff, 30 s hover, land,
 disarm). **N=10 did not demonstrate a 60-second hover**, and RTF/CPU/RAM were
 not measured yet.
 
-## Step 4 result — tested with fixtures, live gate unverified
+## Step 4 result — passed live aircraft and PX4-kill gate
 
 The follower consumes MAVROS vehicle-local pose, local-frame velocity,
-battery, and connection state. It publishes at 10 Hz, independent of whether
-a desired pose is assigned. State and desired formation are separate
-interfaces. The world ENU transform uses a calibrated per-vehicle origin;
+battery, and connection state. It publishes at 10 Hz via a `STEADY_TIME`
+periodic timer (`publish_state` -> `telemetry.snapshot`), independent of whether
+a desired pose is assigned or callbacks arrive. State and desired formation are
+separate interfaces. The world ENU transform uses a calibrated per-vehicle origin;
 the [measured state contract](../swarmnet_v2/README.md#step-4-measured-state-contract)
 documents the setup, units, frame assumptions, and freshness thresholds
 (2.0 s for pose, velocity, and heartbeat; 5.0 s for battery).
 Both health flags turn false on loss of a required stream. Unavailable fields
 are NaN, not fabricated position, velocity, or battery readings.
 
-The host tests cover per-vehicle ENU/NED transforms, measurement validity,
-expiry of each stream, and reconnect behavior. The
-[full Python suite](../swarmnet_v2/logs/evidence/step4_full_suite.txt) passed
-82 tests. The [installed MAVROS topic graph](../swarmnet_v2/logs/evidence/step4_mavros_topics.txt)
-confirmed topic names and types without PX4. The isolated ROS2 test
-built all three packages, exercised the real follower over DDS with fixture
-inputs, verified that output moved with the input pose rather than the
-desired pose, and timed the health transition when the fixtures stopped.
-This did **not** verify live pose tracking or terminate a PX4 process:
-no flight or real PX4-loss outcome is claimed. Highest verified flight
-count and flight resource measurements are unchanged.
+On live verification (2026-12-04, after fixing `follower_node.py` to accept
+MAVROS2's `base_link` `frame_id` on `local_position/velocity_local` and starting
+from `clean_sim.sh`):
+- Ground check confirmed `follower_state` reported ground position (`z=-0.004 m`,
+  matching `mavros_pose` `z=-0.004 m`) while desired target was `z=2.0 m`.
+- Airborne check confirmed `follower_state` climbed to `z=1.665 m` and moved East
+  to `x=0.875 m`, matching `mavros_pose` (`0.875 m`).
+- Killing PX4 (`SIGKILL`) caused `/swarm/drone_1/state` to flip `alive=False`,
+  `comms_healthy=False`, and `NaN` measurements in `1.228 s` after kill
+  (`1.359 s` after last MAVROS pose, within the `2.0 s` stated timeout) across
+  24 consecutive 10 Hz unhealthy ticks:
+  [live verify](../swarmnet_v2/logs/evidence/step4_live_verify.txt),
+  [MAVROS log](../swarmnet_v2/logs/evidence/step4_live_mavros.txt),
+  [PX4 log](../swarmnet_v2/logs/evidence/step4_live_vehicle_runtime.txt).
 
 ## Step 5 result — two grounded vehicles, independent hold unverified
 
