@@ -35,3 +35,7 @@ RUN git init /ros2_ws/src/px4_msgs \
     && git -C /ros2_ws/src/px4_msgs checkout --detach FETCH_HEAD \
     && source /opt/ros/humble/setup.bash \
     && colcon build --base-paths /ros2_ws/src/px4_msgs --packages-select px4_msgs
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    python3-scipy \
+    && rm -rf /var/lib/apt/lists/*

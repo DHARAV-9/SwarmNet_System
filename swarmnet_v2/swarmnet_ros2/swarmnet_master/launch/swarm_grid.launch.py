@@ -32,9 +32,11 @@ def generate_launch_description() -> LaunchDescription:
     return LaunchDescription(
         [
             DeclareLaunchArgument("n_drones", default_value="2"),
+            DeclareLaunchArgument("formation_preset", default_value="grid"),
             DeclareLaunchArgument("grid_width", default_value=str(DEFAULT_GRID_WIDTH)),
             DeclareLaunchArgument("spacing_m", default_value=str(DEFAULT_SPACING_M)),
             DeclareLaunchArgument("altitude_m", default_value=str(DEFAULT_ALTITUDE_M)),
+            DeclareLaunchArgument("use_hungarian", default_value="true"),
             DeclareLaunchArgument("follower_params_file", default_value=""),
         Node(
             package="swarmnet_master",
@@ -42,9 +44,11 @@ def generate_launch_description() -> LaunchDescription:
             name="master",
                 parameters=[{
                     "n_drones": ParameterValue(n_drones, value_type=int),
+                    "formation_preset": ParameterValue(LaunchConfiguration("formation_preset"), value_type=str),
                     "grid_width": ParameterValue(LaunchConfiguration("grid_width"), value_type=int),
                     "spacing_m": ParameterValue(LaunchConfiguration("spacing_m"), value_type=float),
                     "altitude_m": ParameterValue(LaunchConfiguration("altitude_m"), value_type=float),
+                    "use_hungarian": ParameterValue(LaunchConfiguration("use_hungarian"), value_type=bool),
                 }],
             output="screen",
         ),

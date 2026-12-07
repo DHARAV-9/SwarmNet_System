@@ -34,7 +34,7 @@ services:
       retries: 3
 
   ros2_nodes:
-    image: ${ROS_IMAGE:-swarmnet/ros2-nodes@sha256:55ae9de19acc5eb467120926c4d80c7cca5862208367fdf5b7ee4ac61616dda3}
+    image: ${ROS_IMAGE:-swarmnet/ros2-nodes@sha256:17b9b42a77b83155dcc7d6a335a5687a39fedca1061f72f48d1f014514624f7a}
     pull_policy: never
     platform: linux/arm64
     container_name: swarmnet_ros2
