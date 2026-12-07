@@ -1,0 +1,12 @@
+UTC: 2026-12-07T09:12:07.389685+00:00
+CWD: /Users/dharavbhatt/swaram_net
+COMMAND: bash -lc 'docker info --format '"'"'MemTotal={{.MemTotal}} NCPU={{.NCPU}} ServerVersion={{.ServerVersion}} OperatingSystem={{.OperatingSystem}}'"'"' && docker ps --format '"'"'table {{.Names}}\t{{.Status}}\t{{.State}}'"'"' && docker stats --no-stream --format '"'"'{{.Name}},{{.MemUsage}}'"'"' swarmnet_px4 swarmnet_ros2'
+
+MemTotal=8218034176 NCPU=10 ServerVersion=28.1.1 OperatingSystem=Docker Desktop
+NAMES           STATUS                    STATE
+swarmnet_px4    Up 10 seconds (healthy)   running
+swarmnet_ros2   Up 10 seconds (healthy)   running
+swarmnet_px4,684KiB / 2GiB
+swarmnet_ros2,712KiB / 3GiB
+
+EXIT_STATUS: 0

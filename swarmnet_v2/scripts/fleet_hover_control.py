@@ -19,6 +19,7 @@ from mavros_msgs.msg import State
 from mavros_msgs.srv import CommandBool, SetMode
 from rclpy.node import Node
 from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy, qos_profile_sensor_data
+from sensor_msgs.msg import BatteryState
 from swarmnet_msgs.msg import DesiredFormation, DroneState
 
 
@@ -149,8 +150,13 @@ class FleetVehicle:
     drone_id: int
     mavros_state: State | None = None
     drone_state: DroneState | None = None
+    local_pos: tuple[float, float, float] | None = None
     target: tuple[float, float, float] | None = None
     observed_setpoint: tuple[float, float, float] | None = None
+    battery_count: int = 0
+    battery_last_at: float | None = None
+    battery_max_gap_s: float = 0.0
+    battery_last_pct: float | None = None
 
     def connected(self) -> bool:
         return self.mavros_state is not None and bool(self.mavros_state.connected)
@@ -167,11 +173,30 @@ class FleetVehicle:
         pt = (float(self.drone_state.x), float(self.drone_state.y), float(self.drone_state.z))
         return pt if all(map(isfinite, pt)) else None
 
+    def alt_m(self) -> float | None:
+        pos = self.est_pos()
+        if pos is not None:
+            return pos[2]
+        if self.local_pos is not None:
+            return self.local_pos[2]
+        return None
+
     def error_m(self) -> float | None:
         pos = self.est_pos()
         if pos is None or self.target is None:
             return None
         return dist(pos, self.target)
+
+    def battery_summary(self, now: float) -> dict:
+        age = (now - self.battery_last_at) if self.battery_last_at is not None else None
+        peak_gap = max(self.battery_max_gap_s, age or 0.0)
+        return {
+            "count": self.battery_count,
+            "last_age_s": round(age, 3) if age is not None else None,
+            "max_gap_s": round(peak_gap, 3),
+            "frozen_gt_5s": peak_gap > 5.0 or (age is not None and age > 5.0),
+            "last_pct": round(self.battery_last_pct, 4) if self.battery_last_pct is not None else None,
+        }
 
 
 class FleetCommanderNode(Node):
@@ -199,6 +224,18 @@ class FleetCommanderNode(Node):
                 qos_profile_sensor_data,
             )
             self.create_subscription(
+                PoseStamped,
+                f"{prefix}/local_position/pose",
+                partial(self._on_local_pose, vehicle),
+                qos_profile_sensor_data,
+            )
+            self.create_subscription(
+                BatteryState,
+                f"{prefix}/battery",
+                partial(self._on_battery, vehicle),
+                qos_profile_sensor_data,
+            )
+            self.create_subscription(
                 DroneState,
                 f"/swarm/drone_{drone_id}/state",
                 partial(self._on_drone_state, vehicle),
@@ -223,6 +260,21 @@ class FleetCommanderNode(Node):
 
     def _on_mavros_state(self, vehicle: FleetVehicle, msg: State) -> None:
         vehicle.mavros_state = msg
+
+    def _on_local_pose(self, vehicle: FleetVehicle, msg: PoseStamped) -> None:
+        if msg.header.frame_id != "map":
+            return
+        pt = (float(msg.pose.position.x), float(msg.pose.position.y), float(msg.pose.position.z))
+        if all(map(isfinite, pt)):
+            vehicle.local_pos = pt
+
+    def _on_battery(self, vehicle: FleetVehicle, msg: BatteryState) -> None:
+        now = time.monotonic()
+        if vehicle.battery_last_at is not None:
+            vehicle.battery_max_gap_s = max(vehicle.battery_max_gap_s, now - vehicle.battery_last_at)
+        vehicle.battery_last_at = now
+        vehicle.battery_count += 1
+        vehicle.battery_last_pct = float(msg.percentage)
 
     def _on_drone_state(self, vehicle: FleetVehicle, msg: DroneState) -> None:
         vehicle.drone_state = msg
@@ -307,18 +359,50 @@ def run_takeoff(args: argparse.Namespace) -> int:
         while time.monotonic() < warmup_until:
             spin_drain(node, wait_s=0.05)
 
-        # Step 2: Command OFFBOARD and ARM, retrying until all airborne & stable.
+        # Step 2: Command OFFBOARD and ARM (sequentially staggered if stagger_altitude > 0).
         last_cmd_at = 0.0
         last_log_at = 0.0
         stable_since: float | None = None
+        stagger_mode = args.stagger_altitude > 0.0
+        active_up_to = 1 if stagger_mode else args.n_drones
+        unlocked_at = time.monotonic()
+        stagger_completed_at: float | None = None if stagger_mode else unlocked_at
 
         while time.monotonic() < deadline:
             spin_drain(node, wait_s=0.05)
             now = time.monotonic()
 
+            if stagger_mode:
+                while active_up_to < args.n_drones:
+                    cur = node.vehicles[active_up_to]
+                    cur_alt = cur.alt_m()
+                    climbed = (
+                        cur.mode() == "OFFBOARD"
+                        and cur.armed()
+                        and cur_alt is not None
+                        and cur_alt >= args.stagger_altitude
+                    )
+                    stalled_unlock = args.allow_partial and (now - unlocked_at >= 45.0)
+                    if not (climbed or stalled_unlock):
+                        break
+                    reason = (
+                        f"alt={cur_alt:.2f}m" if climbed and cur_alt is not None else "stagger-step-timeout"
+                    )
+                    print(
+                        f"[stagger] drone {active_up_to} ({cur.mode()}, {reason}) -> unlocking drone {active_up_to + 1}",
+                        flush=True,
+                    )
+                    active_up_to += 1
+                    unlocked_at = now
+                if active_up_to == args.n_drones and stagger_completed_at is None:
+                    stagger_completed_at = now
+                    print(f"[stagger] all {args.n_drones} drones unlocked for arming", flush=True)
+
             if now - last_cmd_at >= 1.0:
                 pending = []
                 for drone_id, v in sorted(node.vehicles.items()):
+                    if drone_id > active_up_to:
+                        break
                     if v.mode() != "OFFBOARD":
                         req = SetMode.Request()
                         req.custom_mode = "OFFBOARD"
@@ -338,7 +422,7 @@ def run_takeoff(args: argparse.Namespace) -> int:
             )
             if now - last_log_at >= 2.0:
                 status = ", ".join(
-                    f"d{i}:mode={v.mode() or '?'} armed={v.armed()} err={f'{errors[i]:.3f}m' if errors[i] is not None else 'NaN'}"
+                    f"d{i}:mode={v.mode() or '?'} armed={v.armed()} alt={f'{v.alt_m():.2f}m' if v.alt_m() is not None else '?'} err={f'{errors[i]:.3f}m' if errors[i] is not None else 'NaN'}"
                     for i, v in sorted(node.vehicles.items())
                 )
                 print(f"[takeoff] {status}", flush=True)
@@ -348,10 +432,29 @@ def run_takeoff(args: argparse.Namespace) -> int:
                 if stable_since is None:
                     stable_since = now
                 elif now - stable_since >= args.hold_stable_s:
+                    bat_report = {str(i): v.battery_summary(now) for i, v in sorted(node.vehicles.items())}
+                    print(f"BATTERY_MONITOR {json.dumps(bat_report)}", flush=True)
                     print(f"HOVER_READY n_drones={args.n_drones} stable_s={args.hold_stable_s:.1f}", flush=True)
                     return 0
             else:
                 stable_since = None
+
+            if (
+                args.allow_partial
+                and stagger_completed_at is not None
+                and (now - stagger_completed_at) >= args.post_stagger_timeout
+            ):
+                bat_report = {str(i): v.battery_summary(now) for i, v in sorted(node.vehicles.items())}
+                healthy_ids = [
+                    i for i, v in sorted(node.vehicles.items())
+                    if v.armed() and v.mode() == "OFFBOARD" and errors[i] is not None and errors[i] <= args.tolerance
+                ]
+                print(f"BATTERY_MONITOR {json.dumps(bat_report)}", flush=True)
+                print(
+                    f"HOVER_PARTIAL healthy={len(healthy_ids)}/{args.n_drones} healthy_ids={healthy_ids}",
+                    flush=True,
+                )
+                return 0
 
         raise TimeoutError(
             "Takeoff/hover stabilization timed out: "
@@ -432,6 +535,18 @@ def build_parser() -> argparse.ArgumentParser:
     tk.add_argument("--tolerance", type=float, default=0.5)
     tk.add_argument("--hold-stable-s", type=float, default=2.0)
     tk.add_argument("--timeout", type=float, default=120.0)
+    tk.add_argument(
+        "--stagger-altitude",
+        type=float,
+        default=0.0,
+        help="Arm drone k+1 only after drone k is in OFFBOARD above this altitude (m); 0 arms all at once",
+    )
+    tk.add_argument(
+        "--allow-partial",
+        action="store_true",
+        help="Return 0 after post-stagger-timeout even if some vehicles have stale telemetry so hover metrics still run",
+    )
+    tk.add_argument("--post-stagger-timeout", type=float, default=45.0)
 
     ld = sub.add_parser("land", help="Command AUTO.LAND on all N vehicles and wait until disarmed")
     ld.add_argument("--n-drones", type=int, required=True)

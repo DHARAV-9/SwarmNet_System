@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import csv
 import json
 import math
 from pathlib import Path
@@ -107,6 +108,9 @@ def main() -> int:
     parser.add_argument("--budget-gb", type=float, default=7.65)
     parser.add_argument("--startup-timeout", type=float, default=240.0)
     parser.add_argument("--takeoff-timeout", type=float, default=180.0)
+    parser.add_argument("--stagger-altitude", type=float, default=0.0)
+    parser.add_argument("--allow-partial", action="store_true")
+    parser.add_argument("--post-stagger-timeout", type=float, default=45.0)
     args = parser.parse_args()
 
     n = args.n
@@ -174,12 +178,14 @@ def main() -> int:
             ),
         ))
 
-        run_fg(
-            "ros2_nodes",
+        takeoff_cmd = (
             f"{ros_env} && python3 /swarmnet/scripts/fleet_hover_control.py takeoff "
-            f"--n-drones {n} --tolerance 0.55 --hold-stable-s 2.0 --timeout {args.takeoff_timeout}",
-            timeout=args.takeoff_timeout + 30.0,
+            f"--n-drones {n} --tolerance 0.55 --hold-stable-s 2.0 --timeout {args.takeoff_timeout} "
+            f"--stagger-altitude {args.stagger_altitude} --post-stagger-timeout {args.post_stagger_timeout}"
         )
+        if args.allow_partial:
+            takeoff_cmd += " --allow-partial"
+        run_fg("ros2_nodes", takeoff_cmd, timeout=args.takeoff_timeout + 30.0)
 
         print(f"\n>>> Starting {args.duration:.0f}s simultaneous metric_collector + profile_resources for N={n}", flush=True)
         profiler = subprocess.Popen(
@@ -221,6 +227,50 @@ def main() -> int:
             timeout=140.0,
         )
 
+        # Inspect PX4 logs and CSV ground truth per vehicle before tearing down containers.
+        px4_scan = subprocess.run(
+            _docker_cmd(
+                "px4_sitl",
+                "run_dir=$(ls -td /var/log/swarmnet/px4/fleet_runs/run_* | head -n 1); "
+                "echo RUN_DIR=$run_dir; "
+                "grep -rnE 'Battery unhealthy|Failsafe activated|SwarmNet sim logger' $run_dir/vehicle_*.log || true; "
+                "ls -lh $run_dir/instance_*/log/*/*.ulg 2>/dev/null || echo 'NO_ULOGS'; "
+                "python3 -c \"import glob; from pyulog import ULog; "
+                "ps=sorted(glob.glob('$run_dir/instance_0/log/*/*.ulg')); "
+                "u=ULog(ps[0]) if ps else None; "
+                "bt=u.get_dataset('battery_status').data['timestamp'] if u else []; "
+                "lt=u.get_dataset('vehicle_local_position').data['timestamp'] if u else []; "
+                "print(f'inst0_ulog bat={len(bt)} [{bt[0]/1e6:.2f},{bt[-1]/1e6:.2f}] lp={len(lt)} [{lt[0]/1e6:.2f},{lt[-1]/1e6:.2f}]') if len(bt) else None\" 2>/dev/null || true",
+            ),
+            capture_output=True,
+            text=True,
+        )
+        if px4_scan.stdout.strip():
+            print(f"\n=== PX4 INSTANCE LOG SCAN ===\n{px4_scan.stdout.strip()}", flush=True)
+
+        gt_z_by_drone: dict[int, list[float]] = {i: [] for i in range(1, n + 1)}
+        with metrics_csv_host.open("r", encoding="utf-8", newline="") as handle:
+            for row in csv.DictReader(handle):
+                did = int(row["drone_id"])
+                gt_z = float(row["gt_z"])
+                if math.isfinite(gt_z):
+                    gt_z_by_drone[did].append(gt_z)
+
+        gt_hover_report = {}
+        physically_hovered = 0
+        for did, zs in sorted(gt_z_by_drone.items()):
+            mean_z = (sum(zs) / len(zs)) if zs else math.nan
+            min_z = min(zs) if zs else math.nan
+            hovered = bool(zs) and min_z >= args.altitude - 0.6 and mean_z >= args.altitude - 0.4
+            if hovered:
+                physically_hovered += 1
+            gt_hover_report[str(did)] = {
+                "samples": len(zs),
+                "mean_gt_z_m": round(mean_z, 3) if math.isfinite(mean_z) else None,
+                "min_gt_z_m": round(min_z, 3) if math.isfinite(min_z) else None,
+                "hovered_near_target": hovered,
+            }
+
         flight = json.loads(metrics_summary_host.read_text(encoding="utf-8"))
         resources = json.loads(res_summary_host.read_text(encoding="utf-8"))
 
@@ -232,10 +282,17 @@ def main() -> int:
         _require_finite(flight["min_separation_m"], "min_separation_m")
         _require_finite(flight["truth_error"]["rms_m"], "truth_error.rms_m")
 
-        combined = {"n": n, "flight": flight, "resources": resources}
+        combined = {
+            "n": n,
+            "physically_hovered": physically_hovered,
+            "gt_hover_by_drone": gt_hover_report,
+            "flight": flight,
+            "resources": resources,
+        }
         print(f"\n=== STEP 7 SUMMARY (N={n}) ===", flush=True)
         print(json.dumps(combined, indent=2), flush=True)
-        print(f"STEP7_N{n}_PASS", flush=True)
+        tag = f"STEP7_N{n}_PASS" if flight["stale_samples"] == 0 and physically_hovered == n else f"STEP7_N{n}_MEASURED_PARTIAL"
+        print(tag, flush=True)
         return 0
     except Exception:
         dump_logs([(svc, name) for svc, name, _ in bg_procs])

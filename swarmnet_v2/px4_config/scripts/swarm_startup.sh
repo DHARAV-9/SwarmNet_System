@@ -13,6 +13,14 @@ param set NAV_DLL_ACT 0
 # sim-only: allow OFFBOARD flight without RC transmitter/stick input
 param set COM_RCL_EXCEPT 4
 param set COM_RC_IN_MODE 4
+# sim-only: keep full-rate ULog disk recording on instance 0 only to reduce N=10 I/O contention
+if [ "$px4_instance" -ne 0 ]; then
+	param set SDLOG_MODE -1
+	logger stop
+	echo "SwarmNet sim logger stopped on instance $px4_instance"
+else
+	echo "SwarmNet sim logger kept active on instance $px4_instance"
+fi
 param show MAV_SYS_ID
 param show UXRCE_DDS_KEY
 param show NAV_DLL_ACT
