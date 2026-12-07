@@ -37,6 +37,8 @@ def generate_launch_description() -> LaunchDescription:
             DeclareLaunchArgument("spacing_m", default_value=str(DEFAULT_SPACING_M)),
             DeclareLaunchArgument("altitude_m", default_value=str(DEFAULT_ALTITUDE_M)),
             DeclareLaunchArgument("use_hungarian", default_value="true"),
+            DeclareLaunchArgument("rebalance_on_loss", default_value="true"),
+            DeclareLaunchArgument("stale_timeout_s", default_value="2.5"),
             DeclareLaunchArgument("follower_params_file", default_value=""),
         Node(
             package="swarmnet_master",
@@ -49,6 +51,8 @@ def generate_launch_description() -> LaunchDescription:
                     "spacing_m": ParameterValue(LaunchConfiguration("spacing_m"), value_type=float),
                     "altitude_m": ParameterValue(LaunchConfiguration("altitude_m"), value_type=float),
                     "use_hungarian": ParameterValue(LaunchConfiguration("use_hungarian"), value_type=bool),
+                    "rebalance_on_loss": ParameterValue(LaunchConfiguration("rebalance_on_loss"), value_type=bool),
+                    "stale_timeout_s": ParameterValue(LaunchConfiguration("stale_timeout_s"), value_type=float),
                 }],
             output="screen",
         ),

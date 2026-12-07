@@ -110,8 +110,10 @@ class MetricCollector(Node):
         self.states[drone_id] = (time.monotonic(), message)
 
     def on_formation(self, message: DesiredFormation) -> None:
-        for target in message.targets:
-            self.targets[int(target.drone_id)] = (float(target.x), float(target.y), float(target.z))
+        self.targets = {
+            int(target.drone_id): (float(target.x), float(target.y), float(target.z))
+            for target in message.targets
+        }
 
     def sample(self) -> None:
         if self.done:

@@ -483,22 +483,34 @@ def run_land(args: argparse.Namespace) -> int:
     deadline = time.monotonic() + args.timeout
 
     try:
-        while time.monotonic() < deadline:
+        state_deadline = min(deadline, time.monotonic() + 5.0) if args.ignore_disconnected else deadline
+        while time.monotonic() < state_deadline:
             spin_drain(node, wait_s=0.05)
             if all(v.mavros_state is not None for v in node.vehicles.values()):
                 break
+        if not any(v.mavros_state is not None for v in node.vehicles.values()):
+            raise TimeoutError("Timed out waiting for any MAVROS state message before land")
 
         last_cmd_at = 0.0
         while time.monotonic() < deadline:
             spin_drain(node, wait_s=0.05)
-            if all(v.mavros_state is not None and not v.armed() for v in node.vehicles.values()):
-                print(f"LANDED_DISARMED n_drones={args.n_drones}", flush=True)
+            relevant = [
+                v for v in node.vehicles.values()
+                if not args.ignore_disconnected or v.connected()
+            ]
+            if relevant and all(v.mavros_state is not None and not v.armed() for v in relevant):
+                print(
+                    f"LANDED_DISARMED active={len(relevant)}/{args.n_drones}",
+                    flush=True,
+                )
                 return 0
 
             now = time.monotonic()
             if now - last_cmd_at >= 1.5:
                 pending = []
                 for drone_id, v in sorted(node.vehicles.items()):
+                    if args.ignore_disconnected and not v.connected():
+                        continue
                     if v.armed() and v.mode() != "AUTO.LAND":
                         req = SetMode.Request()
                         req.custom_mode = "AUTO.LAND"
@@ -508,9 +520,9 @@ def run_land(args: argparse.Namespace) -> int:
                 last_cmd_at = time.monotonic()
 
         remaining = {
-            i: {"mode": v.mode(), "armed": v.armed()}
+            i: {"mode": v.mode(), "armed": v.armed(), "connected": v.connected()}
             for i, v in sorted(node.vehicles.items())
-            if v.armed()
+            if (not args.ignore_disconnected or v.connected()) and v.armed()
         }
         raise TimeoutError(f"Timed out waiting for fleet disarm after AUTO.LAND: {remaining}")
     finally:
@@ -551,6 +563,11 @@ def build_parser() -> argparse.ArgumentParser:
     ld = sub.add_parser("land", help="Command AUTO.LAND on all N vehicles and wait until disarmed")
     ld.add_argument("--n-drones", type=int, required=True)
     ld.add_argument("--timeout", type=float, default=90.0)
+    ld.add_argument(
+        "--ignore-disconnected",
+        action="store_true",
+        help="Land only currently connected vehicles when a PX4 instance was intentionally killed",
+    )
     return parser
 
 

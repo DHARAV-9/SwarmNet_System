@@ -77,13 +77,24 @@ def manifest(fleet: list[DroneInstance]) -> list[dict]:
     ]
 
 
-def check_running(processes: dict[int, subprocess.Popen]) -> None:
-    for drone_id, process in processes.items():
+def check_running(processes: dict[int, subprocess.Popen], *, keep_alive_on_loss: bool = False) -> None:
+    exited: list[tuple[int, int]] = []
+    for drone_id, process in list(processes.items()):
         if (status := process.poll()) is not None:
-            raise RuntimeError(f"PX4 vehicle {drone_id} exited with code {status}")
+            if not keep_alive_on_loss:
+                raise RuntimeError(f"PX4 vehicle {drone_id} exited with code {status}")
+            exited.append((drone_id, status))
+    for drone_id, status in exited:
+        processes.pop(drone_id, None)
+        print(
+            f"PX4 vehicle {drone_id} exited with code {status}; keeping remaining {len(processes)} vehicles alive",
+            flush=True,
+        )
+        if not processes:
+            raise RuntimeError("All PX4 vehicles exited")
 
 
-def spawn(fleet: list[DroneInstance], directory: Path) -> None:
+def spawn(fleet: list[DroneInstance], directory: Path, *, keep_alive_on_loss: bool = False) -> None:
     processes: dict[int, subprocess.Popen] = {}
     try:
         for drone in fleet:
@@ -105,7 +116,7 @@ def spawn(fleet: list[DroneInstance], directory: Path) -> None:
             print(f"Vehicle {route.drone_id} completed PX4 startup; log: {path}", flush=True)
         print(f"{len(processes)} PX4 vehicles started; flight not yet verified", flush=True)
         while True:
-            check_running(processes)
+            check_running(processes, keep_alive_on_loss=keep_alive_on_loss)
             time.sleep(0.5)
     finally:
         for process in processes.values():
@@ -133,6 +144,11 @@ def main() -> None:
     parser.add_argument("--altitude", type=float, default=DEFAULT_ALTITUDE_M)
     parser.add_argument("--log-dir", type=Path, help="New directory for this run")
     parser.add_argument("--dry-run", action="store_true", help="Print the plan without starting PX4")
+    parser.add_argument(
+        "--keep-alive-on-loss",
+        action="store_true",
+        help="Keep remaining PX4 instances alive if one instance exits after boot",
+    )
     args = parser.parse_args()
     try:
         fleet = build_instances(args.n, args.grid_width, args.spacing, args.altitude)
@@ -152,7 +168,7 @@ def main() -> None:
     print(f"Planned fleet: {directory / 'swarm_manifest.json'}", flush=True)
     signal.signal(signal.SIGTERM, stop_on_signal)
     try:
-        spawn(fleet, directory)
+        spawn(fleet, directory, keep_alive_on_loss=args.keep_alive_on_loss)
     except KeyboardInterrupt:
         pass
 

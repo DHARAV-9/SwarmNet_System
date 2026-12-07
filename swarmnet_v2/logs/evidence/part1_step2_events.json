@@ -1,0 +1,160 @@
+{
+  "n_drones": 5,
+  "killed_drone_id": 3,
+  "killed_px4_instance": 2,
+  "stated_detection_timeout_s": 2.5,
+  "timestamps": {
+    "kill_requested_wall_s": 1796638644.492455,
+    "kill_wall_s": 1796638644.636251,
+    "follower_unhealthy_wall_s": 1796638646.633051,
+    "health_loss_detected_wall_s": 1796638646.7213123,
+    "rebalanced_formation_wall_s": 1796638646.721777
+  },
+  "latencies_from_kill_s": {
+    "follower_unhealthy_s": 1.997,
+    "master_health_loss_detected_s": 2.085,
+    "formation_rebalanced_s": 2.086
+  },
+  "final_health_payload": {
+    "wall_time_s": 1796638660.42038,
+    "stale_timeout_s": 2.5,
+    "healthy_ids": [
+      1,
+      2,
+      4,
+      5
+    ],
+    "lost_ids": [
+      3
+    ],
+    "active_for_assignment_ids": [
+      1,
+      2,
+      4,
+      5
+    ],
+    "states": {
+      "1": "HEALTHY",
+      "2": "HEALTHY",
+      "3": "LOST",
+      "4": "HEALTHY",
+      "5": "HEALTHY"
+    },
+    "recent_events": [
+      {
+        "drone_id": 3,
+        "event": "LOST",
+        "wall_time_s": 1796638646.7202685,
+        "reason": "alive=False,comms_healthy=False,nonfinite_pose",
+        "elapsed_since_last_healthy_s": 0.18733312499989552
+      }
+    ]
+  },
+  "phases": [
+    {
+      "name": "pre_loss_hold",
+      "start_wall_s": 1796638634.493366,
+      "end_wall_s": 1796638644.4924483,
+      "active_ids": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "targets": {
+        "1": [
+          -2.0,
+          -1.0,
+          2.5
+        ],
+        "2": [
+          0.0,
+          -1.0,
+          2.5
+        ],
+        "3": [
+          2.0,
+          -1.0,
+          2.5
+        ],
+        "4": [
+          -1.0,
+          1.0,
+          2.5
+        ],
+        "5": [
+          1.0,
+          1.0,
+          2.5
+        ]
+      }
+    },
+    {
+      "name": "rebalance_transition",
+      "start_wall_s": 1796638644.636251,
+      "end_wall_s": 1796638650.4417799,
+      "active_ids": [
+        1,
+        2,
+        4,
+        5
+      ],
+      "targets": {
+        "1": [
+          -2.0,
+          -1.0,
+          2.5
+        ],
+        "2": [
+          0.0,
+          -1.0,
+          2.5
+        ],
+        "4": [
+          0.0,
+          1.0,
+          2.5
+        ],
+        "5": [
+          2.0,
+          -1.0,
+          2.5
+        ]
+      }
+    },
+    {
+      "name": "post_rebalance_hold",
+      "start_wall_s": 1796638650.4417799,
+      "end_wall_s": 1796638660.4922473,
+      "active_ids": [
+        1,
+        2,
+        4,
+        5
+      ],
+      "targets": {
+        "1": [
+          -2.0,
+          -1.0,
+          2.5
+        ],
+        "2": [
+          0.0,
+          -1.0,
+          2.5
+        ],
+        "4": [
+          0.0,
+          1.0,
+          2.5
+        ],
+        "5": [
+          2.0,
+          -1.0,
+          2.5
+        ]
+      }
+    }
+  ]
+}
