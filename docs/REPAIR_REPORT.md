@@ -35,8 +35,9 @@ Code stays in `swarmnet_v2/`. The source audit is
 
 Base images are pinned by registry manifest digest. Runtime Compose also pins
 the custom images: PX4 `sha256:904f450277bc59147303be7cc0ba0006adcc8c14ea20a4c7c5efe13caf0cfeff`
-and ROS2 `sha256:55ae9de19acc5eb467120926c4d80c7cca5862208367fdf5b7ee4ac61616dda3`
-(activated in Step 5; includes the Step 2 geoid and Step 3 agent build).
+and ROS2 `sha256:17b9b42a77b83155dcc7d6a335a5687a39fedca1061f72f48d1f014514624f7a`
+(rebuilt in Part 1 to add `python3-scipy` on top of the cached Step 2 geoid
+and Step 3 XRCE/px4_msgs layers).
 These images were built locally, not pushed to a public registry. Rebuilds use
 `docker-compose.build.yml`; the gate saves local image content IDs in `.env.lock`.
 APT/Python dependency versions are not a fully vendored reproducible lock.
@@ -414,13 +415,51 @@ that the affected drones hovered normally in PX4 and Gazebo, while PX4's
 
 - **Highest verified fleet size:** **`N=5`** (`RTF = 0.9882`, `mean_gz_rtf = 0.9702`,
   `5/5` healthy airborne hover for 60 s, `1.038 GiB` peak RAM, `290.51%` peak CPU).
-- **`N=10` status:** Tested as measured (`10/10` physical hover, `RTF = 0.9923`,
-  `2.664 GiB` peak RAM, `681.49%` peak CPU), **not** verified healthy because
-  `4/10` instances froze `BatterySimulator` (`6/10` healthy ROS2 telemetry) and
-  `swarmnet_ros2` saturated its `3.0` CPU quota (`309.51%` peak).
+- **`N=10` status:** After decoupling `battery_valid` from pose/comms `alive`
+  in the single pre-Part-1 run, all `10/10` pose/comms streams stayed healthy over
+  60 s (`RTF = 0.9868`, `2.572 GiB` peak RAM, `715.29%` peak CPU), while PX4
+  `BatterySimulator` freezes were still logged on instances `{3, 7}`. `N=5`
+  remains the verified Part 1 baseline with `N=10` kept as a scaling experiment.
 - **Unverified claims:** `N > 10` (`N=20`, `N=50`), multi-machine swarms, and
-  all Part 1–4 autonomy/formation/research features remain **unverified**.
-- **Host test suite:** Verified in [step8_tests.txt](../swarmnet_v2/logs/evidence/step8_tests.txt).
+  all Part 2–4 research features (`B) communication-loss resilience`, MAPPO,
+  PBFT, custom EKF/MPC, ORCA) remain **unverified**.
+
+## Part 1 — Formation System (`N=5` verified baseline)
+
+1. **Hungarian Assignment & Presets (`formation.py`, `assignment.py`):**
+   - Presets `grid`, `v`, `circle`, and `line` with configurable `spacing_m`
+     (default `2.0 m`) and `scipy.optimize.linear_sum_assignment` on Euclidean
+     distance costs, plus runtime preset switching via `/master` parameters.
+   - Optimal total cost proven against brute-force `N!` permutations on random
+     square and rectangular cases (`test_assignment.py`, `test_formation.py`).
+   - **Live `N=5` `grid -> V -> circle` run** (`RTF = 0.9990`, `0` stale samples):
+     - `grid_hold`: `truth_error RMS = 0.0503 m` (`p95 = 0.0775 m`, `max = 0.1115 m`), `min_separation_m = 1.8859 m`
+     - `transition_to_v` (`3.60 s`, cost `5.584 m`): `min_separation_m = 1.7944 m`
+     - `v_hold`: `truth_error RMS = 0.0648 m` (`p95 = 0.0941 m`, `max = 0.1184 m`), `min_separation_m = 1.9092 m`
+     - `transition_to_circle` (`3.70 s`, cost `4.369 m`): `min_separation_m = 1.5917 m`
+     - `circle_hold`: `truth_error RMS = 0.0502 m` (`p95 = 0.0904 m`, `max = 0.1055 m`), `min_separation_m = 1.8617 m`
+   - Evidence: [part1_step1_n5_run.txt](../swarmnet_v2/logs/evidence/part1_step1_n5_run.txt), [part1_step1_n5_summary.json](../swarmnet_v2/logs/evidence/part1_step1_n5_summary.json), [part1_step1_phases.json](../swarmnet_v2/logs/evidence/part1_step1_phases.json), [part1_step1_tests.txt](../swarmnet_v2/logs/evidence/part1_step1_tests.txt).
+2. **Telemetry Health Monitor & Loss Rebalance (`health_monitor.py`):**
+   - Detects both explicit unhealthy `DroneState` flags and silence past the
+     stated `stale_timeout_s = 2.5 s` deadline with hysteresis recovery
+     (`recovery_hold_s = 0.5 s`), publishing `/swarm/fleet_health` and
+     re-filling active preset slots via Hungarian assignment (`test_health_monitor.py`).
+   - **Live `N=5` PX4 kill test (`drone_3` / `instance 2` `SIGKILL`, `RTF = 0.9972`):**
+     - `follower_3` flipped `alive=False, comms_healthy=False` in **`1.997 s`**
+     - `MasterNode` flagged `LOST` in **`2.085 s`** (`<= 2.5 s`) and re-assigned surviving `[1, 2, 4, 5]` in **`2.086 s`** (`cost = 3.307 m`)
+     - `post_rebalance_hold` (`4` active drones): `truth_error RMS = 0.0522 m` (`p95 = 0.0799 m`, `max = 0.1030 m`), `min_separation_m = 1.9559 m`, `0` active stale samples (`142` stale samples recorded on killed `drone 3`)
+   - Evidence: [part1_step2_n5_run.txt](../swarmnet_v2/logs/evidence/part1_step2_n5_run.txt), [part1_step2_events.json](../swarmnet_v2/logs/evidence/part1_step2_events.json), [part1_step2_n5_summary.json](../swarmnet_v2/logs/evidence/part1_step2_n5_summary.json), [part1_step2_tests.txt](../swarmnet_v2/logs/evidence/part1_step2_tests.txt).
+3. **Runtime Minimum-Separation & Velocity-Limit Safety Check (`safety.py`):**
+   - Evaluates measured pairwise separations (`min_separation_m = 1.2 m`) and
+     speeds (`max_speed_mps`, default `3.0 m/s`), logs every violation as a
+     `SAFETY_VIOLATION` warning, and publishes `/swarm/safety_status` (explicitly
+     a measured-state monitor, not an ORCA collision-free guarantee; `test_safety.py`).
+   - **Live `N=5` deliberate close-approach test (`spacing_m: 2.0 -> 0.85 -> 2.0`, `RTF = 0.9955`):**
+     - `calm_hover` (`2.0 m`): `0` violations, `min_separation_m = 1.9585 m`, `truth_error RMS = 0.0585 m`
+     - `close_approach` (`0.85 m`, speed limit tightened to `0.60 m/s`): **`561` phase violations (`536` `MIN_SEPARATION`, `25` `VELOCITY_LIMIT`)**, Gazebo `min_separation_m = 0.7482 m` (`SafetyMonitor` recorded `0.7801 m`, `max_speed = 1.3366 m/s`); all `624` cumulative violations logged identically by `master_node`
+     - `recovery_hold` (`2.0 m`, speed limit `3.0 m/s`): `0` new violations, `min_separation_m = 1.9868 m`, `truth_error RMS = 0.0570 m`
+   - Evidence: [part1_step3_n5_run.txt](../swarmnet_v2/logs/evidence/part1_step3_n5_run.txt), [part1_step3_events.json](../swarmnet_v2/logs/evidence/part1_step3_events.json), [part1_step3_n5_summary.json](../swarmnet_v2/logs/evidence/part1_step3_n5_summary.json), [part1_step3_tests.txt](../swarmnet_v2/logs/evidence/part1_step3_tests.txt).
+- **Host test suite:** Verified `121 / 121` passing tests in [part1_step3_tests.txt](../swarmnet_v2/logs/evidence/part1_step3_tests.txt).
 
 ## Step 2 result
 

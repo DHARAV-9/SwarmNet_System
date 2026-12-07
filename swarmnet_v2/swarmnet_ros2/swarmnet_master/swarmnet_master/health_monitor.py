@@ -35,6 +35,7 @@ class HealthSnapshot:
     lost_ids: tuple[int, ...]
     active_for_assignment_ids: tuple[int, ...]
     healthy_positions: dict[int, Vector3]
+    healthy_velocities: dict[int, Vector3]
     newly_lost: tuple[HealthEvent, ...]
     newly_recovered: tuple[HealthEvent, ...]
 
@@ -45,6 +46,7 @@ class _DroneRecord:
     last_msg_at: float | None = None
     last_healthy_at: float | None = None
     last_healthy_pos: Vector3 | None = None
+    last_healthy_vel: Vector3 | None = None
     healthy_streak_start: float | None = None
     last_msg_alive: bool = False
     last_msg_comms_healthy: bool = False
@@ -76,6 +78,7 @@ class HealthMonitor:
         alive: bool,
         comms_healthy: bool,
         position: Vector3,
+        velocity: Vector3 | None = None,
     ) -> None:
         """Ingest one DroneState observation."""
         rec = self._records.get(drone_id)
@@ -90,6 +93,10 @@ class HealthMonitor:
         if is_healthy:
             rec.last_healthy_at = received_at_mono
             rec.last_healthy_pos = (float(position[0]), float(position[1]), float(position[2]))
+            if velocity is not None and len(velocity) == 3 and all(map(isfinite, velocity)):
+                rec.last_healthy_vel = (float(velocity[0]), float(velocity[1]), float(velocity[2]))
+            else:
+                rec.last_healthy_vel = None
             if rec.healthy_streak_start is None:
                 rec.healthy_streak_start = received_at_mono
             rec.last_reason = "ok"
@@ -109,6 +116,7 @@ class HealthMonitor:
         newly_lost: list[HealthEvent] = []
         newly_recovered: list[HealthEvent] = []
         healthy_positions: dict[int, Vector3] = {}
+        healthy_velocities: dict[int, Vector3] = {}
         healthy_ids: list[int] = []
         lost_ids: list[int] = []
         states: dict[int, str] = {}
@@ -174,6 +182,8 @@ class HealthMonitor:
             if rec.status == HEALTH_HEALTHY and rec.last_healthy_pos is not None:
                 healthy_ids.append(drone_id)
                 healthy_positions[drone_id] = rec.last_healthy_pos
+                if rec.last_healthy_vel is not None:
+                    healthy_velocities[drone_id] = rec.last_healthy_vel
             elif rec.status == HEALTH_LOST:
                 lost_ids.append(drone_id)
 
@@ -187,6 +197,7 @@ class HealthMonitor:
             lost_ids=tuple(lost_ids),
             active_for_assignment_ids=active_for_assignment,
             healthy_positions=healthy_positions,
+            healthy_velocities=healthy_velocities,
             newly_lost=tuple(newly_lost),
             newly_recovered=tuple(newly_recovered),
         )

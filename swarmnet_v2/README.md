@@ -132,7 +132,6 @@ checker, which sends its own setpoints. Do not run both setpoint sources.
 Stop just these services with `docker compose stop`.
 
 | Vehicle | PX4 instance | PX4 offboard UDP | MAVROS UDP | MAVROS node | PX4 storage |
-| --- | --- | --- | --- | --- | --- |
 | 1 | 0 | 15000 | 16000 | `/drone_1/mavros/bridge` | `instance_0` |
 | 2 | 1 | 15001 | 16001 | `/drone_2/mavros/bridge` | `instance_1` |
 
@@ -222,5 +221,34 @@ bash scripts/clean_sim.sh
 | `N=10` (Step 7 final) | Partial (`6/10` before `battery_valid` split) | `59.90 s` / `59.44 s` (`0.992`) | `0.053 / 0.086 / 0.157 m` | `1.901 m` | `2402 / 6000` (`600` each on `{1,5,7,9}`) | `2.66 GiB` (`369.9 / 2359.3 MiB`) | `681.49%` (`390.2% / 309.5%`) |
 | `N=10` (Pre-Part-1) | **Scaling experiment (`10/10` pose/comms; `2` bat freezes)** | `59.89 s` / `59.10 s` (`0.987`) | `0.058 / 0.101 / 0.136 m` | `1.899 m` | `13 / 6000` (startup; `1197` bat freezes on `{3,7}`) | `2.57 GiB` (`369.6 / 2264.1 MiB`) | `715.29%` (`379.5% / 335.8%`) |
 
-- **Verified Part 1 baseline:** `N=5` is the highest fully verified fleet size.
-- **N=10 scaling experiment:** After decoupling `battery_valid` from pose/comms `alive` in `telemetry.py` and `DroneState.msg`, all `10/10` pose/comms streams remained healthy over 60 s (`RTF = 0.9868`), while PX4 `BatterySimulator` freezes were still logged on instances `{3, 7}` (`1197/6000` battery-freeze ticks). `N > 10` (including `N=50`) remains unverified.
+- *Verified Part 1 baseline:* `N=5` is the highest fully verified fleet size.
+- *N=10 scaling experiment:* After decoupling `battery_valid` from pose/comms `alive` in `telemetry.py` and `DroneState.msg`, all `10/10` pose/comms streams remained healthy over 60 s (`RTF = 0.9868`), while PX4 `BatterySimulator` freezes were still logged on instances `{3, 7}` (`1197/6000` battery-freeze ticks). `N > 10` (including `N=50`) remains unverified.
+
+## Part 1: Formation System (`N=5` verified)
+
+1. **Hungarian assignment & presets (`grid`, `v`, `circle`, `line`):**
+   - `swarmnet_master/formation.py` and `swarmnet_master/assignment.py` use
+     `scipy.optimize.linear_sum_assignment` on Euclidean costs and support
+     runtime parameter updates on `/master` (`formation_preset`, `spacing_m`,
+     `altitude_m`, `grid_width`).
+   - Verified via brute-force optimal-cost unit tests (`tests/test_assignment.py`,
+     `tests/test_formation.py`) and live `N=5` `grid -> V -> circle` flight
+     (`scripts/part1_step1_verify.py`, `RTF = 0.9990`, `grid_hold` RMS `0.0503 m`,
+     `v_hold` RMS `0.0648 m`, `circle_hold` RMS `0.0502 m`, transition `min_separation_m = 1.592 m`).
+2. **Health monitor & loss rebalance:**
+   - `swarmnet_master/health_monitor.py` detects explicit unhealthy `DroneState`
+     flags and silence past `stale_timeout_s = 2.5 s`, publishing `/swarm/fleet_health`
+     and re-assigning active drones into the shrunken preset.
+   - Verified in live `N=5` flight (`scripts/part1_step2_verify.py`, `RTF = 0.9972`)
+     by sending `SIGKILL` to PX4 instance `2` (`drone_3`): `MasterNode` detected
+     `LOST` at `2.085 s` (`<= 2.5 s`), rebalanced `[1, 2, 4, 5]` at `2.086 s`,
+     and converged to `truth_error RMS = 0.0522 m`, `min_separation_m = 1.9559 m`.
+3. **Runtime separation & velocity safety check:**
+   - `swarmnet_master/safety.py` checks measured pairwise separations (`min_separation_m = 1.2 m`)
+     and vehicle speeds (`max_speed_mps = 3.0 m/s`), logging every `SAFETY_VIOLATION`
+     warning and publishing `/swarm/safety_status` (a measured-state monitor, not
+     an ORCA collision-free guarantee).
+   - Verified in live `N=5` flight (`scripts/part1_step3_verify.py`, `RTF = 0.9955`)
+     by commanding `spacing_m: 2.0 -> 0.85 -> 2.0` (`0` calm violations, `561`
+     phase violations logged during close approach at `min_separation_m = 0.748 m`,
+     `0` recovery violations; `121/121` host tests passing in `logs/evidence/part1_step3_tests.txt`).

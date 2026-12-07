@@ -1,0 +1,256 @@
+{
+  "n_drones": 5,
+  "close_spacing_m": 0.85,
+  "latest_safety_status": {
+    "wall_time_s": 1796639182.1030598,
+    "limits": {
+      "min_separation_m": 1.2,
+      "max_speed_mps": 3.0
+    },
+    "tick": {
+      "min_separation_m": 1.9775,
+      "closest_pair": [
+        2,
+        3
+      ],
+      "max_speed_mps": 0.0349,
+      "fastest_drone_id": 2,
+      "violations": []
+    },
+    "cumulative": {
+      "total_violations": 624,
+      "separation_violation_count": 599,
+      "velocity_violation_count": 25,
+      "min_ever_separation_m": 0.7801,
+      "max_ever_speed_mps": 1.3366
+    },
+    "recent_violations": [
+      {
+        "kind": "MIN_SEPARATION",
+        "drone_ids": [
+          1,
+          4
+        ],
+        "measured": 0.9891,
+        "limit": 1.2,
+        "wall_time_s": 1796639171.0030363
+      },
+      {
+        "kind": "MIN_SEPARATION",
+        "drone_ids": [
+          2,
+          3
+        ],
+        "measured": 0.9853,
+        "limit": 1.2,
+        "wall_time_s": 1796639171.0030363
+      },
+      {
+        "kind": "MIN_SEPARATION",
+        "drone_ids": [
+          2,
+          4
+        ],
+        "measured": 1.0513,
+        "limit": 1.2,
+        "wall_time_s": 1796639171.0030363
+      },
+      {
+        "kind": "MIN_SEPARATION",
+        "drone_ids": [
+          2,
+          5
+        ],
+        "measured": 1.1091,
+        "limit": 1.2,
+        "wall_time_s": 1796639171.0030363
+      },
+      {
+        "kind": "MIN_SEPARATION",
+        "drone_ids": [
+          3,
+          5
+        ],
+        "measured": 1.0945,
+        "limit": 1.2,
+        "wall_time_s": 1796639171.0030363
+      },
+      {
+        "kind": "MIN_SEPARATION",
+        "drone_ids": [
+          4,
+          5
+        ],
+        "measured": 0.9514,
+        "limit": 1.2,
+        "wall_time_s": 1796639171.0030363
+      },
+      {
+        "kind": "MIN_SEPARATION",
+        "drone_ids": [
+          1,
+          2
+        ],
+        "measured": 0.9551,
+        "limit": 1.2,
+        "wall_time_s": 1796639171.1029716
+      },
+      {
+        "kind": "MIN_SEPARATION",
+        "drone_ids": [
+          1,
+          4
+        ],
+        "measured": 1.0588,
+        "limit": 1.2,
+        "wall_time_s": 1796639171.1029716
+      },
+      {
+        "kind": "MIN_SEPARATION",
+        "drone_ids": [
+          2,
+          3
+        ],
+        "measured": 1.0601,
+        "limit": 1.2,
+        "wall_time_s": 1796639171.1029716
+      },
+      {
+        "kind": "MIN_SEPARATION",
+        "drone_ids": [
+          2,
+          4
+        ],
+        "measured": 1.1214,
+        "limit": 1.2,
+        "wall_time_s": 1796639171.1029716
+      },
+      {
+        "kind": "MIN_SEPARATION",
+        "drone_ids": [
+          2,
+          5
+        ],
+        "measured": 1.1827,
+        "limit": 1.2,
+        "wall_time_s": 1796639171.1029716
+      },
+      {
+        "kind": "MIN_SEPARATION",
+        "drone_ids": [
+          3,
+          5
+        ],
+        "measured": 1.1743,
+        "limit": 1.2,
+        "wall_time_s": 1796639171.1029716
+      },
+      {
+        "kind": "MIN_SEPARATION",
+        "drone_ids": [
+          4,
+          5
+        ],
+        "measured": 1.0116,
+        "limit": 1.2,
+        "wall_time_s": 1796639171.1029716
+      },
+      {
+        "kind": "MIN_SEPARATION",
+        "drone_ids": [
+          1,
+          2
+        ],
+        "measured": 1.0163,
+        "limit": 1.2,
+        "wall_time_s": 1796639171.2030337
+      },
+      {
+        "kind": "MIN_SEPARATION",
+        "drone_ids": [
+          1,
+          4
+        ],
+        "measured": 1.1379,
+        "limit": 1.2,
+        "wall_time_s": 1796639171.2030337
+      },
+      {
+        "kind": "MIN_SEPARATION",
+        "drone_ids": [
+          2,
+          3
+        ],
+        "measured": 1.1372,
+        "limit": 1.2,
+        "wall_time_s": 1796639171.2030337
+      },
+      {
+        "kind": "MIN_SEPARATION",
+        "drone_ids": [
+          4,
+          5
+        ],
+        "measured": 1.0771,
+        "limit": 1.2,
+        "wall_time_s": 1796639171.2030337
+      },
+      {
+        "kind": "MIN_SEPARATION",
+        "drone_ids": [
+          1,
+          2
+        ],
+        "measured": 1.0912,
+        "limit": 1.2,
+        "wall_time_s": 1796639171.3030417
+      },
+      {
+        "kind": "MIN_SEPARATION",
+        "drone_ids": [
+          4,
+          5
+        ],
+        "measured": 1.1549,
+        "limit": 1.2,
+        "wall_time_s": 1796639171.3030417
+      },
+      {
+        "kind": "MIN_SEPARATION",
+        "drone_ids": [
+          1,
+          2
+        ],
+        "measured": 1.1659,
+        "limit": 1.2,
+        "wall_time_s": 1796639171.4030852
+      }
+    ]
+  },
+  "phases": [
+    {
+      "name": "calm_hover",
+      "start_wall_s": 1796639152.4567897,
+      "end_wall_s": 1796639160.7569094,
+      "violations_delta": 0,
+      "separation_violations_delta": 0,
+      "velocity_violations_delta": 0
+    },
+    {
+      "name": "close_approach",
+      "start_wall_s": 1796639160.994634,
+      "end_wall_s": 1796639170.3568282,
+      "violations_delta": 561,
+      "separation_violations_delta": 536,
+      "velocity_violations_delta": 25
+    },
+    {
+      "name": "recovery_hold",
+      "start_wall_s": 1796639174.1578164,
+      "end_wall_s": 1796639182.4569209,
+      "violations_delta": 0,
+      "separation_violations_delta": 0,
+      "velocity_violations_delta": 0
+    }
+  ]
+}

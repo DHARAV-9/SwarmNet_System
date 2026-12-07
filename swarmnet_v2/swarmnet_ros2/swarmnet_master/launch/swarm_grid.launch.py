@@ -39,6 +39,8 @@ def generate_launch_description() -> LaunchDescription:
             DeclareLaunchArgument("use_hungarian", default_value="true"),
             DeclareLaunchArgument("rebalance_on_loss", default_value="true"),
             DeclareLaunchArgument("stale_timeout_s", default_value="2.5"),
+            DeclareLaunchArgument("min_separation_m", default_value="1.2"),
+            DeclareLaunchArgument("max_speed_mps", default_value="3.0"),
             DeclareLaunchArgument("follower_params_file", default_value=""),
         Node(
             package="swarmnet_master",
@@ -53,6 +55,8 @@ def generate_launch_description() -> LaunchDescription:
                     "use_hungarian": ParameterValue(LaunchConfiguration("use_hungarian"), value_type=bool),
                     "rebalance_on_loss": ParameterValue(LaunchConfiguration("rebalance_on_loss"), value_type=bool),
                     "stale_timeout_s": ParameterValue(LaunchConfiguration("stale_timeout_s"), value_type=float),
+                    "min_separation_m": ParameterValue(LaunchConfiguration("min_separation_m"), value_type=float),
+                    "max_speed_mps": ParameterValue(LaunchConfiguration("max_speed_mps"), value_type=float),
                 }],
             output="screen",
         ),

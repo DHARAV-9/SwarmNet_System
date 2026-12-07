@@ -26,10 +26,11 @@ from swarmnet_master.formation import (
 )
 from swarmnet_master.health_monitor import HealthMonitor, HealthSnapshot
 from swarmnet_master.routing import validate_fleet_size
+from swarmnet_master.safety import SafetyMonitor, SafetyTickReport
 
 
 class MasterNode(Node):
-    """Latched formation master supporting presets, Hungarian assignment, and loss rebalance."""
+    """Latched formation master supporting presets, Hungarian assignment, health rebalance, and safety checks."""
 
     def __init__(self) -> None:
         super().__init__("swarmnet_master")
@@ -42,6 +43,8 @@ class MasterNode(Node):
         self.declare_parameter("rebalance_on_loss", True)
         self.declare_parameter("stale_timeout_s", 2.5)
         self.declare_parameter("recovery_hold_s", 0.5)
+        self.declare_parameter("min_separation_m", 1.2)
+        self.declare_parameter("max_speed_mps", 3.0)
 
         self.n_drones = int(self.get_parameter("n_drones").value)
         validate_fleet_size(self.n_drones)
@@ -50,10 +53,15 @@ class MasterNode(Node):
             stale_timeout_s=float(self.get_parameter("stale_timeout_s").value),
             recovery_hold_s=float(self.get_parameter("recovery_hold_s").value),
         )
+        self.safety_monitor = SafetyMonitor(
+            min_separation_m=float(self.get_parameter("min_separation_m").value),
+            max_speed_mps=float(self.get_parameter("max_speed_mps").value),
+        )
 
         self._targets: tuple[FormationTarget, ...] = ()
         self._assigned_signature: tuple | None = None
         self._last_health_signature: tuple | None = None
+        self._last_safety_report = SafetyTickReport((), None, None, None, None)
         self._dirty = True
         self._recent_events: list[dict] = []
 
@@ -72,6 +80,7 @@ class MasterNode(Node):
         )
         self.publisher = self.create_publisher(DesiredFormation, "/swarm/desired_formation", qos)
         self.health_publisher = self.create_publisher(String, "/swarm/fleet_health", qos)
+        self.safety_publisher = self.create_publisher(String, "/swarm/safety_status", qos)
         self.add_on_set_parameters_callback(self._on_parameters_set)
 
         self._on_tick()
@@ -85,6 +94,7 @@ class MasterNode(Node):
             alive=bool(msg.alive),
             comms_healthy=bool(msg.comms_healthy),
             position=(float(msg.x), float(msg.y), float(msg.z)),
+            velocity=(float(msg.vx), float(msg.vy), float(msg.vz)),
         )
 
     def _config(self) -> tuple[str, int, float, float, bool, bool]:
@@ -104,10 +114,16 @@ class MasterNode(Node):
             "altitude_m": float(self.get_parameter("altitude_m").value),
             "use_hungarian": bool(self.get_parameter("use_hungarian").value),
             "rebalance_on_loss": bool(self.get_parameter("rebalance_on_loss").value),
+            "min_separation_m": float(self.get_parameter("min_separation_m").value),
+            "max_speed_mps": float(self.get_parameter("max_speed_mps").value),
         }
+        formation_keys = {"formation_preset", "grid_width", "spacing_m", "altitude_m", "use_hungarian", "rebalance_on_loss"}
+        formation_changed = False
         for p in params:
             if p.name in values:
                 values[p.name] = p.value
+            if p.name in formation_keys:
+                formation_changed = True
         try:
             normalize_preset(str(values["formation_preset"]))
             gw = int(values["grid_width"])
@@ -115,10 +131,15 @@ class MasterNode(Node):
             alt = float(values["altitude_m"])
             if gw < 1 or not isfinite(sp) or sp <= 0 or not isfinite(alt) or alt <= 0:
                 raise ValueError("grid_width, spacing_m, and altitude_m must be finite and positive")
+            self.safety_monitor.update_limits(
+                min_separation_m=float(values["min_separation_m"]),
+                max_speed_mps=float(values["max_speed_mps"]),
+            )
         except (TypeError, ValueError) as exc:
             return SetParametersResult(successful=False, reason=str(exc))
 
-        self._dirty = True
+        if formation_changed:
+            self._dirty = True
         return SetParametersResult(successful=True)
 
     def _on_tick(self) -> None:
@@ -158,6 +179,20 @@ class MasterNode(Node):
         if health_sig != self._last_health_signature:
             self._last_health_signature = health_sig
             self._publish_health(snapshot, now_wall)
+
+        safety_report = self.safety_monitor.check(
+            snapshot.healthy_positions,
+            snapshot.healthy_velocities,
+            now_wall,
+        )
+        self._last_safety_report = safety_report
+        for v in safety_report.violations:
+            self.get_logger().warning(
+                f"SAFETY_VIOLATION kind={v.kind} drones={list(v.drone_ids)} "
+                f"measured={v.measured:.3f} limit={v.limit:.3f} total={self.safety_monitor.total_violations}"
+            )
+        if safety_report.violations:
+            self._publish_safety(safety_report, now_wall)
 
         self._recompute_and_publish(snapshot)
 
@@ -228,6 +263,11 @@ class MasterNode(Node):
         preset, *_ = self._config()
         self._publish_formation(preset)
         self._publish_health(snapshot, now_wall)
+        self._publish_safety(self._last_safety_report, now_wall)
+
+    def _publish_safety(self, report: SafetyTickReport, now_wall: float) -> None:
+        payload = self.safety_monitor.to_payload(report, now_wall)
+        self.safety_publisher.publish(String(data=json.dumps(payload)))
 
     def _publish_health(self, snapshot: HealthSnapshot, now_wall: float) -> None:
         payload = {
