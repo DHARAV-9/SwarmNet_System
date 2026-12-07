@@ -10,9 +10,14 @@ accepting MAVROS2's `base_link` velocity `frame_id`. Step 5 (`N=2`) passed on
 moved independently without cross-control.
 Step 6 (`swarmnet_metrics`) passed for N=2 (60 s calm hover and 25 s
 perturbed hover). Step 7 verified **N=5** over a 60 s hover (`RTF=0.9882`),
-and ran **N=10** to completion (`10/10` physical hover, `6/10` healthy ROS2
-telemetry after `BatterySimulator` freezes on 4 instances, `RTF=0.9923`).
-Step 8 completes test, README, and report updates.
+and ran **N=10** (`6/10` healthy ROS2 telemetry when battery freshness gated
+`alive`, `RTF=0.9923`). Step 8 completed the initial test, README, and report
+updates. A single pre-Part-1 telemetry update decoupled `battery_valid` from
+pose/comms `alive` while still logging every `battery_status` freeze by
+instance; on the single N=10 re-run, **10/10** pose/comms streams stayed healthy
+over 60 s (`RTF=0.9868`), while `BatterySimulator` freezes were still recorded
+on 2 instances (`3, 7`). `N=5` remains the Part 1 baseline, with `N=10` kept as a
+separate scaling experiment.
 
 ## Selected stack
 
@@ -73,7 +78,7 @@ isolation (`15000->16000` and `15001->16001`).
 | 4 | Passed (live PX4 + kill) | [Live verify](../swarmnet_v2/logs/evidence/step4_live_verify.txt), [Host tests](../swarmnet_v2/logs/evidence/step4_host_tests.txt), [ROS2 fixture test](../swarmnet_v2/logs/evidence/step4_ros_build_and_smoke.txt) |
 | 5 | Passed (`N=2` hold) | [Hold log](../swarmnet_v2/logs/evidence/step5_pass_hold.txt), [Vehicle 1](../swarmnet_v2/logs/evidence/step5_pass_vehicle1.txt), [Vehicle 2](../swarmnet_v2/logs/evidence/step5_pass_vehicle2.txt) |
 | 6 | Passed (`N=2` metrics + perturbation) | [Verify log](../swarmnet_v2/logs/evidence/step6_verify.txt), [Calm summary](../swarmnet_v2/logs/evidence/step6_n2_hover_summary.json), [Perturbed summary](../swarmnet_v2/logs/evidence/step6_n2_perturbed_summary.json) |
-| 7 | **N=5 verified**; N=10 partial (`6/10` healthy ROS2, `10/10` physical hover) | [N=5 run](../swarmnet_v2/logs/evidence/step7_n5_run.txt), [N=5 resources](../swarmnet_v2/logs/evidence/step7_n5_resources_summary.json), [N=10 final run](../swarmnet_v2/logs/evidence/step7_n10_run.txt), [N=10 resources](../swarmnet_v2/logs/evidence/step7_n10_resources_summary.json) |
+| 7 | **N=5 verified**; N=10 partial (`6/10` before `battery_valid` split; `10/10` pose/comms after split, `2/10` battery freezes) | [N=5 run](../swarmnet_v2/logs/evidence/step7_n5_run.txt), [N=5 resources](../swarmnet_v2/logs/evidence/step7_n5_resources_summary.json), [N=10 Step 7](../swarmnet_v2/logs/evidence/step7_n10_run.txt), [N=10 pre-Part-1](../swarmnet_v2/logs/evidence/pre_part1_n10_run.txt) |
 | 8 | Complete (tests, README, report updated) | [Host tests](../swarmnet_v2/logs/evidence/step8_tests.txt), `swarmnet_v2/tests/test_profile_resources.py`, [README](../swarmnet_v2/README.md), this report |
 
 Recorded Step 1 checks so far:
@@ -102,20 +107,21 @@ images built as ARM64, and Compose reported both services healthy.
 Idle snapshot: PX4 880 KiB/0.02% CPU, ROS2 9.305 MiB/0.00% CPU. These
 containers run `sleep infinity`; these values are not flight performance.
 
-Highest verified flight count: **N=5 (60 s hover with real telemetry, `RTF=0.9882`, `5/5` healthy)**.
-N=10 real-telemetry hover for 60 seconds: **partial / unverified as a healthy fleet** (`10/10` hovered physically in Gazebo at `RTF=0.9923`, but `4/10` instances froze `battery_status` in PX4 `BatterySimulator` after arming, leaving `6/10` healthy ROS2 telemetry).
+Highest verified flight count: **N=5 (60 s hover with real telemetry, `RTF=0.9882`, `5/5` healthy — Part 1 baseline)**.
+N=10 scaling experiment (60 s hover): **10/10 physical hover and 10/10 healthy pose/velocity/comms streams after `battery_valid` split (`RTF=0.9868`)**, with PX4 `BatterySimulator` freezes still logged on **2/10 instances (`[3, 7]`)**.
 N > 10 (N=20, N=50) and all Part 1–4 formation / research features: **unverified / not started**.
 
 ## Still broken / unresolved after Step 8
 
-1. **`N=10` PX4 `BatterySimulator` post-arming freeze (`4/10` instances):**
+1. **PX4 `BatterySimulator` post-arming freeze at `N=10` (`4/10` in Step 7, `2/10` in pre-Part-1 run):**
    Even with single-instance ULog logging and staggered arming above 1.5 m,
-   4 of 10 PX4 instances (`1, 5, 7, 9`, corresponding to `px4_instance` `0, 4, 6, 8`)
-   stopped updating `battery_status` in PX4 uORB after arming. PX4's
-   `batteryCheck.cpp:273` (`hrt_elapsed_time(&oldest_update) > 5_s`) emits
-   `Preflight Fail: Battery unhealthy`, and `telemetry.py:61` gates
-   `alive=False, comms_healthy=False` (`2402 / 6000` stale samples in the final
-   `N=10` 60 s run).
+   PX4's `BatterySimulator` still stops updating `battery_status` in uORB after
+   arming on a subset of instances (`[1, 5, 7, 9]` in Step 7 final; `[3, 7]` in
+   the pre-Part-1 run), emitting `Preflight Fail: Battery unhealthy` via
+   `batteryCheck.cpp:273`. After decoupling `battery_valid` from `alive` in
+   `telemetry.py` and `DroneState.msg`, pose/comms stay `alive=True,
+   comms_healthy=True` while `battery_valid=False` and `follower_node` /
+   `swarmnet_metrics` / PX4 logs continue recording every freeze by instance.
 2. **`swarmnet_ros2` CPU quota saturation (`N=5` and `N=10`) and Docker VM RAM:**
    At `N=5` (with `cpus: 1.0`), `swarmnet_ros2` averaged `102.53%` CPU (`105.44%`
    peak). At `N=10` (with `cpus: 3.0`), `swarmnet_ros2` averaged `280.98%` CPU
@@ -367,6 +373,42 @@ that the affected drones hovered normally in PX4 and Gazebo, while PX4's
 - Disabling ULog recording on `9/10` instances and staggering arming kept sim
   RTF near `0.99` (`0.9923` wall/sim ratio, `0.9695` Gazebo RTF), but did
   **not** eliminate the `BatterySimulator` publish freeze on `4/10` instances.
+
+## Pre-Part-1 Telemetry Separation & Single `N=10` Re-run
+
+- Updated `swarmnet_msgs/msg/DroneState.msg`, `telemetry.py`, `follower_node.py`,
+  and `swarmnet_metrics` (`stats.py`, `metric_collector.py`) so `alive` and
+  `comms_healthy` depend only on MAVROS connection plus fresh position/velocity,
+  while `battery_valid` reports battery freshness (`5.0 s`) separately.
+- Preserved explicit per-instance freeze logging across all layers:
+  `follower_node` (`battery_status frozen/stale` warnings), `swarmnet_metrics`
+  (`battery_invalid_samples`, `battery_freeze_samples`, `battery_freeze_drones`),
+  `fleet_hover_control.py` (`BATTERY_MONITOR`), and PX4 `vehicle_*.log` scans.
+- Re-built ROS2 packages and passed fixture smoke test (including battery-only
+  timeout while `alive=True`):
+  [pre_part1_ros_build.txt](../swarmnet_v2/logs/evidence/pre_part1_ros_build.txt).
+- **Single `N=10` 60 s scaling run result:**
+  - Healthy pose/comms streams: **`10/10`** (`HOVER_READY n_drones=10`,
+    `STEP7_N10_PASS`, `13 / 6000` startup stale samples, `0` post-startup
+    pose/comms stale ticks).
+  - Real-time factor: `59.895 s` wall / `59.104 s` sim (`RTF = 0.9868`,
+    `mean_gz_rtf = 0.9655`).
+  - Tracking & separation: `truth_error RMS = 0.0585 m` (`p95 = 0.1007 m`,
+    `max = 0.1356 m`), `est_error RMS = 0.0226 m` (`5987` samples),
+    `min_separation_m = 1.8995 m`.
+  - Resources: `2.572 GiB` peak RAM (`swarmnet_px4` `369.6 MiB`, `swarmnet_ros2`
+    `2264.1 MiB`), `715.29%` peak CPU (`swarmnet_px4` `379.52%`,
+    `swarmnet_ros2` `335.77%`).
+  - PX4 `BatterySimulator` freezes STILL logged by instance: drones **`3`**
+    and **`7`** (`px4_instance` `2` and `6`) froze `battery_status` after arming
+    (`BATTERY_MONITOR max_gap_s`: `52.39 s` and `27.102 s`; PX4
+    `Preflight Fail: Battery unhealthy`; ROS2 `follower_3` and `follower_7`
+    warnings; `battery_freeze_samples = 1197 / 6000`, `600` on d3 and `597` on d7).
+  - Evidence: [pre_part1_n10_run.txt](../swarmnet_v2/logs/evidence/pre_part1_n10_run.txt),
+    [pre_part1_n10_metrics.csv](../swarmnet_v2/logs/evidence/pre_part1_n10_metrics.csv),
+    [pre_part1_n10_summary.json](../swarmnet_v2/logs/evidence/pre_part1_n10_summary.json),
+    [pre_part1_n10_resources.csv](../swarmnet_v2/logs/evidence/pre_part1_n10_resources.csv),
+    [pre_part1_n10_resources_summary.json](../swarmnet_v2/logs/evidence/pre_part1_n10_resources_summary.json).
 
 ## Step 8 — Summary & Highest Verified Fleet Size
 

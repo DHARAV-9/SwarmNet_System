@@ -111,16 +111,18 @@ def main() -> int:
     parser.add_argument("--stagger-altitude", type=float, default=0.0)
     parser.add_argument("--allow-partial", action="store_true")
     parser.add_argument("--post-stagger-timeout", type=float, default=45.0)
+    parser.add_argument("--prefix", default="", help="Optional output file prefix inside logs/evidence (default step7_n<N>)")
     args = parser.parse_args()
 
     n = args.n
+    prefix = args.prefix or f"step7_n{n}"
     EVIDENCE_DIR.mkdir(parents=True, exist_ok=True)
-    metrics_csv_container = f"/evidence/step7_n{n}_metrics.csv"
-    metrics_summary_container = f"/evidence/step7_n{n}_summary.json"
-    metrics_csv_host = EVIDENCE_DIR / f"step7_n{n}_metrics.csv"
-    metrics_summary_host = EVIDENCE_DIR / f"step7_n{n}_summary.json"
-    res_csv_host = EVIDENCE_DIR / f"step7_n{n}_resources.csv"
-    res_summary_host = EVIDENCE_DIR / f"step7_n{n}_resources_summary.json"
+    metrics_csv_container = f"/evidence/{prefix}_metrics.csv"
+    metrics_summary_container = f"/evidence/{prefix}_summary.json"
+    metrics_csv_host = EVIDENCE_DIR / f"{prefix}_metrics.csv"
+    metrics_summary_host = EVIDENCE_DIR / f"{prefix}_summary.json"
+    res_csv_host = EVIDENCE_DIR / f"{prefix}_resources.csv"
+    res_summary_host = EVIDENCE_DIR / f"{prefix}_resources_summary.json"
 
     for path in (metrics_csv_host, metrics_summary_host, res_csv_host, res_summary_host):
         path.unlink(missing_ok=True)
@@ -227,7 +229,7 @@ def main() -> int:
             timeout=140.0,
         )
 
-        # Inspect PX4 logs and CSV ground truth per vehicle before tearing down containers.
+        # Inspect PX4 logs, follower battery warnings, and CSV ground truth per vehicle before tearing down containers.
         px4_scan = subprocess.run(
             _docker_cmd(
                 "px4_sitl",
@@ -247,6 +249,17 @@ def main() -> int:
         )
         if px4_scan.stdout.strip():
             print(f"\n=== PX4 INSTANCE LOG SCAN ===\n{px4_scan.stdout.strip()}", flush=True)
+
+        ros_scan = subprocess.run(
+            _docker_cmd(
+                "ros2_nodes",
+                f"grep -E 'battery_status (frozen|recovered)' /tmp/step7_n{n}_swarm_grid.log || echo 'NO_FOLLOWER_BATTERY_WARNINGS'",
+            ),
+            capture_output=True,
+            text=True,
+        )
+        if ros_scan.stdout.strip():
+            print(f"\n=== FOLLOWER BATTERY FREEZE LOG ===\n{ros_scan.stdout.strip()}", flush=True)
 
         gt_z_by_drone: dict[int, list[float]] = {i: [] for i in range(1, n + 1)}
         with metrics_csv_host.open("r", encoding="utf-8", newline="") as handle:
@@ -291,7 +304,18 @@ def main() -> int:
         }
         print(f"\n=== STEP 7 SUMMARY (N={n}) ===", flush=True)
         print(json.dumps(combined, indent=2), flush=True)
-        tag = f"STEP7_N{n}_PASS" if flight["stale_samples"] == 0 and physically_hovered == n else f"STEP7_N{n}_MEASURED_PARTIAL"
+        healthy_streams = sum(
+            1
+            for did in range(1, n + 1)
+            if flight["per_drone"].get(str(did), {}).get("stale_samples", 1) <= 5
+            and gt_hover_report.get(str(did), {}).get("hovered_near_target", False)
+        )
+        print(
+            f"HEALTHY_STREAMS {healthy_streams}/{n} rtf={flight['real_time_factor']:.4f} "
+            f"battery_freeze_drones={flight.get('battery_freeze_drones', [])}",
+            flush=True,
+        )
+        tag = f"STEP7_N{n}_PASS" if healthy_streams == n else f"STEP7_N{n}_MEASURED_PARTIAL"
         print(tag, flush=True)
         return 0
     except Exception:

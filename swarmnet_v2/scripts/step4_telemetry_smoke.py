@@ -62,7 +62,7 @@ def run_check(executor: SingleThreadedExecutor, fixture: Node) -> None:
 
     wait_for(lambda: states[-1].alive and bool(setpoints), send_measurements)
     reading = states[-1]
-    assert reading.comms_healthy
+    assert reading.comms_healthy and reading.battery_valid
     assert (reading.x, reading.y, reading.z) == (10.0, -7.0, 6.0)
     assert (reading.vx, reading.vy, reading.vz) == (0.7, 0.0, 0.0)
     assert math.isclose(reading.battery, 76.0, abs_tol=0.001)
@@ -74,6 +74,19 @@ def run_check(executor: SingleThreadedExecutor, fixture: Node) -> None:
     wait_for(lambda: states[-1].x == 13.0 and states[-1].alive, send_measurements)
     print(f"Updated reported world x: {states[-1].x:.1f} m", flush=True)
 
+    # Stop ONLY battery stream and confirm pose/alive stay healthy while battery_valid flips false.
+    wait_for(
+        lambda: not states[-1].battery_valid and states[-1].alive and states[-1].comms_healthy,
+        send=lambda: (
+            pose_pub.publish(pose),
+            velocity_pub.publish(velocity),
+            heartbeat_pub.publish(State(connected=True)),
+        ),
+        timeout=2.0,
+    )
+    assert math.isnan(states[-1].battery) and states[-1].x == 13.0
+    print("After battery-only timeout: battery_valid=false while alive=true comms_healthy=true", flush=True)
+
     stopped_at = time.monotonic()
     wait_for(lambda: not states[-1].alive and not states[-1].comms_healthy, timeout=2.5)
     elapsed = time.monotonic() - stopped_at
@@ -82,7 +95,15 @@ def run_check(executor: SingleThreadedExecutor, fixture: Node) -> None:
 
 
 def main() -> None:
-    rclpy.init(args=["--ros-args", "-p", "local_origin_world_enu:=[8.0, -4.0, 2.0]"])
+    rclpy.init(
+        args=[
+            "--ros-args",
+            "-p",
+            "local_origin_world_enu:=[8.0, -4.0, 2.0]",
+            "-p",
+            "battery_timeout_s:=1.0",
+        ]
+    )
     executor = SingleThreadedExecutor()
     follower = FollowerNode()
     fixture = Node("step4_telemetry_fixture")

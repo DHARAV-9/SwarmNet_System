@@ -1,0 +1,34 @@
+UTC: 2026-12-07T09:31:35.681189+00:00
+CWD: /Users/dharavbhatt/swaram_net
+COMMAND: docker compose -f swarmnet_v2/docker-compose.yml exec -T ros2_nodes bash -lc 'set -e; source /opt/ros/humble/setup.bash; cd /ros2_ws; colcon build --base-paths src/swarmnet --packages-select swarmnet_msgs swarmnet_follower swarmnet_master swarmnet_metrics; source install/setup.bash; ros2 interface show swarmnet_msgs/msg/DroneState; python3 /swarmnet/scripts/step4_telemetry_smoke.py'
+
+Starting >>> swarmnet_msgs
+Finished <<< swarmnet_msgs [2.52s]
+Starting >>> swarmnet_follower
+Starting >>> swarmnet_metrics
+Finished <<< swarmnet_follower [0.39s]
+Starting >>> swarmnet_master
+Finished <<< swarmnet_metrics [0.46s]
+Finished <<< swarmnet_master [0.25s]
+
+Summary: 4 packages finished [3.24s]
+uint8 drone_id
+float64 x
+float64 y
+float64 z
+float64 vx
+float64 vy
+float64 vz
+float32 battery
+bool battery_valid
+bool alive
+bool comms_healthy
+float64 timestamp
+Source: ROS2 test fixtures; no PX4 or MAVROS aircraft data
+Measured world pose: (10.0, -7.0, 6.0); desired local pose: (92.0, 94.0, 18.0); battery: 76.0%
+Updated reported world x: 13.0 m
+[WARN] [1796635900.792172887] [swarmnet_follower]: drone_1 battery_status frozen/stale (battery_valid=False) while pose/comms alive
+After battery-only timeout: battery_valid=false while alive=true comms_healthy=true
+After fixture stream stopped: alive=false comms_healthy=false in 2.098 s
+
+EXIT_STATUS: 0

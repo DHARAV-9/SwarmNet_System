@@ -88,7 +88,7 @@ def test_metrics_change_when_one_vehicle_is_perturbed():
 
 
 def test_stale_rows_preserve_nan_and_increment_stale_count():
-    row = make_sample_row(
+    stale_row = make_sample_row(
         wall_time_s=100.0,
         elapsed_wall_s=0.0,
         sim_time_s=math.nan,
@@ -99,8 +99,27 @@ def test_stale_rows_preserve_nan_and_increment_stale_count():
         target=(0.0, 0.0, 1.0),
         alive=False,
         comms_healthy=False,
+        battery_valid=False,
     )
-    summary = compute_summary([row])
+    bat_freeze_row = make_sample_row(
+        wall_time_s=100.1,
+        elapsed_wall_s=0.1,
+        sim_time_s=0.1,
+        gz_rtf=1.0,
+        drone_id=2,
+        gt=(2.0, 0.0, 1.0),
+        est=(2.0, 0.0, 1.0),
+        target=(2.0, 0.0, 1.0),
+        alive=True,
+        comms_healthy=True,
+        battery_valid=False,
+    )
+    summary = compute_summary([stale_row, bat_freeze_row])
     assert summary["stale_samples"] == 1
-    assert math.isnan(summary["est_error"]["rms_m"])
+    assert summary["battery_invalid_samples"] == 2
+    assert summary["battery_freeze_samples"] == 1
+    assert summary["battery_freeze_drones"] == [2]
+    assert math.isnan(summary["per_drone"]["1"]["est_error"]["rms_m"])
+    assert summary["per_drone"]["2"]["stale_samples"] == 0
+    assert summary["per_drone"]["2"]["battery_freeze_samples"] == 1
     assert math.isnan(summary["min_separation_m"])

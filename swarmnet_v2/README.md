@@ -50,13 +50,14 @@ not images published to a registry. The gate must pass before Step 2.
 After two failed attempts stop and inspect the evidence.
 
 Repair checkpoint: Steps 1–6 passed and Step 7 verified **`N=5`** as the
-highest fleet size with completely healthy 60 s real-telemetry hover
-(`RTF = 0.988`, peak RAM `1.04 GiB`, `0.064 m` RMS truth error). At **`N=10`**
-with staggered arming and single-instance logging, all 10 vehicles physically
-hovered (`RTF = 0.992`, peak RAM `2.66 GiB`, `0.053 m` RMS truth error), but
-4/10 PX4 instances (`1, 5, 7, 9`) suffered simulated `BatterySimulator` freezes
-after arming/takeoff (`2402/6000` stale ROS2 telemetry samples); see Step 7 below
-and `../docs/REPAIR_REPORT.md`.
+verified fleet baseline with completely healthy 60 s real-telemetry hover
+(`RTF = 0.988`, peak RAM `1.04 GiB`, `0.064 m` RMS truth error). A pre-Part-1
+fix then decoupled `battery_valid` from pose/comms `alive` in `telemetry.py` and
+`DroneState.msg`; on a single `N=10` 60 s scaling run, **`10/10`** pose/comms
+streams stayed healthy (`RTF = 0.9868`, peak RAM `2.57 GiB`, `0.0585 m` RMS truth
+error), while PX4 `BatterySimulator` freezes were still logged on 2/10 instances
+(`[3, 7]`). Part 1 proceeds on the verified **`N=5`** baseline with `N=10` as
+a separate scaling experiment.
 
 ## Step 4: measured state contract
 
@@ -74,10 +75,13 @@ and `../docs/REPAIR_REPORT.md`.
   counterclockwise from east). The follower subtracts its origin for MAVROS
   setpoints. Desired values are not used to populate `DroneState`.
 - State is published at 10 Hz even with no desired pose or incoming data.
-  If any required stream is invalid or expires, or the bridge reports a
-  disconnect, both `alive` and `comms_healthy` are false. Pose, velocity,
-  and heartbeat expire at 2.0 s (`telemetry_timeout_s`). Battery expires at
-  5.0 s (`battery_timeout_s`). Because PX4's default
+  If heartbeat, pose, or velocity is invalid or expires (`telemetry_timeout_s = 2.0 s`),
+  or the bridge reports a disconnect, both `alive` and `comms_healthy` are false
+  and unavailable fields are NaN.
+- Battery validity is reported independently via `battery_valid` (`battery_timeout_s = 5.0 s`)
+  and does not gate `alive`, `comms_healthy`, position, or velocity (while battery
+  freezes are still logged per instance by `follower_node`, `swarmnet_metrics`, and PX4).
+  Because PX4's default
   [0.5 Hz onboard MAVLink battery stream](https://github.com/PX4/PX4-Autopilot/blob/v1.16.0/src/modules/mavlink/mavlink_main.cpp#L1500)
   can expire that `5.0 s` wall deadline when RTF dips below `0.4`,
   `px4_config/scripts/swarm_startup.sh` requests
@@ -214,16 +218,9 @@ bash scripts/clean_sim.sh
 | Fleet | Status | Wall / Sim (RTF) | Truth error RMS / p95 / max | Min sep | Stale samples | Peak RAM (PX4 / ROS2) | Peak CPU (PX4 / ROS2) |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | `N=2` (Step 6) | Verified | `59.90 s` / `59.91 s` (`1.000`) | `0.050 / 0.073 / 0.114 m` | `1.888 m` | `0 / 1200` | unmeasured (not profiled) | unmeasured (not profiled) |
-| `N=5` (Step 7) | **Highest verified N** | `59.81 s` / `59.10 s` (`0.988`) | `0.064 / 0.104 / 0.241 m` | `1.910 m` | `5 / 3000` (1 startup tick/drone) | `1.04 GiB` (`245.5 / 817.9 MiB`) | `290.51%` (`186.2% / 105.4%`) |
-| `N=10` (Step 7 final) | **Partial** (`6/10` healthy ROS2) | `59.90 s` / `59.44 s` (`0.992`) | `0.053 / 0.086 / 0.157 m` | `1.901 m` | `2402 / 6000` (`600` each on `{1,5,7,9}`) | `2.66 GiB` (`369.9 / 2359.3 MiB`) | `681.49%` (`390.2% / 309.5%`) |
+| `N=5` (Step 7) | **Verified Part 1 baseline** | `59.81 s` / `59.10 s` (`0.988`) | `0.064 / 0.104 / 0.241 m` | `1.910 m` | `5 / 3000` (1 startup tick/drone) | `1.04 GiB` (`245.5 / 817.9 MiB`) | `290.51%` (`186.2% / 105.4%`) |
+| `N=10` (Step 7 final) | Partial (`6/10` before `battery_valid` split) | `59.90 s` / `59.44 s` (`0.992`) | `0.053 / 0.086 / 0.157 m` | `1.901 m` | `2402 / 6000` (`600` each on `{1,5,7,9}`) | `2.66 GiB` (`369.9 / 2359.3 MiB`) | `681.49%` (`390.2% / 309.5%`) |
+| `N=10` (Pre-Part-1) | **Scaling experiment (`10/10` pose/comms; `2` bat freezes)** | `59.89 s` / `59.10 s` (`0.987`) | `0.058 / 0.101 / 0.136 m` | `1.899 m` | `13 / 6000` (startup; `1197` bat freezes on `{3,7}`) | `2.57 GiB` (`369.6 / 2264.1 MiB`) | `715.29%` (`379.5% / 335.8%`) |
 
-- **Verified limit:** `N=5` is the highest verified fleet size.
-- **N=10 behavior:** Under sequential staggered arming (`fleet_hover_control.py
-  --stagger-altitude 1.5`), single-instance `.ulg` logging, rebalanced container
-  caps (`2g / 6.5 CPU` PX4, `3g / 3.0 CPU` ROS2), and unrelated containers stopped,
-  all 10 vehicles physically hovered (`mean_gt_z` `2.448–2.552 m`), landed, and
-  disarmed at `RTF = 0.992`. However, PX4 `BatterySimulator` still stopped
-  publishing `battery_status` after arming on 4 instances (`1, 5, 7, 9`), causing
-  PX4 `Preflight Fail: Battery unhealthy` and locking those 4 ROS2 `DroneState`
-  streams unhealthy (`alive=False`, `comms_healthy=False`) via `telemetry.py`'s
-  `5.0 s` battery check (`6/10` healthy). `N > 10` (including `N=50`) was not tested.
+- **Verified Part 1 baseline:** `N=5` is the highest fully verified fleet size.
+- **N=10 scaling experiment:** After decoupling `battery_valid` from pose/comms `alive` in `telemetry.py` and `DroneState.msg`, all `10/10` pose/comms streams remained healthy over 60 s (`RTF = 0.9868`), while PX4 `BatterySimulator` freezes were still logged on instances `{3, 7}` (`1197/6000` battery-freeze ticks). `N > 10` (including `N=50`) remains unverified.

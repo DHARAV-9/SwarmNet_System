@@ -36,7 +36,7 @@ def test_measured_position_moves_and_velocity_does_not_add_origin():
     assert initial.position == (10.0, -7.0, 6.0)
     assert initial.velocity == (0.7, -0.2, 0.1)
     assert initial.battery_percent == pytest.approx(76.0)
-    assert initial.alive and initial.comms_healthy
+    assert initial.battery_valid and initial.alive and initial.comms_healthy
     state.position = (5.0, -4.0, 3.0), 11.0
     assert state.snapshot(11.0, frame).position == (13.0, -8.0, 5.0)
 
@@ -50,25 +50,34 @@ def test_each_stream_expires_at_its_deadline(stale_stream):
         if stream != stale_stream:
             value, _ = getattr(state, stream)
             setattr(state, stream, (value, deadline - 0.01))
-    assert state.snapshot(deadline - 0.001, frame).alive
+    before = state.snapshot(deadline - 0.001, frame)
+    assert before.alive and before.battery_valid
     stale = state.snapshot(deadline, frame)
-    assert not stale.alive and not stale.comms_healthy
-    if stale_stream in ("position", "heartbeat"):
-        assert all(map(math.isnan, stale.position))
-    if stale_stream in ("velocity", "heartbeat"):
-        assert all(map(math.isnan, stale.velocity))
-    if stale_stream in ("battery", "heartbeat"):
+    if stale_stream == "battery":
+        assert stale.alive and stale.comms_healthy
+        assert not stale.battery_valid
         assert math.isnan(stale.battery_percent)
+        assert not any(map(math.isnan, stale.position))
+    else:
+        assert not stale.alive and not stale.comms_healthy
+        if stale_stream in ("position", "heartbeat"):
+            assert all(map(math.isnan, stale.position))
+        if stale_stream in ("velocity", "heartbeat"):
+            assert all(map(math.isnan, stale.velocity))
+        if stale_stream == "heartbeat":
+            assert not stale.battery_valid
+            assert math.isnan(stale.battery_percent)
 
 
 def test_disconnect_and_reconnect_does_not_reuse_old_measurements():
     state = measured()
     frame = LocalFrame((0.0, 0.0, 0.0))
     state.update_connection(False, 10.1)
-    assert not state.snapshot(10.1, frame).alive
+    disconnected = state.snapshot(10.1, frame)
+    assert not disconnected.alive and not disconnected.battery_valid
     state.update_connection(True, 10.2)
     reading = state.snapshot(10.2, frame)
-    assert not reading.alive and not reading.comms_healthy
+    assert not reading.alive and not reading.comms_healthy and not reading.battery_valid
     assert all(map(math.isnan, reading.position))
 
 
@@ -77,8 +86,11 @@ def test_unknown_origin_and_invalid_measurements_are_not_reported_healthy():
     assert not state.snapshot(10.0, None).alive
     frame = LocalFrame((0.0, 0.0, 0.0))
     state.battery = -1.0, 10.0
+    battery_only_bad = state.snapshot(10.0, frame)
+    assert battery_only_bad.alive and battery_only_bad.comms_healthy
+    assert not battery_only_bad.battery_valid and math.isnan(battery_only_bad.battery_percent)
     state.position = (math.nan, 0.0, 0.0), 10.0
     reading = state.snapshot(10.0, frame)
-    assert not reading.alive and not reading.comms_healthy
+    assert not reading.alive and not reading.comms_healthy and not reading.battery_valid
     assert math.isnan(reading.battery_percent)
     assert all(map(math.isnan, reading.position))
