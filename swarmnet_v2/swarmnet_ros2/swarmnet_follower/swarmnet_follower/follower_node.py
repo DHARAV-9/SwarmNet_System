@@ -43,6 +43,7 @@ class FollowerNode(Node):
         self.telemetry = Telemetry(
             self.get_parameter("telemetry_timeout_s").value, self.get_parameter("battery_timeout_s").value
         )
+        self._battery_frozen = False
         self.desired: tuple[float, float, float, float] | None = None
         formation_qos = QoSProfile(
             depth=1,
@@ -122,11 +123,20 @@ class FollowerNode(Node):
     def publish_state(self) -> None:
         """Publish measured state, including an unhealthy state on data loss."""
         reading = self.telemetry.snapshot(time.monotonic(), self.frame)
+        if reading.alive and not reading.battery_valid and not self._battery_frozen:
+            self._battery_frozen = True
+            self.get_logger().warning(
+                f"drone_{self.drone_id} battery_status frozen/stale (battery_valid=False) while pose/comms alive"
+            )
+        elif reading.alive and reading.battery_valid and self._battery_frozen:
+            self._battery_frozen = False
+            self.get_logger().info(f"drone_{self.drone_id} battery_status recovered (battery_valid=True)")
         message = DroneState()
         message.drone_id = self.drone_id
         message.x, message.y, message.z = reading.position
         message.vx, message.vy, message.vz = reading.velocity
         message.battery = reading.battery_percent
+        message.battery_valid = reading.battery_valid
         message.alive = reading.alive
         message.comms_healthy = reading.comms_healthy
         message.timestamp = time.time()

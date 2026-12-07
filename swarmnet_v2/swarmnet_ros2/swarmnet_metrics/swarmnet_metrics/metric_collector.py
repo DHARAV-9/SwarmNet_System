@@ -132,10 +132,12 @@ class MetricCollector(Node):
             if state_entry is not None and (now_mono - state_entry[0]) < self.state_timeout_s:
                 msg = state_entry[1]
                 est = (float(msg.x), float(msg.y), float(msg.z))
+                battery_valid = bool(msg.battery_valid)
                 alive = bool(msg.alive)
                 comms_healthy = bool(msg.comms_healthy)
             else:
                 est = NAN3
+                battery_valid = False
                 alive = False
                 comms_healthy = False
 
@@ -151,6 +153,7 @@ class MetricCollector(Node):
                     target=target,
                     alive=alive,
                     comms_healthy=comms_healthy,
+                    battery_valid=battery_valid,
                 )
             )
 

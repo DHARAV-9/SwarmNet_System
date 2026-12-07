@@ -27,6 +27,7 @@ CSV_FIELDS = (
     "truth_error_m",
     "est_error_m",
     "estimator_error_m",
+    "battery_valid",
     "alive",
     "comms_healthy",
 )
@@ -53,6 +54,7 @@ class SampleRow:
     truth_error_m: float
     est_error_m: float
     estimator_error_m: float
+    battery_valid: bool
     alive: bool
     comms_healthy: bool
 
@@ -76,6 +78,7 @@ def make_sample_row(
     target: tuple[float, float, float],
     alive: bool,
     comms_healthy: bool,
+    battery_valid: bool = True,
 ) -> SampleRow:
     """Construct a SampleRow and derive truth, estimate, and estimator errors."""
     return SampleRow(
@@ -96,6 +99,7 @@ def make_sample_row(
         truth_error_m=euclidean_distance(gt, target),
         est_error_m=euclidean_distance(est, target),
         estimator_error_m=euclidean_distance(est, gt),
+        battery_valid=battery_valid,
         alive=alive,
         comms_healthy=comms_healthy,
     )
@@ -172,14 +176,22 @@ def compute_summary(rows: list[SampleRow]) -> dict:
     est_errors = [r.est_error_m for r in rows]
     estimator_errors = [r.estimator_error_m for r in rows]
     stale_count = sum(1 for r in rows if not r.alive or not r.comms_healthy)
+    battery_invalid_count = sum(1 for r in rows if not r.battery_valid)
+    battery_freeze_count = sum(1 for r in rows if r.alive and not r.battery_valid)
 
     per_drone = {}
+    battery_freeze_drones = []
     for drone_id, drone_rows in sorted(by_drone.items()):
+        freeze_samples = sum(1 for r in drone_rows if r.alive and not r.battery_valid)
+        if freeze_samples > 0:
+            battery_freeze_drones.append(drone_id)
         per_drone[str(drone_id)] = {
             "truth_error": _error_stats([r.truth_error_m for r in drone_rows]),
             "est_error": _error_stats([r.est_error_m for r in drone_rows]),
             "estimator_error": _error_stats([r.estimator_error_m for r in drone_rows]),
             "stale_samples": sum(1 for r in drone_rows if not r.alive or not r.comms_healthy),
+            "battery_invalid_samples": sum(1 for r in drone_rows if not r.battery_valid),
+            "battery_freeze_samples": freeze_samples,
         }
 
     return {
@@ -192,6 +204,9 @@ def compute_summary(rows: list[SampleRow]) -> dict:
         "mean_gz_rtf": mean_gz_rtf,
         "min_separation_m": min_separation_m,
         "stale_samples": stale_count,
+        "battery_invalid_samples": battery_invalid_count,
+        "battery_freeze_samples": battery_freeze_count,
+        "battery_freeze_drones": battery_freeze_drones,
         "truth_error": _error_stats(truth_errors),
         "est_error": _error_stats(est_errors),
         "estimator_error": _error_stats(estimator_errors),

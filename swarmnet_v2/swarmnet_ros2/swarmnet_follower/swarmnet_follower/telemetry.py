@@ -13,6 +13,7 @@ class StateReading:
     position: Vector3
     velocity: Vector3
     battery_percent: float
+    battery_valid: bool
     alive: bool
     comms_healthy: bool
 
@@ -58,5 +59,6 @@ class Telemetry:
             if self.battery and 0.0 <= now - self.battery[1] < self.battery_timeout_s:
                 if 0.0 <= self.battery[0] <= 1.0:
                     battery = 100.0 * self.battery[0]
-        healthy = connected and all(map(isfinite, (*position, *velocity, battery)))
-        return StateReading(position, velocity, battery, healthy, healthy)
+        battery_valid = connected and isfinite(battery)
+        healthy = connected and all(map(isfinite, (*position, *velocity)))
+        return StateReading(position, velocity, battery, battery_valid, healthy, healthy)

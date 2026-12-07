@@ -6,6 +6,7 @@ float64 vx
 float64 vy
 float64 vz
 float32 battery
+bool battery_valid
 bool alive
 bool comms_healthy
 float64 timestamp
