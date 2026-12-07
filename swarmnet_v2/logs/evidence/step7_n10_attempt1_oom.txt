@@ -1,0 +1,272 @@
+UTC: 2026-12-04T12:25:40.086922+00:00
+CWD: /Users/dharavbhatt/swaram_net
+COMMAND: ./venv/bin/python swarmnet_v2/scripts/step7_scale_run.py --n 10 --grid-width 5 --spacing 2.0 --altitude 2.5 --duration 60 --budget-gb 7.65 --startup-timeout 300 --takeoff-timeout 240
+
+
+>>> [ros2_nodes] source /opt/ros/humble/setup.bash && source /ros2_ws/install/setup.bash && python3 /swarmnet/scripts/fleet_hover_control.py calibrate --n-drones 10 --output /tmp/step7_n10_params.yaml --port 17000 --settle 2.0 --timeout 300.0
+{
+  "calibrated_file": "/tmp/step7_n10_params.yaml",
+  "vehicles": {
+    "1": {
+      "gt_world_enu": [
+        -4.0,
+        -1.0,
+        -0.013000186828092702
+      ],
+      "mavros_local": [
+        -0.007788314018398523,
+        -0.0014783336082473397,
+        -0.018274202942848206
+      ],
+      "local_origin_world_enu": [
+        -3.9922116859816015,
+        -0.9985216663917527,
+        0.005274016114755503
+      ]
+    },
+    "2": {
+      "gt_world_enu": [
+        -2.0,
+        -1.0,
+        -0.013000186828092702
+      ],
+      "mavros_local": [
+        -0.020406993106007576,
+        0.0164357740432024,
+        0.0043659210205078125
+      ],
+      "local_origin_world_enu": [
+        -1.9795930068939924,
+        -1.0164357740432024,
+        -0.017366107848600515
+      ]
+    },
+    "3": {
+      "gt_world_enu": [
+        6.751572183492301e-19,
+        -1.0,
+        -0.013000186828092702
+      ],
+      "mavros_local": [
+        -0.002972244517877698,
+        0.0017983808647841215,
+        -0.044637277722358704
+      ],
+      "local_origin_world_enu": [
+        0.002972244517877699,
+        -1.0017983808647841,
+        0.031637090894266
+      ]
+    },
+    "4": {
+      "gt_world_enu": [
+        2.0,
+        -1.0,
+        -0.013000186828092702
+      ],
+      "mavros_local": [
+        -0.012095479294657707,
+        0.036940354853868484,
+        -0.043218180537223816
+      ],
+      "local_origin_world_enu": [
+        2.0120954792946577,
+        -1.0369403548538685,
+        0.030217993709131113
+      ]
+    },
+    "5": {
+      "gt_world_enu": [
+        4.0,
+        -1.0,
+        -0.013000186828026783
+      ],
+      "mavros_local": [
+        -0.012316370382905006,
+        0.049222614616155624,
+        0.04118369519710541
+      ],
+      "local_origin_world_enu": [
+        4.012316370382905,
+        -1.0492226146161556,
+        -0.05418388202513219
+      ]
+    },
+    "6": {
+      "gt_world_enu": [
+        -4.0,
+        1.0,
+        -0.013000186828092702
+      ],
+      "mavros_local": [
+        -0.02951209619641304,
+        0.04385283961892128,
+        0.03490296006202698
+      ],
+      "local_origin_world_enu": [
+        -3.970487903803587,
+        0.9561471603810787,
+        -0.04790314689011968
+      ]
+    },
+    "7": {
+      "gt_world_enu": [
+        -2.0,
+        1.0,
+        -0.01300018682807541
+      ],
+      "mavros_local": [
+        -0.016965406015515327,
+        -0.031097056344151497,
+        0.02479901909828186
+      ],
+      "local_origin_world_enu": [
+        -1.9830345939844847,
+        1.0310970563441515,
+        -0.03779920592635727
+      ]
+    },
+    "8": {
+      "gt_world_enu": [
+        9.237302726340011e-19,
+        1.0,
+        -0.013000186828078353
+      ],
+      "mavros_local": [
+        -0.023557065054774284,
+        0.009931549429893494,
+        0.045892924070358276
+      ],
+      "local_origin_world_enu": [
+        0.023557065054774284,
+        0.9900684505701065,
+        -0.05889311089843663
+      ]
+    },
+    "9": {
+      "gt_world_enu": [
+        2.0,
+        1.0,
+        -0.013000186828066085
+      ],
+      "mavros_local": [
+        0.005078995134681463,
+        0.05523253232240677,
+        0.08307170867919922
+      ],
+      "local_origin_world_enu": [
+        1.9949210048653185,
+        0.9447674676775932,
+        -0.0960718955072653
+      ]
+    },
+    "10": {
+      "gt_world_enu": [
+        4.0,
+        1.0,
+        -0.01300018682809273
+      ],
+      "mavros_local": [
+        0.017709076404571533,
+        -0.028914257884025574,
+        0.0027830004692077637
+      ],
+      "local_origin_world_enu": [
+        3.9822909235954285,
+        1.0289142578840256,
+        -0.015783187297300494
+      ]
+    }
+  }
+}
+
+>>> [ros2_nodes] source /opt/ros/humble/setup.bash && source /ros2_ws/install/setup.bash && python3 /swarmnet/scripts/fleet_hover_control.py takeoff --n-drones 10 --tolerance 0.55 --hold-stable-s 2.0 --timeout 240.0
+
+--- tail px4_sitl:/tmp/step7_n10_drone_spawn.log ---
+Planned fleet: /var/log/swarmnet/px4/fleet_runs/run_hyfjkjk6/swarm_manifest.json
+Vehicle 1 completed PX4 startup; log: /var/log/swarmnet/px4/fleet_runs/run_hyfjkjk6/vehicle_1.log
+Vehicle 2 completed PX4 startup; log: /var/log/swarmnet/px4/fleet_runs/run_hyfjkjk6/vehicle_2.log
+Vehicle 3 completed PX4 startup; log: /var/log/swarmnet/px4/fleet_runs/run_hyfjkjk6/vehicle_3.log
+Vehicle 4 completed PX4 startup; log: /var/log/swarmnet/px4/fleet_runs/run_hyfjkjk6/vehicle_4.log
+Vehicle 5 completed PX4 startup; log: /var/log/swarmnet/px4/fleet_runs/run_hyfjkjk6/vehicle_5.log
+Vehicle 6 completed PX4 startup; log: /var/log/swarmnet/px4/fleet_runs/run_hyfjkjk6/vehicle_6.log
+Vehicle 7 completed PX4 startup; log: /var/log/swarmnet/px4/fleet_runs/run_hyfjkjk6/vehicle_7.log
+Vehicle 8 completed PX4 startup; log: /var/log/swarmnet/px4/fleet_runs/run_hyfjkjk6/vehicle_8.log
+Vehicle 9 completed PX4 startup; log: /var/log/swarmnet/px4/fleet_runs/run_hyfjkjk6/vehicle_9.log
+Vehicle 10 completed PX4 startup; log: /var/log/swarmnet/px4/fleet_runs/run_hyfjkjk6/vehicle_10.log
+10 PX4 vehicles started; flight not yet verified
+--- tail px4_sitl:/tmp/step7_n10_truth_streamer.log ---
+Streaming Gazebo truth from /world/default/pose/info and /world/default/stats to ros2_nodes:17000
+--- tail ros2_nodes:/tmp/step7_n10_mavros_fleet.log ---
+[mavros_node-2] [ERROR] [1796387497.368598297] [drone_2.mavros.bridge.sys]: FCU: EVENT 453929 with args -71-132-0-0-7-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-
+[mavros_node-2] [WARN] [1796387497.368654505] [drone_2.mavros.bridge.sys]: FCU: UNK(8): EVENT 1914663 with args -0-10-29-2-56-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-
+[mavros_node-2] [WARN] [1796387499.459299381] [drone_2.mavros.bridge.sys]: FCU: UNK(8): EVENT 11047904 with args -0-128-0-0-0-0-0-0-0-176-123-127-128-176-123-127-128-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-
+[mavros_node-2] [INFO] [1796387499.459471756] [drone_2.mavros.bridge.sys]: FCU: EVENT 377561 with args -8-0-0-0-20-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-
+[mavros_node-2] [ERROR] [1796387499.459484756] [drone_2.mavros.bridge.sys]: FCU: EVENT 453929 with args -71-132-0-0-7-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-
+[mavros_node-2] [WARN] [1796387499.459503090] [drone_2.mavros.bridge.sys]: FCU: UNK(8): EVENT 1914663 with args -0-10-29-2-56-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-
+[ERROR] [mavros_node-3]: process has died [pid 125, exit code -9, cmd '/opt/ros/humble/lib/mavros/mavros_node --ros-args -r __node:=bridge -r __ns:=/drone_3/mavros --params-file /tmp/launch_params_dvcb64pc'].
+[ERROR] [mavros_node-9]: process has died [pid 137, exit code -9, cmd '/opt/ros/humble/lib/mavros/mavros_node --ros-args -r __node:=bridge -r __ns:=/drone_9/mavros --params-file /tmp/launch_params_c_rnjbxg'].
+[mavros_node-2] [WARN] [1796387528.166135339] [drone_2.mavros.bridge.sys]: FCU: UNK(8): EVENT 11047904 with args -0-128-0-16-0-0-0-0-0-176-59-127-128-176-59-127-128-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-
+[mavros_node-2] [INFO] [1796387528.172363047] [drone_2.mavros.bridge.sys]: FCU: EVENT 377561 with args -8-0-0-0-20-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-
+[mavros_node-2] [ERROR] [1796387528.172429631] [drone_2.mavros.bridge.sys]: FCU: EVENT 3087815 with args -0-64-0-0-20-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-
+[mavros_node-2] [ERROR] [1796387528.260572839] [drone_2.mavros.bridge.sys]: FCU: EVENT 453929 with args -71-132-0-0-7-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-
+[mavros_node-2] [WARN] [1796387528.260696172] [drone_2.mavros.bridge.sys]: FCU: UNK(8): EVENT 1914663 with args -0-10-29-2-56-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-
+[mavros_node-2] [WARN] [1796387530.460040798] [drone_2.mavros.bridge.sys]: FCU: UNK(8): EVENT 11047904 with args -0-128-0-0-0-0-0-0-0-176-123-127-128-176-123-127-128-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-
+[mavros_node-2] [INFO] [1796387530.460147007] [drone_2.mavros.bridge.sys]: FCU: EVENT 377561 with args -8-0-0-0-20-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-
+[mavros_node-2] [ERROR] [1796387530.460167632] [drone_2.mavros.bridge.sys]: FCU: EVENT 453929 with args -71-132-0-0-7-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-
+[mavros_node-2] [WARN] [1796387530.460218257] [drone_2.mavros.bridge.sys]: FCU: UNK(8): EVENT 1914663 with args -0-10-29-2-56-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-
+[mavros_node-10] [WARN] [1796387534.865594800] [drone_10.mavros.bridge.sys]: FCU: UNK(8): EVENT 11047904 with args -0-128-0-16-0-0-0-0-0-176-59-127-128-176-59-127-128-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-
+[mavros_node-10] [INFO] [1796387534.966844509] [drone_10.mavros.bridge.sys]: FCU: EVENT 377561 with args -8-0-0-0-20-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-
+[mavros_node-10] [ERROR] [1796387534.967281384] [drone_10.mavros.bridge.sys]: FCU: EVENT 3087815 with args -0-64-0-0-20-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-
+[mavros_node-10] [ERROR] [1796387534.969003842] [drone_10.mavros.bridge.sys]: FCU: EVENT 453929 with args -71-132-0-0-7-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-
+[mavros_node-10] [WARN] [1796387534.969065801] [drone_10.mavros.bridge.sys]: FCU: UNK(8): EVENT 1914663 with args -0-10-29-2-56-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-
+[mavros_node-10] [WARN] [1796387537.570201468] [drone_10.mavros.bridge.sys]: FCU: UNK(8): EVENT 11047904 with args -0-128-0-0-0-0-0-0-0-176-123-127-128-176-123-127-128-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-
+[mavros_node-10] [INFO] [1796387537.570430343] [drone_10.mavros.bridge.sys]: FCU: EVENT 377561 with args -8-0-0-0-20-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-
+[mavros_node-10] [ERROR] [1796387537.570441302] [drone_10.mavros.bridge.sys]: FCU: EVENT 453929 with args -71-132-0-0-7-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-
+[mavros_node-10] [WARN] [1796387537.570614385] [drone_10.mavros.bridge.sys]: FCU: UNK(8): EVENT 1914663 with args -0-10-29-2-56-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-
+[mavros_node-10] [WARN] [1796387539.659696428] [drone_10.mavros.bridge.sys]: FCU: UNK(8): EVENT 11047904 with args -0-128-0-0-0-0-0-0-0-176-123-127-128-176-123-127-128-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-
+[mavros_node-10] [INFO] [1796387539.659788886] [drone_10.mavros.bridge.sys]: FCU: EVENT 377561 with args -8-0-0-0-20-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-
+[mavros_node-10] [ERROR] [1796387539.659810678] [drone_10.mavros.bridge.sys]: FCU: EVENT 453929 with args -71-132-0-0-7-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-
+[mavros_node-10] [WARN] [1796387539.659843303] [drone_10.mavros.bridge.sys]: FCU: UNK(8): EVENT 1914663 with args -0-10-29-2-56-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-
+--- tail ros2_nodes:/tmp/step7_n10_swarm_grid.log ---
+[INFO] [launch]: All log files can be found below /root/.ros/log/2026-12-04-12-28-11-266057-50e086fef34d-414
+[INFO] [launch]: Default logging verbosity is set to INFO
+[INFO] [master_node-1]: process started with pid [467]
+[INFO] [follower_node-2]: process started with pid [469]
+[INFO] [follower_node-3]: process started with pid [471]
+[INFO] [follower_node-4]: process started with pid [473]
+[INFO] [follower_node-5]: process started with pid [475]
+[INFO] [follower_node-6]: process started with pid [477]
+[INFO] [follower_node-7]: process started with pid [479]
+[INFO] [follower_node-8]: process started with pid [481]
+[INFO] [follower_node-9]: process started with pid [483]
+[INFO] [follower_node-10]: process started with pid [485]
+[INFO] [follower_node-11]: process started with pid [487]
+
+
+
+Traceback (most recent call last):
+  File "/Users/dharavbhatt/swaram_net/swarmnet_v2/scripts/step7_scale_run.py", line 248, in <module>
+    sys.exit(main())
+             ^^^^^^
+  File "/Users/dharavbhatt/swaram_net/swarmnet_v2/scripts/step7_scale_run.py", line 177, in main
+    run_fg(
+  File "/Users/dharavbhatt/swaram_net/swarmnet_v2/scripts/step7_scale_run.py", line 56, in run_fg
+    proc = subprocess.run(_docker_cmd(service, inner_cmd), timeout=timeout)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/homebrew/Cellar/python@3.11/3.11.14_2/Frameworks/Python.framework/Versions/3.11/lib/python3.11/subprocess.py", line 550, in run
+    stdout, stderr = process.communicate(input, timeout=timeout)
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/homebrew/Cellar/python@3.11/3.11.14_2/Frameworks/Python.framework/Versions/3.11/lib/python3.11/subprocess.py", line 1209, in communicate
+    stdout, stderr = self._communicate(input, endtime, timeout)
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/homebrew/Cellar/python@3.11/3.11.14_2/Frameworks/Python.framework/Versions/3.11/lib/python3.11/subprocess.py", line 2141, in _communicate
+    self.wait(timeout=self._remaining_time(endtime))
+  File "/opt/homebrew/Cellar/python@3.11/3.11.14_2/Frameworks/Python.framework/Versions/3.11/lib/python3.11/subprocess.py", line 1264, in wait
+    return self._wait(timeout=timeout)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/homebrew/Cellar/python@3.11/3.11.14_2/Frameworks/Python.framework/Versions/3.11/lib/python3.11/subprocess.py", line 2045, in _wait
+    raise TimeoutExpired(self.args, timeout)
+subprocess.TimeoutExpired: Command '['docker', 'compose', '-f', '/Users/dharavbhatt/swaram_net/swarmnet_v2/docker-compose.yml', 'exec', '-T', 'ros2_nodes', 'bash', '-lc', 'source /opt/ros/humble/setup.bash && source /ros2_ws/install/setup.bash && python3 /swarmnet/scripts/fleet_hover_control.py takeoff --n-drones 10 --tolerance 0.55 --hold-stable-s 2.0 --timeout 240.0']' timed out after 269.99995845899684 seconds
+
+EXIT_STATUS: 1

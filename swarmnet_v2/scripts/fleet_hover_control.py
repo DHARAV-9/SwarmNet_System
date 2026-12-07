@@ -259,6 +259,7 @@ def run_takeoff(args: argparse.Namespace) -> int:
 
     try:
         # Step 1: Wait until all followers stream setpoints and telemetry is healthy.
+        last_wait_log = 0.0
         while time.monotonic() < deadline:
             spin_drain(node, wait_s=0.05)
             services_ok = all(
@@ -271,6 +272,23 @@ def run_takeoff(args: argparse.Namespace) -> int:
             )
             if services_ok and vehicles_ok:
                 break
+            now = time.monotonic()
+            if now - last_wait_log >= 5.0:
+                ready_cnt = sum(
+                    1
+                    for v in node.vehicles.values()
+                    if v.connected() and v.target is not None and v.observed_setpoint is not None and v.est_pos() is not None
+                )
+                svc_cnt = sum(
+                    1
+                    for i, v in node.vehicles.items()
+                    if node.mode_clients[i].service_is_ready() and node.arm_clients[i].service_is_ready()
+                )
+                print(
+                    f"[takeoff-wait] ready_vehicles={ready_cnt}/{args.n_drones} ready_services={svc_cnt}/{args.n_drones}",
+                    flush=True,
+                )
+                last_wait_log = now
         else:
             not_ready = {
                 i: {

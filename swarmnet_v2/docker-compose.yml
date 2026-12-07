@@ -25,8 +25,8 @@ services:
     networks:
       - swarm_net
     command: ["sleep", "infinity"]
-    mem_limit: 5g
-    cpus: 3.0
+    mem_limit: 3g
+    cpus: 4.0
     healthcheck:
       test: ["CMD-SHELL", "test -x /opt/PX4-Autopilot/build/px4_sitl_default/bin/px4 && getent hosts host.docker.internal"]
       interval: 10s
@@ -52,8 +52,8 @@ services:
     networks:
       - swarm_net
     command: ["sleep", "infinity"]
-    mem_limit: 1536m
-    cpus: 1.0
+    mem_limit: 3g
+    cpus: 3.0
     healthcheck:
       test: ["CMD-SHELL", ". /opt/ros/humble/setup.sh && python3 -c 'import rclpy'"]
       interval: 10s
