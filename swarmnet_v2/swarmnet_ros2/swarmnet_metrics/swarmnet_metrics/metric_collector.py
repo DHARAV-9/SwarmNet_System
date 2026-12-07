@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import math
+import signal
 import socket
 import threading
 import time
@@ -184,6 +185,12 @@ class MetricCollector(Node):
 def main() -> None:
     rclpy.init()
     node = MetricCollector()
+
+    def _request_stop(_signum, _frame) -> None:
+        node.done = True
+
+    signal.signal(signal.SIGTERM, _request_stop)
+    signal.signal(signal.SIGINT, _request_stop)
     try:
         while rclpy.ok() and not node.done:
             rclpy.spin_once(node, timeout_sec=0.05)
