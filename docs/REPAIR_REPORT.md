@@ -7,7 +7,12 @@ hover, land, and disarm.
 Step 4 live-aircraft gate passed on 2026-12-04 after adding `clean_sim.sh` and
 accepting MAVROS2's `base_link` velocity `frame_id`. Step 5 (`N=2`) passed on
 2026-12-04: two airborne vehicles held distinct targets (`2 m` and `3 m`) and
-moved independently without cross-control. Steps 6–8 remain to be run.
+moved independently without cross-control.
+Step 6 (`swarmnet_metrics`) passed for N=2 (60 s calm hover and 25 s
+perturbed hover). Step 7 verified **N=5** over a 60 s hover (`RTF=0.9882`),
+and ran **N=10** to completion (`10/10` physical hover, `6/10` healthy ROS2
+telemetry after `BatterySimulator` freezes on 4 instances, `RTF=0.9923`).
+Step 8 completes test, README, and report updates.
 
 ## Selected stack
 
@@ -38,19 +43,25 @@ The release tag was resolved independently:
 
 ## Resources and networking
 
-[Docker inspection](../swarmnet_v2/logs/evidence/step1_host.txt) reports
-10 CPUs, 8,218,034,176 bytes (7.65 GiB), and `aarch64`.
-Compose service limits are 5 GiB/3 CPUs for PX4 and 1.5 GiB/1 CPU for ROS2.
-These are caps, not measured flight consumption. Other containers share the VM.
+[Docker inspection](../swarmnet_v2/logs/evidence/step1_host.txt) and later Step 7
+checks ([step7_docker_info.txt](../swarmnet_v2/logs/evidence/step7_docker_info.txt),
+[step7_docker_info_n10_final.txt](../swarmnet_v2/logs/evidence/step7_docker_info_n10_final.txt))
+report 10 CPUs, 8,218,034,176 bytes (7.65 GiB), and `aarch64`. Docker Desktop
+RAM remained at 7.65 GiB (not raised to 10 GiB) during Steps 6–7, though the
+unrelated `03_labs_main-*` / `olvvi-*` containers were stopped for `N=5`,
+`N=10` attempt 3, and the final `N=10` run.
 
-For later scaling, 10 GiB Docker RAM is a suggested setting on the stated
-16 GB Mac, leaving more than 5 GB for macOS. The repair does not alter Docker
-Desktop settings or stop unrelated containers.
+Compose service limits began at 5 GiB / 3 CPUs for `px4_sitl` and 1.5 GiB /
+1 CPU for `ros2_nodes`, and were rebalanced in Step 7 after `ros2_nodes` hit
+`OOMKilled=true` at 1.5 GiB and CPU starvation in early `N=10` runs: final
+limits in `swarmnet_v2/docker-compose.yml` are **2 GiB / 6.5 CPUs** for
+`px4_sitl` and **3 GiB / 3.0 CPUs** for `ros2_nodes`.
 
 The endpoint plan is QGC on `host.docker.internal:14550`, PX4 offboard local
 `15000+i`, ROS2 offboard listener `16000+i`, inside the bridge. Compose no
-longer publishes overlapping host UDP ranges. Actual PX4 routing and receipt
-in QGC require Step 3 and remain unverified.
+longer publishes overlapping host UDP ranges. Step 3 verified actual PX4-to-QGC
+routing and GCS telemetry receipt; Step 5 verified two-vehicle offboard port
+isolation (`15000->16000` and `15001->16001`).
 
 ## Gate status
 
@@ -61,9 +72,9 @@ in QGC require Step 3 and remain unverified.
 | 3 | Passed (`step3_pass`) | [Flight cycle](../swarmnet_v2/logs/evidence/step3_pass_flight_cycle.txt), [PX4 status](../swarmnet_v2/logs/evidence/step3_pass_px4_status.txt), [Vehicle log](../swarmnet_v2/logs/evidence/step3_pass_vehicle_runtime.txt) |
 | 4 | Passed (live PX4 + kill) | [Live verify](../swarmnet_v2/logs/evidence/step4_live_verify.txt), [Host tests](../swarmnet_v2/logs/evidence/step4_host_tests.txt), [ROS2 fixture test](../swarmnet_v2/logs/evidence/step4_ros_build_and_smoke.txt) |
 | 5 | Passed (`N=2` hold) | [Hold log](../swarmnet_v2/logs/evidence/step5_pass_hold.txt), [Vehicle 1](../swarmnet_v2/logs/evidence/step5_pass_vehicle1.txt), [Vehicle 2](../swarmnet_v2/logs/evidence/step5_pass_vehicle2.txt) |
-| 6 | Not started | Step 5 gate required |
-| 7 | Not started | Step 6 gate required |
-| 8 | Not started | Step 7 gate required |
+| 6 | Passed (`N=2` metrics + perturbation) | [Verify log](../swarmnet_v2/logs/evidence/step6_verify.txt), [Calm summary](../swarmnet_v2/logs/evidence/step6_n2_hover_summary.json), [Perturbed summary](../swarmnet_v2/logs/evidence/step6_n2_perturbed_summary.json) |
+| 7 | **N=5 verified**; N=10 partial (`6/10` healthy ROS2, `10/10` physical hover) | [N=5 run](../swarmnet_v2/logs/evidence/step7_n5_run.txt), [N=5 resources](../swarmnet_v2/logs/evidence/step7_n5_resources_summary.json), [N=10 final run](../swarmnet_v2/logs/evidence/step7_n10_run.txt), [N=10 resources](../swarmnet_v2/logs/evidence/step7_n10_resources_summary.json) |
+| 8 | Complete (tests, README, report updated) | [Host tests](../swarmnet_v2/logs/evidence/step8_tests.txt), `swarmnet_v2/tests/test_profile_resources.py`, [README](../swarmnet_v2/README.md), this report |
 
 Recorded Step 1 checks so far:
 
@@ -91,16 +102,29 @@ images built as ARM64, and Compose reported both services healthy.
 Idle snapshot: PX4 880 KiB/0.02% CPU, ROS2 9.305 MiB/0.00% CPU. These
 containers run `sleep infinity`; these values are not flight performance.
 
-Highest verified flight count: **N=2 (independent airborne holds at 2 m and 3 m)**.
-N=10 real-telemetry hover for 60 seconds: **not demonstrated**.
-RTF, flight RAM, flight CPU, tracking error and separation: **not measured**.
+Highest verified flight count: **N=5 (60 s hover with real telemetry, `RTF=0.9882`, `5/5` healthy)**.
+N=10 real-telemetry hover for 60 seconds: **partial / unverified as a healthy fleet** (`10/10` hovered physically in Gazebo at `RTF=0.9923`, but `4/10` instances froze `battery_status` in PX4 `BatterySimulator` after arming, leaving `6/10` healthy ROS2 telemetry).
+N > 10 (N=20, N=50) and all Part 1–4 formation / research features: **unverified / not started**.
 
-## Known defects awaiting their ordered steps
+## Still broken / unresolved after Step 8
 
-Arming/OFFBOARD lifecycle, calibration of live vehicle frame origins,
-per-instance PX4 state/routing, XRCE integration, metrics, scale tests, and
-the remaining document corrections are still unresolved. The follower's
-fabricated telemetry code has been replaced; live PX4 validation is pending.
+1. **`N=10` PX4 `BatterySimulator` post-arming freeze (`4/10` instances):**
+   Even with single-instance ULog logging and staggered arming above 1.5 m,
+   4 of 10 PX4 instances (`1, 5, 7, 9`, corresponding to `px4_instance` `0, 4, 6, 8`)
+   stopped updating `battery_status` in PX4 uORB after arming. PX4's
+   `batteryCheck.cpp:273` (`hrt_elapsed_time(&oldest_update) > 5_s`) emits
+   `Preflight Fail: Battery unhealthy`, and `telemetry.py:61` gates
+   `alive=False, comms_healthy=False` (`2402 / 6000` stale samples in the final
+   `N=10` 60 s run).
+2. **`swarmnet_ros2` CPU quota saturation (`N=5` and `N=10`) and Docker VM RAM:**
+   At `N=5` (with `cpus: 1.0`), `swarmnet_ros2` averaged `102.53%` CPU (`105.44%`
+   peak). At `N=10` (with `cpus: 3.0`), `swarmnet_ros2` averaged `280.98%` CPU
+   (`309.51%` peak), saturating its quota. Docker Desktop remained allocated at
+   `7.65 GiB` (`8,218,034,176` bytes), below the requested `10 GiB`.
+3. **Scaling past `N=10` and unverified regression of earlier gates:**
+   No run above `N=10` was attempted. Note also that Steps 3–5 live gates
+   predated the Step 7 `swarm_startup.sh` and `docker-compose.yml` edits, while
+   Steps 6–7 live runs exercised the updated stack at `N=2`, `N=5`, and `N=10`.
 
 ## Step 3 result — stopped, not passed
 
@@ -266,8 +290,95 @@ landed and disarmed (`EXIT_STATUS: 0`):
 [MAVROS bridges](../swarmnet_v2/logs/evidence/step5_pass_bridges.txt),
 [Spawn log](../swarmnet_v2/logs/evidence/step5_pass_spawn.txt).
 
-Highest verified count: **2 airborne vehicles holding independent targets**.
-Step 6 (`swarmnet_metrics`) and Steps 7–8 (`N=5`, `N=10`, RTF/RAM/CPU) are next.
+## Step 6 — Metrics & Perturbation Check (`N=2`)
+
+Added `swarmnet_metrics` (`metric_collector` ROS2 node), Gazebo ground-truth
+streaming (`gz_truth_streamer.py`), Gazebo wrench perturbation
+(`gz_wrench_perturb.py`), and `step6_metrics_verify.py`
+([verify log](../swarmnet_v2/logs/evidence/step6_verify.txt)). Both runs used
+live PX4 + MAVROS2 + Gazebo telemetry at 10 Hz ticks (`2` vehicles):
+
+| Scenario | Wall (s) | Sim (s) | RTF | Mean `gz` RTF | Truth RMS / p95 / max (m) | Est RMS (m) | Est vs Truth RMS (m) | Min Sep (m) | Stale | Evidence |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Calm hover (60 s) | 59.900 | 59.908 | 1.0001 | 0.9852 | 0.050 / 0.073 / 0.114 | 0.023 | 0.042 | 1.888 | 0 | [CSV](../swarmnet_v2/logs/evidence/step6_n2_hover.csv), [Summary](../swarmnet_v2/logs/evidence/step6_n2_hover_summary.json) |
+| Perturbed (`+8.0 N` on drone 1, 25 s) | 24.900 | 24.852 | 0.9981 | 0.9792 | 0.682 / 1.794 / 3.247 | — | — | 0.349 | 0 | [CSV](../swarmnet_v2/logs/evidence/step6_n2_perturbed.csv), [Summary](../swarmnet_v2/logs/evidence/step6_n2_perturbed_summary.json) |
+
+Under the `+8.0 N` lateral wrench perturbation, drone 1 reached `3.247 m` max
+error (drone 2 max `0.919 m`) and minimum inter-vehicle separation dropped from
+`1.888 m` to `0.349 m`, proving the collector tracks physical deviations rather
+than static targets. (`truth_error` had `498` valid samples out of `500` in
+the perturbed run.)
+
+## Step 7 — Scaling (`N=5`, `N=10`) & `BatterySimulator` Investigation
+
+### Fixes required to scale past `N=2`
+- Raised `<MaxAutoParticipantIndex>120</MaxAutoParticipantIndex>` in
+  `swarmnet_v2/config/cyclone_config.xml` (CycloneDDS default `9`
+  exhausted participant indices at `N=5`).
+- Fixed `swarmnet_v2/scripts/profile_resources.py` to sample `swarmnet_px4` and
+  `swarmnet_ros2`, parse IEC/SI units cleanly, and export `--summary-output`
+  JSON.
+- Rebalanced `swarmnet_v2/docker-compose.yml` from `px4_sitl` `5g / 3 CPU` and
+  `ros2_nodes` `1.5g / 1 CPU` to `px4_sitl` `2g / 6.5 CPU` and `ros2_nodes`
+  `3g / 3.0 CPU` after `ros2_nodes` hit `OOMKilled=true` on `N=10` attempt 1
+  ([Attempt 1](../swarmnet_v2/logs/evidence/step7_n10_attempt1_oom.txt)).
+- Set `BATTERY_STATUS -r 2` on `offboard_local` in
+  `swarmnet_v2/px4_config/scripts/swarm_startup.sh` (upstream PX4
+  `mavlink_main.cpp:1500` defaults `BATTERY_STATUS` to `0.5` Hz on `-m onboard`),
+  then disabled PX4 ULog writing (`SDLOG_MODE -1` + `logger stop`) on
+  `px4_instance != 0` and staggered arming sequentially above `1.5 m` in
+  `swarmnet_v2/scripts/fleet_hover_control.py`.
+
+### Measured results (`N=5` and `N=10`)
+
+Docker Desktop reported `8,218,034,176` bytes (`7.65 GiB`, not `10 GiB`) and
+`10` CPUs across [step7_docker_info.txt](../swarmnet_v2/logs/evidence/step7_docker_info.txt)
+and [step7_docker_info_n10_final.txt](../swarmnet_v2/logs/evidence/step7_docker_info_n10_final.txt),
+with unrelated `03_labs_main-*` containers stopped during `N=5`, `N=10`
+attempt 3, and the final `N=10` run.
+
+| Fleet | Status | Wall / Sim (s) | RTF (`gz` RTF) | Physical Hover | Healthy ROS2 | Truth RMS / p95 / max (m) | Min Sep (m) | Peak RAM (GiB) | Peak CPU (%) |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| **N=5** | **Verified** | 59.813 / 59.104 | **0.9882** (0.9702) | `5/5` | `5/5` (`5` startup stale / `3000`) | 0.064 / 0.104 / 0.241 | 1.910 | 1.038 (`px4` 245.5 MiB, `ros2` 817.9 MiB) | 290.51 (`px4` 186.20%, `ros2` 105.44%) |
+| N=10 (Attempt 1) | Failed (OOM) | Timed out (`270 s`) | — | — | `ros2_nodes` `OOMKilled` at `1.5 GiB` | — | — | — | — |
+| N=10 (Attempt 2) | Failed | Stalled (`107.136 -> 142.184 s` / `240 s`) | — | `9/10` | `9/10` (`d10` `Battery unhealthy`) | — | — | — | `03_labs_main-*` restarting |
+| N=10 (Attempt 3) | Partial | 60 s window | — | `10/10` | `8/10` (`d1, d5` `Battery unhealthy`) | — | — | — | — |
+| **N=10 (Final)** | **Partial** (`STEP7_N10_MEASURED_PARTIAL`) | 59.900 / 59.436 | **0.9923** (0.9695) | `10/10` (`mean_gt_z` 2.448–2.552 m) | **`6/10`** (`[2,3,4,6,8,10]`, `2402/6000` stale) | 0.053 / 0.086 / 0.157 | 1.901 | 2.664 (`px4` 369.9 MiB, `ros2` 2359.3 MiB) | 681.49 (`px4` 390.22%, `ros2` 309.51%) |
+
+Evidence:
+- `N=5`: [step7_n5_run.txt](../swarmnet_v2/logs/evidence/step7_n5_run.txt), [step7_n5_metrics.csv](../swarmnet_v2/logs/evidence/step7_n5_metrics.csv), [step7_n5_summary.json](../swarmnet_v2/logs/evidence/step7_n5_summary.json), [step7_n5_resources.csv](../swarmnet_v2/logs/evidence/step7_n5_resources.csv), [step7_n5_resources_summary.json](../swarmnet_v2/logs/evidence/step7_n5_resources_summary.json)
+- `N=10`: [Attempt 1](../swarmnet_v2/logs/evidence/step7_n10_attempt1_oom.txt), [Attempt 2](../swarmnet_v2/logs/evidence/step7_n10_attempt2_battery.txt), [Attempt 3](../swarmnet_v2/logs/evidence/step7_n10_attempt3.txt), [Final run](../swarmnet_v2/logs/evidence/step7_n10_run.txt), [Final CSV](../swarmnet_v2/logs/evidence/step7_n10_metrics.csv), [Final summary](../swarmnet_v2/logs/evidence/step7_n10_summary.json), [Final resources CSV](../swarmnet_v2/logs/evidence/step7_n10_resources.csv), [Final resources JSON](../swarmnet_v2/logs/evidence/step7_n10_resources_summary.json)
+
+### Root cause of the `N=10` telemetry failure (`BatterySimulator` freeze)
+Inspecting PX4 ULogs in Attempt 3 (`run_z29xhzen`, `inst 0` and `inst 4`) and
+the final `N=10` run (`inst 0` ULog `77 MiB`, `bat=582 [3.60, 119.56]` vs
+`lp=34437 [3.60, 280.32]`; `inst 1..9` pre-boot `.ulg` `114K–133K`) established
+that the affected drones hovered normally in PX4 and Gazebo, while PX4's
+`BatterySimulator` stopped publishing `battery_status` in uORB after arming
+(and `cpuload` stopped alongside it in Attempt 3):
+- Final `N=10` `BATTERY_MONITOR` maximum inter-message gaps by instance:
+  drone `1` (`93.121 s`), drone `5` (`70.803 s`), drone `7` (`60.395 s`),
+  drone `9` (`50.134 s`) — corresponding to `px4_instance` `0, 4, 6, 8`.
+- Once `battery_status` stalls past `5 s`, PX4 `batteryCheck.cpp:273`
+  (`hrt_elapsed_time(&oldest_update) > 5_s`) reports `Preflight Fail: Battery
+  unhealthy` in `vehicle_1/5/7/9.log`, and `telemetry.py:61` forces
+  `alive=False, comms_healthy=False` (`stale_samples=600` per frozen instance,
+  `2402 / 6000` total including 1 startup tick each on drones `4` and `8`).
+- Disabling ULog recording on `9/10` instances and staggering arming kept sim
+  RTF near `0.99` (`0.9923` wall/sim ratio, `0.9695` Gazebo RTF), but did
+  **not** eliminate the `BatterySimulator` publish freeze on `4/10` instances.
+
+## Step 8 — Summary & Highest Verified Fleet Size
+
+- **Highest verified fleet size:** **`N=5`** (`RTF = 0.9882`, `mean_gz_rtf = 0.9702`,
+  `5/5` healthy airborne hover for 60 s, `1.038 GiB` peak RAM, `290.51%` peak CPU).
+- **`N=10` status:** Tested as measured (`10/10` physical hover, `RTF = 0.9923`,
+  `2.664 GiB` peak RAM, `681.49%` peak CPU), **not** verified healthy because
+  `4/10` instances froze `BatterySimulator` (`6/10` healthy ROS2 telemetry) and
+  `swarmnet_ros2` saturated its `3.0` CPU quota (`309.51%` peak).
+- **Unverified claims:** `N > 10` (`N=20`, `N=50`), multi-machine swarms, and
+  all Part 1–4 autonomy/formation/research features remain **unverified**.
+- **Host test suite:** Verified in [step8_tests.txt](../swarmnet_v2/logs/evidence/step8_tests.txt).
 
 ## Step 2 result
 

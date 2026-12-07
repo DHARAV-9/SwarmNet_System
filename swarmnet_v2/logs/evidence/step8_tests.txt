@@ -1,0 +1,51 @@
+UTC: 2026-12-07T09:23:10.929895+00:00
+CWD: /Users/dharavbhatt/swaram_net
+COMMAND: ./venv/bin/python -m pytest swarmnet_v2/tests -v
+
+============================= test session starts ==============================
+platform darwin -- Python 3.11.14, pytest-9.1.1, pluggy-1.6.0 -- /Users/dharavbhatt/swaram_net/venv/bin/python
+cachedir: .pytest_cache
+rootdir: /Users/dharavbhatt/swaram_net
+plugins: cov-7.1.0
+collecting ... collected 36 items
+
+swarmnet_v2/tests/test_drone_spawn.py::test_fifty_drones_have_unique_ids_and_ports PASSED [  2%]
+swarmnet_v2/tests/test_drone_spawn.py::test_two_vehicles_share_grid_but_not_routing_or_storage PASSED [  5%]
+swarmnet_v2/tests/test_drone_spawn.py::test_mavlink_boundary_has_no_port_overlap PASSED [  8%]
+swarmnet_v2/tests/test_follower_telemetry.py::test_world_enu_round_trips_through_each_vehicles_ned_frame[origin0-ned0] PASSED [ 11%]
+swarmnet_v2/tests/test_follower_telemetry.py::test_world_enu_round_trips_through_each_vehicles_ned_frame[origin1-ned1] PASSED [ 13%]
+swarmnet_v2/tests/test_follower_telemetry.py::test_measured_position_moves_and_velocity_does_not_add_origin PASSED [ 16%]
+swarmnet_v2/tests/test_follower_telemetry.py::test_each_stream_expires_at_its_deadline[position] PASSED [ 19%]
+swarmnet_v2/tests/test_follower_telemetry.py::test_each_stream_expires_at_its_deadline[velocity] PASSED [ 22%]
+swarmnet_v2/tests/test_follower_telemetry.py::test_each_stream_expires_at_its_deadline[battery] PASSED [ 25%]
+swarmnet_v2/tests/test_follower_telemetry.py::test_each_stream_expires_at_its_deadline[heartbeat] PASSED [ 27%]
+swarmnet_v2/tests/test_follower_telemetry.py::test_disconnect_and_reconnect_does_not_reuse_old_measurements PASSED [ 30%]
+swarmnet_v2/tests/test_follower_telemetry.py::test_unknown_origin_and_invalid_measurements_are_not_reported_healthy PASSED [ 33%]
+swarmnet_v2/tests/test_formation.py::test_grid_targets_cover_fifty_drones_with_two_meter_spacing PASSED [ 36%]
+swarmnet_v2/tests/test_formation.py::test_partial_row_is_centered_and_fifty_is_not_a_limit PASSED [ 38%]
+swarmnet_v2/tests/test_formation.py::test_fleet_rejects_unusable_mavlink_id[0] PASSED [ 41%]
+swarmnet_v2/tests/test_formation.py::test_fleet_rejects_unusable_mavlink_id[255] PASSED [ 44%]
+swarmnet_v2/tests/test_metrics.py::test_metrics_summary_computes_rms_p95_max_separation_and_rtf PASSED [ 47%]
+swarmnet_v2/tests/test_metrics.py::test_metrics_change_when_one_vehicle_is_perturbed PASSED [ 50%]
+swarmnet_v2/tests/test_metrics.py::test_stale_rows_preserve_nan_and_increment_stale_count PASSED [ 52%]
+swarmnet_v2/tests/test_profile_resources.py::test_profile_containers_match_compose_services PASSED [ 55%]
+swarmnet_v2/tests/test_profile_resources.py::test_bytes_from_docker_parses_iec_and_si_units[512B-512.0] PASSED [ 58%]
+swarmnet_v2/tests/test_profile_resources.py::test_bytes_from_docker_parses_iec_and_si_units[1.5KiB-1536.0] PASSED [ 61%]
+swarmnet_v2/tests/test_profile_resources.py::test_bytes_from_docker_parses_iec_and_si_units[245.5MiB-257425408.0] PASSED [ 63%]
+swarmnet_v2/tests/test_profile_resources.py::test_bytes_from_docker_parses_iec_and_si_units[2.66GiB-2856153251.84] PASSED [ 66%]
+swarmnet_v2/tests/test_profile_resources.py::test_bytes_from_docker_parses_iec_and_si_units[100kB-100000.0] PASSED [ 69%]
+swarmnet_v2/tests/test_profile_resources.py::test_bytes_from_docker_parses_iec_and_si_units[12.5MB-12500000.0] PASSED [ 72%]
+swarmnet_v2/tests/test_profile_resources.py::test_bytes_from_docker_parses_iec_and_si_units[1.5GB-1500000000.0] PASSED [ 75%]
+swarmnet_v2/tests/test_profile_resources.py::test_summarize_rows_computes_per_container_and_total_peaks PASSED [ 77%]
+swarmnet_v2/tests/test_profile_resources.py::test_cyclone_config_raises_participant_index_above_default_nine PASSED [ 80%]
+swarmnet_v2/tests/test_profile_resources.py::test_compose_caps_reflect_step7_rebalance PASSED [ 83%]
+swarmnet_v2/tests/test_profile_resources.py::test_swarm_startup_sets_battery_stream_and_single_instance_ulog PASSED [ 86%]
+swarmnet_v2/tests/test_ros_names.py::test_all_fleet_state_topics_are_distinct_valid_ros_names PASSED [ 88%]
+swarmnet_v2/tests/test_ros_names.py::test_invalid_drone_ids_are_rejected[0] PASSED [ 91%]
+swarmnet_v2/tests/test_ros_names.py::test_invalid_drone_ids_are_rejected[-1] PASSED [ 94%]
+swarmnet_v2/tests/test_ros_names.py::test_invalid_drone_ids_are_rejected[True] PASSED [ 97%]
+swarmnet_v2/tests/test_ros_names.py::test_invalid_drone_ids_are_rejected[1] PASSED [100%]
+
+============================== 36 passed in 0.03s ==============================
+
+EXIT_STATUS: 0

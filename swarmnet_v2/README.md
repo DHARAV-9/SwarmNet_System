@@ -1,10 +1,11 @@
 # SwarmNet v2 — Phases 1–2
 
-## Ordered repair in progress
+## Ordered repair completed (Steps 1–8)
 
 The audit is at `../docs/SwarmNet_v2_Audit_2026-10-31.txt`. Code stays in
 `swarmnet_v2/`. Earlier phase scaffolding does not demonstrate working flight.
-Follow `../docs/REPAIR_REPORT.md` for the current gate and evidence.
+Follow `../docs/REPAIR_REPORT.md` for all measured results, evidence logs, and
+remaining open issues.
 
 Step 1 selects PX4 **v1.16.0** (commit
 `6ea3539157ca358c70a515878b77077af7d4611d`), Gazebo **Harmonic**, ROS2
@@ -15,11 +16,14 @@ do not bind an unpinned host checkout over `/opt/PX4-Autopilot`.
 MAPPO training will run natively on macOS in a later step. There is no
 PyTorch/MPS service in Compose. Linux containers do not provide Apple Metal.
 
-The current Docker allocation measured during repair is 10 CPUs and
-7.65 GiB RAM. Service caps total 6.5 GiB (PX4 5 GiB, ROS2 1.5 GiB) and four
-CPUs. For later experiments, consider 10 GiB Docker RAM on a 16 GB Mac,
-leaving more than 5 GB for macOS; scale only after measurements. No Docker
-Desktop allocation has been changed automatically.
+The Docker Desktop allocation observed during Steps 1–7 was 10 CPUs and
+`8,218,034,176` bytes (`7.65 GiB`) RAM. In Step 7, Compose service caps were
+rebalanced from the initial `5 GiB / 3.0 CPU` (`px4_sitl`) + `1.5 GiB / 1.0 CPU`
+(`ros2_nodes`) to **`2 GiB / 6.5 CPUs`** (`px4_sitl`) and **`3 GiB / 3.0 CPUs`**
+(`ros2_nodes`), keeping total Compose caps at `5.0 GiB` within the `7.65 GiB`
+VM. Raising Docker Desktop RAM to `10 GiB` on a `16 GB` Mac is still recommended
+when running concurrent workloads or exploring `N > 10`. No Docker Desktop
+setting has been modified automatically.
 
 The verified MAVLink route has no overlapping host publications: PX4 instance
 `i` sends GCS telemetry from UDP `18570+i` to `host.docker.internal:14550`
@@ -45,12 +49,14 @@ and local Docker image IDs are distinct; the lock identifies local builds,
 not images published to a registry. The gate must pass before Step 2.
 After two failed attempts stop and inspect the evidence.
 
-Repair checkpoint: Step 1 containers started healthy; Step 2 built all three
-ROS2 packages and discovered `master_node` and `follower_node`. Step 3 passed:
-QGC v5.1.5 connected over `host.docker.internal:14550` and one simulated vehicle
-completed `arm -> takeoff 2 m -> hover 30 s -> land -> disarm`. The state
-topic contract is `/swarm/drone_<id>/state`. Step 4 live-aircraft telemetry,
-Step 5 airborne hold, and Steps 6–8 remain to be completed.
+Repair checkpoint: Steps 1–6 passed and Step 7 verified **`N=5`** as the
+highest fleet size with completely healthy 60 s real-telemetry hover
+(`RTF = 0.988`, peak RAM `1.04 GiB`, `0.064 m` RMS truth error). At **`N=10`**
+with staggered arming and single-instance logging, all 10 vehicles physically
+hovered (`RTF = 0.992`, peak RAM `2.66 GiB`, `0.053 m` RMS truth error), but
+4/10 PX4 instances (`1, 5, 7, 9`) suffered simulated `BatterySimulator` freezes
+after arming/takeoff (`2402/6000` stale ROS2 telemetry samples); see Step 7 below
+and `../docs/REPAIR_REPORT.md`.
 
 ## Step 4: measured state contract
 
@@ -70,9 +76,12 @@ Step 5 airborne hold, and Steps 6–8 remain to be completed.
 - State is published at 10 Hz even with no desired pose or incoming data.
   If any required stream is invalid or expires, or the bridge reports a
   disconnect, both `alive` and `comms_healthy` are false. Pose, velocity,
-  and heartbeat expire at 2.0 s (`telemetry_timeout_s`). Battery expires
-  at 5.0 s (`battery_timeout_s`) to allow for the
-  [0.5 Hz PX4 MAVLink battery stream](https://github.com/PX4/PX4-Autopilot/blob/v1.16.0/src/modules/mavlink/mavlink_main.cpp#L1409).
+  and heartbeat expire at 2.0 s (`telemetry_timeout_s`). Battery expires at
+  5.0 s (`battery_timeout_s`). Because PX4's default
+  [0.5 Hz onboard MAVLink battery stream](https://github.com/PX4/PX4-Autopilot/blob/v1.16.0/src/modules/mavlink/mavlink_main.cpp#L1500)
+  can expire that `5.0 s` wall deadline when RTF dips below `0.4`,
+  `px4_config/scripts/swarm_startup.sh` requests
+  `mavlink stream -u "$offboard_local" -s BATTERY_STATUS -r 2` (`2 Hz`, sim-only).
   Age uses monotonic time since local receipt, not the ROS clock or message
   stamp. When all streams stop, expect an unhealthy update within 2.1 s of
   the last sample under normal scheduling.
@@ -139,10 +148,10 @@ layout without launching any vehicles (the PX4 service must be up):
 docker compose exec -T px4_sitl python3 /px4_config/scripts/drone_spawn.py --n 50 --dry-run
 ```
 
-Before the next flight attempt, verify that QGC receives both vehicle IDs
-and that PX4 no longer reports a missing GCS. Check any other preflight
-failures rather than overriding them. When both simulators are ready,
-run the SITL-only checker in a second terminal:
+During startup, confirm both vehicles clear preflight and start reporting
+via MAVROS before running the SITL checker. Check any preflight failures
+rather than overriding them. When both simulators are ready, run the
+SITL-only checker in a second terminal:
 
 ```bash
 docker compose exec -T ros2_nodes bash -lc '
@@ -158,3 +167,63 @@ stays within its original tolerance throughout the move while logging each
 vehicle's `observed_setpoint`. Step 5 passed (`EXIT_STATUS: 0`) with Vehicle 1
 and Vehicle 2 holding distinct altitudes (`~2 m` vs `~3 m`) and Vehicle 2
 remaining within `0.046 m` while Vehicle 1 moved `-0.9 m` East.
+
+## Step 6: `swarmnet_metrics`
+
+`swarmnet_metrics` (`ros2 pkg executables swarmnet_metrics` -> `metric_collector`)
+combines Gazebo Harmonic ground truth streamed over UDP port `17000` by
+`px4_config/scripts/gz_truth_streamer.py` (`/world/default/pose/info` and
+`/world/default/stats`) with `/swarm/drone_<id>/state` and
+`/swarm/desired_formation`, writing CSV rows and summary JSON (`RMS`, `p95`,
+`max`, `min_separation_m`, `real_time_factor`, `mean_gz_rtf`, `stale_samples`,
+and `per_drone` breakdown). Always start runs from `bash scripts/clean_sim.sh`
+and calibrate per-vehicle `local_origin_world_enu` first:
+
+```bash
+bash scripts/clean_sim.sh
+../venv/bin/python scripts/capture_evidence.py logs/evidence/step6_verify.txt -- \
+  ../venv/bin/python scripts/step6_metrics_verify.py
+```
+
+Step 6 passed (`EXIT_STATUS: 0`):
+- **N=2 60 s calm hover** (`logs/evidence/step6_n2_hover_summary.json`):
+  `59.900 s` wall / `59.908 s` sim (`RTF = 1.000`, Gazebo mean `0.985`),
+  `truth_error RMS = 0.050 m` (`p95 = 0.073 m`, `max = 0.114 m`),
+  `min_separation_m = 1.888 m`, `stale_samples = 0`.
+- **N=2 25 s lateral wrench perturbation** (`+8.0 N` for `3.0 s` on `x500_0`
+  via `gz_wrench_perturb.py`, `logs/evidence/step6_n2_perturbed_summary.json`):
+  `truth_error RMS = 0.682 m` (`p95 = 1.794 m`, `max = 3.247 m`, drone 1 max
+  `3.247 m`), `min_separation_m = 0.349 m`, `stale_samples = 0`.
+
+## Step 7: Scaling and resource profiling
+
+`config/cyclone_config.xml` sets `<MaxAutoParticipantIndex>120</MaxAutoParticipantIndex>`
+(CycloneDDS defaults to `9`, which previously blocked `N >= 5`).
+`scripts/profile_resources.py` monitors `("swarmnet_px4", "swarmnet_ros2")`,
+and `px4_config/scripts/swarm_startup.sh` keeps full `.ulg` disk logging active on
+`px4_instance=0` only (`SDLOG_MODE -1` and `logger stop` on `1..9`).
+`scripts/step7_scale_run.py` runs `metric_collector` and `profile_resources.py`
+concurrently for 60 s:
+
+```bash
+bash scripts/clean_sim.sh
+../venv/bin/python scripts/capture_evidence.py logs/evidence/step7_n5_run.txt -- \
+  ../venv/bin/python scripts/step7_scale_run.py --n 5 --grid-width 5 --spacing 2.0 --altitude 2.5 --duration 60 --budget-gb 7.65
+```
+
+| Fleet | Status | Wall / Sim (RTF) | Truth error RMS / p95 / max | Min sep | Stale samples | Peak RAM (PX4 / ROS2) | Peak CPU (PX4 / ROS2) |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `N=2` (Step 6) | Verified | `59.90 s` / `59.91 s` (`1.000`) | `0.050 / 0.073 / 0.114 m` | `1.888 m` | `0 / 1200` | unmeasured (not profiled) | unmeasured (not profiled) |
+| `N=5` (Step 7) | **Highest verified N** | `59.81 s` / `59.10 s` (`0.988`) | `0.064 / 0.104 / 0.241 m` | `1.910 m` | `5 / 3000` (1 startup tick/drone) | `1.04 GiB` (`245.5 / 817.9 MiB`) | `290.51%` (`186.2% / 105.4%`) |
+| `N=10` (Step 7 final) | **Partial** (`6/10` healthy ROS2) | `59.90 s` / `59.44 s` (`0.992`) | `0.053 / 0.086 / 0.157 m` | `1.901 m` | `2402 / 6000` (`600` each on `{1,5,7,9}`) | `2.66 GiB` (`369.9 / 2359.3 MiB`) | `681.49%` (`390.2% / 309.5%`) |
+
+- **Verified limit:** `N=5` is the highest verified fleet size.
+- **N=10 behavior:** Under sequential staggered arming (`fleet_hover_control.py
+  --stagger-altitude 1.5`), single-instance `.ulg` logging, rebalanced container
+  caps (`2g / 6.5 CPU` PX4, `3g / 3.0 CPU` ROS2), and unrelated containers stopped,
+  all 10 vehicles physically hovered (`mean_gt_z` `2.448–2.552 m`), landed, and
+  disarmed at `RTF = 0.992`. However, PX4 `BatterySimulator` still stopped
+  publishing `battery_status` after arming on 4 instances (`1, 5, 7, 9`), causing
+  PX4 `Preflight Fail: Battery unhealthy` and locking those 4 ROS2 `DroneState`
+  streams unhealthy (`alive=False`, `comms_healthy=False`) via `telemetry.py`'s
+  `5.0 s` battery check (`6/10` healthy). `N > 10` (including `N=50`) was not tested.
