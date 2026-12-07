@@ -25,8 +25,8 @@ services:
     networks:
       - swarm_net
     command: ["sleep", "infinity"]
-    mem_limit: 3g
-    cpus: 4.0
+    mem_limit: 2g
+    cpus: 6.5
     healthcheck:
       test: ["CMD-SHELL", "test -x /opt/PX4-Autopilot/build/px4_sitl_default/bin/px4 && getent hosts host.docker.internal"]
       interval: 10s

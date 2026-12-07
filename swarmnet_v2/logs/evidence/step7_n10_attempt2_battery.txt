@@ -1,0 +1,407 @@
+UTC: 2026-12-04T12:34:22.549465+00:00
+CWD: /Users/dharavbhatt/swaram_net
+COMMAND: ./venv/bin/python swarmnet_v2/scripts/step7_scale_run.py --n 10 --grid-width 5 --spacing 2.0 --altitude 2.5 --duration 60 --budget-gb 7.65 --startup-timeout 300 --takeoff-timeout 240
+
+
+>>> [ros2_nodes] source /opt/ros/humble/setup.bash && source /ros2_ws/install/setup.bash && python3 /swarmnet/scripts/fleet_hover_control.py calibrate --n-drones 10 --output /tmp/step7_n10_params.yaml --port 17000 --settle 2.0 --timeout 300.0
+{
+  "calibrated_file": "/tmp/step7_n10_params.yaml",
+  "vehicles": {
+    "1": {
+      "gt_world_enu": [
+        -4.0,
+        -1.0,
+        -0.013000186828092702
+      ],
+      "mavros_local": [
+        -0.017622269690036774,
+        0.03503302484750748,
+        -0.002975150942802429
+      ],
+      "local_origin_world_enu": [
+        -3.9823777303099632,
+        -1.0350330248475075,
+        -0.010025035885290273
+      ]
+    },
+    "2": {
+      "gt_world_enu": [
+        -2.0,
+        -1.0,
+        -0.013000186828092702
+      ],
+      "mavros_local": [
+        0.020536324009299278,
+        -0.017356131225824356,
+        0.029727160930633545
+      ],
+      "local_origin_world_enu": [
+        -2.0205363240092993,
+        -0.9826438687741756,
+        -0.04272734775872625
+      ]
+    },
+    "3": {
+      "gt_world_enu": [
+        6.751572183492301e-19,
+        -1.0,
+        -0.013000186828092702
+      ],
+      "mavros_local": [
+        0.007714780513197184,
+        0.010982832871377468,
+        0.0570078045129776
+      ],
+      "local_origin_world_enu": [
+        -0.007714780513197183,
+        -1.0109828328713775,
+        -0.0700079913410703
+      ]
+    },
+    "4": {
+      "gt_world_enu": [
+        2.0,
+        -1.0,
+        -0.013000186828092702
+      ],
+      "mavros_local": [
+        0.007390039507299662,
+        0.011558870784938335,
+        0.07686655223369598
+      ],
+      "local_origin_world_enu": [
+        1.9926099604927003,
+        -1.0115588707849383,
+        -0.08986673906178869
+      ]
+    },
+    "5": {
+      "gt_world_enu": [
+        4.0,
+        -1.0,
+        -0.013000186828026783
+      ],
+      "mavros_local": [
+        -0.0007409160025417805,
+        0.01790631376206875,
+        -0.05610175430774689
+      ],
+      "local_origin_world_enu": [
+        4.000740916002542,
+        -1.0179063137620687,
+        0.043101567479720104
+      ]
+    },
+    "6": {
+      "gt_world_enu": [
+        -4.0,
+        1.0,
+        -0.013000186828092702
+      ],
+      "mavros_local": [
+        0.00807070080190897,
+        0.011798808351159096,
+        -0.07185408473014832
+      ],
+      "local_origin_world_enu": [
+        -4.008070700801909,
+        0.9882011916488409,
+        0.05885389790205561
+      ]
+    },
+    "7": {
+      "gt_world_enu": [
+        -2.0,
+        1.0,
+        -0.01300018682807541
+      ],
+      "mavros_local": [
+        0.009752490557730198,
+        0.03155122324824333,
+        0.0303180068731308
+      ],
+      "local_origin_world_enu": [
+        -2.00975249055773,
+        0.9684487767517567,
+        -0.04331819370120621
+      ]
+    },
+    "8": {
+      "gt_world_enu": [
+        9.237302726340011e-19,
+        1.0,
+        -0.013000186828078353
+      ],
+      "mavros_local": [
+        0.00941331684589386,
+        0.021487459540367126,
+        -0.011853322386741638
+      ],
+      "local_origin_world_enu": [
+        -0.009413316845893858,
+        0.9785125404596329,
+        -0.0011468644413367146
+      ]
+    },
+    "9": {
+      "gt_world_enu": [
+        2.0,
+        1.0,
+        -0.013000186828066085
+      ],
+      "mavros_local": [
+        0.012029198929667473,
+        -0.0008903773268684745,
+        -0.016566649079322815
+      ],
+      "local_origin_world_enu": [
+        1.9879708010703325,
+        1.0008903773268685,
+        0.00356646225125673
+      ]
+    },
+    "10": {
+      "gt_world_enu": [
+        4.0,
+        1.0,
+        -0.01300018682809273
+      ],
+      "mavros_local": [
+        0.00728943757712841,
+        0.03907453268766403,
+        -0.014358848333358765
+      ],
+      "local_origin_world_enu": [
+        3.9927105624228716,
+        0.960925467312336,
+        0.0013586615052660345
+      ]
+    }
+  }
+}
+
+>>> [ros2_nodes] source /opt/ros/humble/setup.bash && source /ros2_ws/install/setup.bash && python3 /swarmnet/scripts/fleet_hover_control.py takeoff --n-drones 10 --tolerance 0.55 --hold-stable-s 2.0 --timeout 240.0
+[takeoff-wait] ready_vehicles=0/10 ready_services=2/10
+[takeoff-wait] ready_vehicles=0/10 ready_services=6/10
+[takeoff-wait] ready_vehicles=8/10 ready_services=10/10
+[cmd] drone 1 OFFBOARD -> True
+[cmd] drone 1 ARM -> True
+[cmd] drone 2 OFFBOARD -> True
+[cmd] drone 2 ARM -> True
+[cmd] drone 3 OFFBOARD -> True
+[cmd] drone 4 OFFBOARD -> True
+[cmd] drone 4 ARM -> True
+[cmd] drone 5 OFFBOARD -> True
+[cmd] drone 5 ARM -> True
+[cmd] drone 6 OFFBOARD -> True
+[cmd] drone 6 ARM -> True
+[cmd] drone 7 OFFBOARD -> True
+[cmd] drone 7 ARM -> True
+[cmd] drone 8 OFFBOARD -> True
+[cmd] drone 8 ARM -> True
+[cmd] drone 9 OFFBOARD -> True
+[cmd] drone 9 ARM -> True
+[cmd] drone 10 OFFBOARD -> True
+[cmd] drone 10 ARM -> True
+[cmd] drone 3 ARM -> True
+[takeoff] d1:mode=POSCTL armed=False err=2.519m, d2:mode=OFFBOARD armed=True err=2.497m, d3:mode=AUTO.LOITER armed=False err=2.543m, d4:mode=AUTO.LOITER armed=False err=2.531m, d5:mode=OFFBOARD armed=True err=2.531m, d6:mode=AUTO.LOITER armed=False err=2.506m, d7:mode=OFFBOARD armed=True err=2.525m, d8:mode=AUTO.LOITER armed=False err=2.553m, d9:mode=AUTO.LOITER armed=False err=2.446m, d10:mode=AUTO.LOITER armed=False err=2.460m
+[cmd] drone 3 OFFBOARD -> True
+[cmd] drone 3 ARM -> True
+[cmd] drone 4 OFFBOARD -> True
+[cmd] drone 4 ARM -> True
+[cmd] drone 6 OFFBOARD -> True
+[cmd] drone 6 ARM -> True
+[cmd] drone 8 OFFBOARD -> True
+[cmd] drone 8 ARM -> True
+[takeoff] d1:mode=OFFBOARD armed=True err=2.531m, d2:mode=OFFBOARD armed=True err=2.495m, d3:mode=OFFBOARD armed=True err=2.542m, d4:mode=OFFBOARD armed=True err=2.532m, d5:mode=OFFBOARD armed=True err=2.526m, d6:mode=OFFBOARD armed=True err=2.502m, d7:mode=OFFBOARD armed=True err=2.512m, d8:mode=OFFBOARD armed=True err=2.530m, d9:mode=OFFBOARD armed=True err=2.439m, d10:mode=OFFBOARD armed=True err=2.468m
+[takeoff] d1:mode=OFFBOARD armed=True err=2.541m, d2:mode=OFFBOARD armed=True err=2.467m, d3:mode=OFFBOARD armed=True err=2.529m, d4:mode=OFFBOARD armed=True err=2.470m, d5:mode=OFFBOARD armed=True err=2.525m, d6:mode=OFFBOARD armed=True err=2.510m, d7:mode=OFFBOARD armed=True err=2.516m, d8:mode=OFFBOARD armed=True err=2.460m, d9:mode=OFFBOARD armed=True err=2.452m, d10:mode=OFFBOARD armed=True err=2.440m
+[takeoff] d1:mode=OFFBOARD armed=True err=1.177m, d2:mode=OFFBOARD armed=True err=1.180m, d3:mode=OFFBOARD armed=True err=1.253m, d4:mode=OFFBOARD armed=True err=1.187m, d5:mode=OFFBOARD armed=True err=1.157m, d6:mode=OFFBOARD armed=True err=1.150m, d7:mode=OFFBOARD armed=True err=1.189m, d8:mode=OFFBOARD armed=True err=1.227m, d9:mode=OFFBOARD armed=True err=1.216m, d10:mode=OFFBOARD armed=True err=1.244m
+[takeoff] d1:mode=OFFBOARD armed=True err=0.444m, d2:mode=OFFBOARD armed=True err=0.466m, d3:mode=OFFBOARD armed=True err=0.466m, d4:mode=OFFBOARD armed=True err=0.505m, d5:mode=OFFBOARD armed=True err=0.423m, d6:mode=OFFBOARD armed=True err=0.432m, d7:mode=OFFBOARD armed=True err=0.454m, d8:mode=OFFBOARD armed=True err=0.535m, d9:mode=OFFBOARD armed=True err=0.471m, d10:mode=OFFBOARD armed=True err=NaN
+[takeoff] d1:mode=OFFBOARD armed=True err=0.184m, d2:mode=OFFBOARD armed=True err=0.194m, d3:mode=OFFBOARD armed=True err=0.185m, d4:mode=OFFBOARD armed=True err=0.186m, d5:mode=OFFBOARD armed=True err=0.183m, d6:mode=OFFBOARD armed=True err=0.178m, d7:mode=OFFBOARD armed=True err=0.188m, d8:mode=OFFBOARD armed=True err=0.233m, d9:mode=OFFBOARD armed=True err=0.196m, d10:mode=OFFBOARD armed=True err=NaN
+[takeoff] d1:mode=OFFBOARD armed=True err=0.068m, d2:mode=OFFBOARD armed=True err=0.078m, d3:mode=OFFBOARD armed=True err=0.077m, d4:mode=OFFBOARD armed=True err=0.069m, d5:mode=OFFBOARD armed=True err=0.071m, d6:mode=OFFBOARD armed=True err=0.065m, d7:mode=OFFBOARD armed=True err=0.064m, d8:mode=OFFBOARD armed=True err=0.093m, d9:mode=OFFBOARD armed=True err=0.074m, d10:mode=OFFBOARD armed=True err=NaN
+[takeoff] d1:mode=OFFBOARD armed=True err=0.050m, d2:mode=OFFBOARD armed=True err=0.032m, d3:mode=OFFBOARD armed=True err=0.027m, d4:mode=OFFBOARD armed=True err=0.022m, d5:mode=OFFBOARD armed=True err=0.021m, d6:mode=OFFBOARD armed=True err=0.018m, d7:mode=OFFBOARD armed=True err=0.028m, d8:mode=OFFBOARD armed=True err=0.033m, d9:mode=OFFBOARD armed=True err=0.036m, d10:mode=OFFBOARD armed=True err=NaN
+[takeoff] d1:mode=OFFBOARD armed=True err=0.034m, d2:mode=OFFBOARD armed=True err=0.012m, d3:mode=OFFBOARD armed=True err=0.016m, d4:mode=OFFBOARD armed=True err=0.053m, d5:mode=OFFBOARD armed=True err=0.024m, d6:mode=OFFBOARD armed=True err=0.010m, d7:mode=OFFBOARD armed=True err=0.032m, d8:mode=OFFBOARD armed=True err=0.016m, d9:mode=OFFBOARD armed=True err=0.025m, d10:mode=OFFBOARD armed=True err=NaN
+[takeoff] d1:mode=OFFBOARD armed=True err=0.021m, d2:mode=OFFBOARD armed=True err=0.023m, d3:mode=OFFBOARD armed=True err=0.035m, d4:mode=OFFBOARD armed=True err=0.036m, d5:mode=OFFBOARD armed=True err=0.014m, d6:mode=OFFBOARD armed=True err=0.007m, d7:mode=OFFBOARD armed=True err=0.035m, d8:mode=OFFBOARD armed=True err=0.012m, d9:mode=OFFBOARD armed=True err=0.017m, d10:mode=OFFBOARD armed=True err=NaN
+[takeoff] d1:mode=OFFBOARD armed=True err=0.028m, d2:mode=OFFBOARD armed=True err=0.019m, d3:mode=OFFBOARD armed=True err=0.018m, d4:mode=OFFBOARD armed=True err=0.016m, d5:mode=OFFBOARD armed=True err=0.013m, d6:mode=OFFBOARD armed=True err=0.013m, d7:mode=OFFBOARD armed=True err=0.019m, d8:mode=OFFBOARD armed=True err=0.022m, d9:mode=OFFBOARD armed=True err=0.034m, d10:mode=OFFBOARD armed=True err=NaN
+[takeoff] d1:mode=OFFBOARD armed=True err=0.011m, d2:mode=OFFBOARD armed=True err=0.015m, d3:mode=OFFBOARD armed=True err=0.047m, d4:mode=OFFBOARD armed=True err=0.033m, d5:mode=OFFBOARD armed=True err=0.009m, d6:mode=OFFBOARD armed=True err=0.024m, d7:mode=OFFBOARD armed=True err=0.018m, d8:mode=OFFBOARD armed=True err=0.034m, d9:mode=OFFBOARD armed=True err=0.021m, d10:mode=OFFBOARD armed=True err=NaN
+[takeoff] d1:mode=OFFBOARD armed=True err=0.040m, d2:mode=OFFBOARD armed=True err=0.021m, d3:mode=OFFBOARD armed=True err=0.024m, d4:mode=OFFBOARD armed=True err=0.029m, d5:mode=OFFBOARD armed=True err=0.033m, d6:mode=OFFBOARD armed=True err=0.023m, d7:mode=OFFBOARD armed=True err=0.018m, d8:mode=OFFBOARD armed=True err=0.016m, d9:mode=OFFBOARD armed=True err=0.024m, d10:mode=OFFBOARD armed=True err=NaN
+[takeoff] d1:mode=OFFBOARD armed=True err=0.017m, d2:mode=OFFBOARD armed=True err=0.029m, d3:mode=OFFBOARD armed=True err=0.015m, d4:mode=OFFBOARD armed=True err=0.019m, d5:mode=OFFBOARD armed=True err=0.024m, d6:mode=OFFBOARD armed=True err=0.031m, d7:mode=OFFBOARD armed=True err=0.027m, d8:mode=OFFBOARD armed=True err=0.027m, d9:mode=OFFBOARD armed=True err=0.027m, d10:mode=OFFBOARD armed=True err=NaN
+[takeoff] d1:mode=OFFBOARD armed=True err=0.025m, d2:mode=OFFBOARD armed=True err=0.025m, d3:mode=OFFBOARD armed=True err=0.017m, d4:mode=OFFBOARD armed=True err=0.038m, d5:mode=OFFBOARD armed=True err=0.034m, d6:mode=OFFBOARD armed=True err=0.013m, d7:mode=OFFBOARD armed=True err=0.012m, d8:mode=OFFBOARD armed=True err=0.012m, d9:mode=OFFBOARD armed=True err=0.021m, d10:mode=OFFBOARD armed=True err=NaN
+[takeoff] d1:mode=OFFBOARD armed=True err=0.013m, d2:mode=OFFBOARD armed=True err=0.024m, d3:mode=OFFBOARD armed=True err=0.035m, d4:mode=OFFBOARD armed=True err=0.021m, d5:mode=OFFBOARD armed=True err=0.031m, d6:mode=OFFBOARD armed=True err=0.031m, d7:mode=OFFBOARD armed=True err=0.018m, d8:mode=OFFBOARD armed=True err=0.021m, d9:mode=OFFBOARD armed=True err=0.016m, d10:mode=OFFBOARD armed=True err=NaN
+[takeoff] d1:mode=OFFBOARD armed=True err=0.026m, d2:mode=OFFBOARD armed=True err=0.008m, d3:mode=OFFBOARD armed=True err=0.015m, d4:mode=OFFBOARD armed=True err=0.033m, d5:mode=OFFBOARD armed=True err=0.020m, d6:mode=OFFBOARD armed=True err=0.027m, d7:mode=OFFBOARD armed=True err=0.016m, d8:mode=OFFBOARD armed=True err=0.018m, d9:mode=OFFBOARD armed=True err=0.018m, d10:mode=OFFBOARD armed=True err=NaN
+[takeoff] d1:mode=OFFBOARD armed=True err=0.008m, d2:mode=OFFBOARD armed=True err=0.007m, d3:mode=OFFBOARD armed=True err=0.031m, d4:mode=OFFBOARD armed=True err=0.027m, d5:mode=OFFBOARD armed=True err=0.014m, d6:mode=OFFBOARD armed=True err=0.014m, d7:mode=OFFBOARD armed=True err=0.030m, d8:mode=OFFBOARD armed=True err=0.015m, d9:mode=OFFBOARD armed=True err=0.016m, d10:mode=OFFBOARD armed=True err=NaN
+[takeoff] d1:mode=OFFBOARD armed=True err=0.026m, d2:mode=OFFBOARD armed=True err=0.026m, d3:mode=OFFBOARD armed=True err=0.010m, d4:mode=OFFBOARD armed=True err=0.026m, d5:mode=OFFBOARD armed=True err=0.020m, d6:mode=OFFBOARD armed=True err=0.022m, d7:mode=OFFBOARD armed=True err=0.018m, d8:mode=OFFBOARD armed=True err=0.011m, d9:mode=OFFBOARD armed=True err=0.015m, d10:mode=OFFBOARD armed=True err=NaN
+[takeoff] d1:mode=OFFBOARD armed=True err=0.034m, d2:mode=OFFBOARD armed=True err=0.032m, d3:mode=OFFBOARD armed=True err=0.012m, d4:mode=OFFBOARD armed=True err=0.017m, d5:mode=OFFBOARD armed=True err=0.003m, d6:mode=OFFBOARD armed=True err=0.032m, d7:mode=OFFBOARD armed=True err=0.015m, d8:mode=OFFBOARD armed=True err=0.005m, d9:mode=OFFBOARD armed=True err=0.023m, d10:mode=OFFBOARD armed=True err=NaN
+[takeoff] d1:mode=OFFBOARD armed=True err=0.033m, d2:mode=OFFBOARD armed=True err=0.022m, d3:mode=OFFBOARD armed=True err=0.018m, d4:mode=OFFBOARD armed=True err=0.023m, d5:mode=OFFBOARD armed=True err=0.021m, d6:mode=OFFBOARD armed=True err=0.010m, d7:mode=OFFBOARD armed=True err=0.017m, d8:mode=OFFBOARD armed=True err=0.015m, d9:mode=OFFBOARD armed=True err=0.041m, d10:mode=OFFBOARD armed=True err=NaN
+[takeoff] d1:mode=OFFBOARD armed=True err=0.025m, d2:mode=OFFBOARD armed=True err=0.025m, d3:mode=OFFBOARD armed=True err=0.011m, d4:mode=OFFBOARD armed=True err=0.032m, d5:mode=OFFBOARD armed=True err=0.027m, d6:mode=OFFBOARD armed=True err=0.032m, d7:mode=OFFBOARD armed=True err=0.013m, d8:mode=OFFBOARD armed=True err=0.015m, d9:mode=OFFBOARD armed=True err=0.024m, d10:mode=OFFBOARD armed=True err=NaN
+[takeoff] d1:mode=OFFBOARD armed=True err=0.019m, d2:mode=OFFBOARD armed=True err=0.018m, d3:mode=OFFBOARD armed=True err=0.015m, d4:mode=OFFBOARD armed=True err=0.050m, d5:mode=OFFBOARD armed=True err=0.028m, d6:mode=OFFBOARD armed=True err=0.018m, d7:mode=OFFBOARD armed=True err=0.014m, d8:mode=OFFBOARD armed=True err=0.026m, d9:mode=OFFBOARD armed=True err=0.042m, d10:mode=OFFBOARD armed=True err=NaN
+[takeoff] d1:mode=OFFBOARD armed=True err=0.043m, d2:mode=OFFBOARD armed=True err=0.030m, d3:mode=OFFBOARD armed=True err=0.016m, d4:mode=OFFBOARD armed=True err=0.030m, d5:mode=OFFBOARD armed=True err=0.016m, d6:mode=OFFBOARD armed=True err=0.033m, d7:mode=OFFBOARD armed=True err=0.020m, d8:mode=OFFBOARD armed=True err=0.035m, d9:mode=OFFBOARD armed=True err=0.028m, d10:mode=OFFBOARD armed=True err=NaN
+[takeoff] d1:mode=OFFBOARD armed=True err=0.040m, d2:mode=OFFBOARD armed=True err=0.033m, d3:mode=OFFBOARD armed=True err=0.027m, d4:mode=OFFBOARD armed=True err=0.021m, d5:mode=OFFBOARD armed=True err=0.017m, d6:mode=OFFBOARD armed=True err=0.016m, d7:mode=OFFBOARD armed=True err=0.042m, d8:mode=OFFBOARD armed=True err=0.020m, d9:mode=OFFBOARD armed=True err=0.006m, d10:mode=OFFBOARD armed=True err=NaN
+[takeoff] d1:mode=OFFBOARD armed=True err=0.034m, d2:mode=OFFBOARD armed=True err=0.028m, d3:mode=OFFBOARD armed=True err=0.017m, d4:mode=OFFBOARD armed=True err=0.032m, d5:mode=OFFBOARD armed=True err=0.008m, d6:mode=OFFBOARD armed=True err=0.019m, d7:mode=OFFBOARD armed=True err=0.022m, d8:mode=OFFBOARD armed=True err=0.025m, d9:mode=OFFBOARD armed=True err=0.019m, d10:mode=OFFBOARD armed=True err=NaN
+[takeoff] d1:mode=OFFBOARD armed=True err=0.008m, d2:mode=OFFBOARD armed=True err=0.031m, d3:mode=OFFBOARD armed=True err=0.016m, d4:mode=OFFBOARD armed=True err=0.018m, d5:mode=OFFBOARD armed=True err=0.034m, d6:mode=OFFBOARD armed=True err=0.029m, d7:mode=OFFBOARD armed=True err=0.019m, d8:mode=OFFBOARD armed=True err=0.013m, d9:mode=OFFBOARD armed=True err=0.024m, d10:mode=OFFBOARD armed=True err=NaN
+[takeoff] d1:mode=OFFBOARD armed=True err=0.031m, d2:mode=OFFBOARD armed=True err=0.030m, d3:mode=OFFBOARD armed=True err=0.030m, d4:mode=OFFBOARD armed=True err=0.017m, d5:mode=OFFBOARD armed=True err=0.036m, d6:mode=OFFBOARD armed=True err=0.026m, d7:mode=OFFBOARD armed=True err=0.021m, d8:mode=OFFBOARD armed=True err=0.019m, d9:mode=OFFBOARD armed=True err=0.012m, d10:mode=OFFBOARD armed=True err=NaN
+[takeoff] d1:mode=OFFBOARD armed=True err=0.037m, d2:mode=OFFBOARD armed=True err=0.007m, d3:mode=OFFBOARD armed=True err=0.016m, d4:mode=OFFBOARD armed=True err=0.027m, d5:mode=OFFBOARD armed=True err=0.027m, d6:mode=OFFBOARD armed=True err=0.025m, d7:mode=OFFBOARD armed=True err=0.031m, d8:mode=OFFBOARD armed=True err=0.023m, d9:mode=OFFBOARD armed=True err=0.038m, d10:mode=OFFBOARD armed=True err=NaN
+[takeoff] d1:mode=OFFBOARD armed=True err=0.022m, d2:mode=OFFBOARD armed=True err=0.012m, d3:mode=OFFBOARD armed=True err=0.010m, d4:mode=OFFBOARD armed=True err=0.026m, d5:mode=OFFBOARD armed=True err=0.030m, d6:mode=OFFBOARD armed=True err=0.028m, d7:mode=OFFBOARD armed=True err=0.010m, d8:mode=OFFBOARD armed=True err=0.021m, d9:mode=OFFBOARD armed=True err=0.019m, d10:mode=OFFBOARD armed=True err=NaN
+[takeoff] d1:mode=OFFBOARD armed=True err=0.037m, d2:mode=OFFBOARD armed=True err=0.022m, d3:mode=OFFBOARD armed=True err=0.018m, d4:mode=OFFBOARD armed=True err=0.017m, d5:mode=OFFBOARD armed=True err=0.019m, d6:mode=OFFBOARD armed=True err=0.005m, d7:mode=OFFBOARD armed=True err=0.033m, d8:mode=OFFBOARD armed=True err=0.033m, d9:mode=OFFBOARD armed=True err=0.021m, d10:mode=OFFBOARD armed=True err=NaN
+[takeoff] d1:mode=OFFBOARD armed=True err=0.023m, d2:mode=OFFBOARD armed=True err=0.026m, d3:mode=OFFBOARD armed=True err=0.021m, d4:mode=OFFBOARD armed=True err=0.026m, d5:mode=OFFBOARD armed=True err=0.014m, d6:mode=OFFBOARD armed=True err=0.052m, d7:mode=OFFBOARD armed=True err=0.019m, d8:mode=OFFBOARD armed=True err=0.011m, d9:mode=OFFBOARD armed=True err=0.045m, d10:mode=OFFBOARD armed=True err=NaN
+[takeoff] d1:mode=OFFBOARD armed=True err=0.005m, d2:mode=OFFBOARD armed=True err=0.023m, d3:mode=OFFBOARD armed=True err=0.030m, d4:mode=OFFBOARD armed=True err=0.042m, d5:mode=OFFBOARD armed=True err=0.014m, d6:mode=OFFBOARD armed=True err=0.023m, d7:mode=OFFBOARD armed=True err=0.025m, d8:mode=OFFBOARD armed=True err=0.021m, d9:mode=OFFBOARD armed=True err=0.032m, d10:mode=OFFBOARD armed=True err=NaN
+[takeoff] d1:mode=OFFBOARD armed=True err=0.030m, d2:mode=OFFBOARD armed=True err=0.031m, d3:mode=OFFBOARD armed=True err=0.017m, d4:mode=OFFBOARD armed=True err=0.014m, d5:mode=OFFBOARD armed=True err=0.035m, d6:mode=OFFBOARD armed=True err=0.021m, d7:mode=OFFBOARD armed=True err=0.021m, d8:mode=OFFBOARD armed=True err=0.029m, d9:mode=OFFBOARD armed=True err=0.014m, d10:mode=OFFBOARD armed=True err=NaN
+[takeoff] d1:mode=OFFBOARD armed=True err=0.022m, d2:mode=OFFBOARD armed=True err=0.015m, d3:mode=OFFBOARD armed=True err=0.016m, d4:mode=OFFBOARD armed=True err=0.032m, d5:mode=OFFBOARD armed=True err=0.037m, d6:mode=OFFBOARD armed=True err=0.021m, d7:mode=OFFBOARD armed=True err=0.036m, d8:mode=OFFBOARD armed=True err=0.017m, d9:mode=OFFBOARD armed=True err=0.025m, d10:mode=OFFBOARD armed=True err=NaN
+[takeoff] d1:mode=OFFBOARD armed=True err=0.013m, d2:mode=OFFBOARD armed=True err=0.023m, d3:mode=OFFBOARD armed=True err=0.011m, d4:mode=OFFBOARD armed=True err=0.011m, d5:mode=OFFBOARD armed=True err=0.027m, d6:mode=OFFBOARD armed=True err=0.033m, d7:mode=OFFBOARD armed=True err=0.009m, d8:mode=OFFBOARD armed=True err=0.014m, d9:mode=OFFBOARD armed=True err=0.030m, d10:mode=OFFBOARD armed=True err=NaN
+[takeoff] d1:mode=OFFBOARD armed=True err=0.029m, d2:mode=OFFBOARD armed=True err=0.030m, d3:mode=OFFBOARD armed=True err=0.006m, d4:mode=OFFBOARD armed=True err=0.038m, d5:mode=OFFBOARD armed=True err=0.030m, d6:mode=OFFBOARD armed=True err=0.026m, d7:mode=OFFBOARD armed=True err=0.018m, d8:mode=OFFBOARD armed=True err=0.010m, d9:mode=OFFBOARD armed=True err=0.011m, d10:mode=OFFBOARD armed=True err=NaN
+[takeoff] d1:mode=OFFBOARD armed=True err=0.022m, d2:mode=OFFBOARD armed=True err=0.039m, d3:mode=OFFBOARD armed=True err=0.023m, d4:mode=OFFBOARD armed=True err=0.012m, d5:mode=OFFBOARD armed=True err=0.019m, d6:mode=OFFBOARD armed=True err=0.018m, d7:mode=OFFBOARD armed=True err=0.019m, d8:mode=OFFBOARD armed=True err=0.027m, d9:mode=OFFBOARD armed=True err=0.050m, d10:mode=OFFBOARD armed=True err=NaN
+[takeoff] d1:mode=OFFBOARD armed=True err=0.006m, d2:mode=OFFBOARD armed=True err=0.030m, d3:mode=OFFBOARD armed=True err=0.016m, d4:mode=OFFBOARD armed=True err=0.016m, d5:mode=OFFBOARD armed=True err=0.030m, d6:mode=OFFBOARD armed=True err=0.036m, d7:mode=OFFBOARD armed=True err=0.022m, d8:mode=OFFBOARD armed=True err=0.028m, d9:mode=OFFBOARD armed=True err=0.064m, d10:mode=OFFBOARD armed=True err=NaN
+[takeoff] d1:mode=OFFBOARD armed=True err=0.060m, d2:mode=OFFBOARD armed=True err=0.021m, d3:mode=OFFBOARD armed=True err=0.011m, d4:mode=OFFBOARD armed=True err=0.035m, d5:mode=OFFBOARD armed=True err=0.019m, d6:mode=OFFBOARD armed=True err=0.029m, d7:mode=OFFBOARD armed=True err=0.021m, d8:mode=OFFBOARD armed=True err=0.024m, d9:mode=OFFBOARD armed=True err=0.057m, d10:mode=OFFBOARD armed=True err=NaN
+[takeoff] d1:mode=OFFBOARD armed=True err=0.015m, d2:mode=OFFBOARD armed=True err=0.025m, d3:mode=OFFBOARD armed=True err=0.034m, d4:mode=OFFBOARD armed=True err=0.026m, d5:mode=OFFBOARD armed=True err=0.031m, d6:mode=OFFBOARD armed=True err=0.017m, d7:mode=OFFBOARD armed=True err=0.028m, d8:mode=OFFBOARD armed=True err=0.015m, d9:mode=OFFBOARD armed=True err=0.028m, d10:mode=OFFBOARD armed=True err=NaN
+[takeoff] d1:mode=OFFBOARD armed=True err=0.029m, d2:mode=OFFBOARD armed=True err=0.026m, d3:mode=OFFBOARD armed=True err=0.017m, d4:mode=OFFBOARD armed=True err=0.033m, d5:mode=OFFBOARD armed=True err=0.020m, d6:mode=OFFBOARD armed=True err=0.011m, d7:mode=OFFBOARD armed=True err=0.010m, d8:mode=OFFBOARD armed=True err=0.020m, d9:mode=OFFBOARD armed=True err=0.041m, d10:mode=OFFBOARD armed=True err=NaN
+[takeoff] d1:mode=OFFBOARD armed=True err=0.039m, d2:mode=OFFBOARD armed=True err=0.018m, d3:mode=OFFBOARD armed=True err=0.032m, d4:mode=OFFBOARD armed=True err=0.028m, d5:mode=OFFBOARD armed=True err=0.026m, d6:mode=OFFBOARD armed=True err=0.020m, d7:mode=OFFBOARD armed=True err=0.032m, d8:mode=OFFBOARD armed=True err=0.018m, d9:mode=OFFBOARD armed=True err=0.023m, d10:mode=OFFBOARD armed=True err=NaN
+[takeoff] d1:mode=OFFBOARD armed=True err=0.020m, d2:mode=OFFBOARD armed=True err=0.012m, d3:mode=OFFBOARD armed=True err=0.028m, d4:mode=OFFBOARD armed=True err=0.027m, d5:mode=OFFBOARD armed=True err=0.024m, d6:mode=OFFBOARD armed=True err=0.039m, d7:mode=OFFBOARD armed=True err=0.020m, d8:mode=OFFBOARD armed=True err=0.011m, d9:mode=OFFBOARD armed=True err=0.022m, d10:mode=OFFBOARD armed=True err=NaN
+[takeoff] d1:mode=OFFBOARD armed=True err=0.006m, d2:mode=OFFBOARD armed=True err=0.024m, d3:mode=OFFBOARD armed=True err=0.011m, d4:mode=OFFBOARD armed=True err=0.020m, d5:mode=OFFBOARD armed=True err=0.015m, d6:mode=OFFBOARD armed=True err=0.017m, d7:mode=OFFBOARD armed=True err=0.025m, d8:mode=OFFBOARD armed=True err=0.010m, d9:mode=OFFBOARD armed=True err=0.021m, d10:mode=OFFBOARD armed=True err=NaN
+[takeoff] d1:mode=OFFBOARD armed=True err=0.031m, d2:mode=OFFBOARD armed=True err=0.028m, d3:mode=OFFBOARD armed=True err=0.043m, d4:mode=OFFBOARD armed=True err=0.042m, d5:mode=OFFBOARD armed=True err=0.027m, d6:mode=OFFBOARD armed=True err=0.020m, d7:mode=OFFBOARD armed=True err=0.006m, d8:mode=OFFBOARD armed=True err=0.018m, d9:mode=OFFBOARD armed=True err=0.010m, d10:mode=OFFBOARD armed=True err=NaN
+[takeoff] d1:mode=OFFBOARD armed=True err=0.020m, d2:mode=OFFBOARD armed=True err=0.029m, d3:mode=OFFBOARD armed=True err=0.021m, d4:mode=OFFBOARD armed=True err=0.011m, d5:mode=OFFBOARD armed=True err=0.004m, d6:mode=OFFBOARD armed=True err=0.016m, d7:mode=OFFBOARD armed=True err=0.014m, d8:mode=OFFBOARD armed=True err=0.028m, d9:mode=OFFBOARD armed=True err=0.016m, d10:mode=OFFBOARD armed=True err=NaN
+[takeoff] d1:mode=OFFBOARD armed=True err=0.032m, d2:mode=OFFBOARD armed=True err=0.019m, d3:mode=OFFBOARD armed=True err=NaN, d4:mode=OFFBOARD armed=True err=0.019m, d5:mode=OFFBOARD armed=True err=0.009m, d6:mode=OFFBOARD armed=True err=NaN, d7:mode=OFFBOARD armed=True err=0.016m, d8:mode=OFFBOARD armed=True err=0.022m, d9:mode=OFFBOARD armed=True err=0.021m, d10:mode=OFFBOARD armed=True err=NaN
+[takeoff] d1:mode=OFFBOARD armed=True err=0.022m, d2:mode=OFFBOARD armed=True err=0.006m, d3:mode=OFFBOARD armed=True err=0.026m, d4:mode=OFFBOARD armed=True err=0.017m, d5:mode=OFFBOARD armed=True err=0.023m, d6:mode=OFFBOARD armed=True err=0.025m, d7:mode=OFFBOARD armed=True err=0.027m, d8:mode=OFFBOARD armed=True err=0.023m, d9:mode=OFFBOARD armed=True err=0.020m, d10:mode=OFFBOARD armed=True err=NaN
+[takeoff] d1:mode=OFFBOARD armed=True err=0.022m, d2:mode=OFFBOARD armed=True err=0.040m, d3:mode=OFFBOARD armed=True err=0.022m, d4:mode=OFFBOARD armed=True err=0.034m, d5:mode=OFFBOARD armed=True err=0.019m, d6:mode=OFFBOARD armed=True err=0.046m, d7:mode=OFFBOARD armed=True err=0.021m, d8:mode=OFFBOARD armed=True err=0.015m, d9:mode=OFFBOARD armed=True err=0.015m, d10:mode=OFFBOARD armed=True err=NaN
+[takeoff] d1:mode=OFFBOARD armed=True err=NaN, d2:mode=OFFBOARD armed=True err=0.037m, d3:mode=OFFBOARD armed=True err=0.015m, d4:mode=OFFBOARD armed=True err=0.033m, d5:mode=OFFBOARD armed=True err=0.006m, d6:mode=OFFBOARD armed=True err=0.043m, d7:mode=OFFBOARD armed=True err=0.018m, d8:mode=OFFBOARD armed=True err=0.015m, d9:mode=OFFBOARD armed=True err=0.019m, d10:mode=OFFBOARD armed=True err=NaN
+[takeoff] d1:mode=OFFBOARD armed=True err=NaN, d2:mode=OFFBOARD armed=True err=NaN, d3:mode=OFFBOARD armed=True err=0.017m, d4:mode=OFFBOARD armed=True err=0.059m, d5:mode=OFFBOARD armed=True err=NaN, d6:mode=OFFBOARD armed=True err=NaN, d7:mode=OFFBOARD armed=True err=NaN, d8:mode=OFFBOARD armed=True err=0.008m, d9:mode=OFFBOARD armed=True err=NaN, d10:mode=OFFBOARD armed=True err=NaN
+[takeoff] d1:mode=OFFBOARD armed=True err=0.022m, d2:mode=OFFBOARD armed=True err=0.020m, d3:mode=OFFBOARD armed=True err=0.024m, d4:mode=OFFBOARD armed=True err=0.077m, d5:mode=OFFBOARD armed=True err=0.045m, d6:mode=OFFBOARD armed=True err=0.044m, d7:mode=OFFBOARD armed=True err=0.028m, d8:mode=OFFBOARD armed=True err=0.046m, d9:mode=OFFBOARD armed=True err=0.020m, d10:mode=OFFBOARD armed=True err=NaN
+[takeoff] d1:mode=OFFBOARD armed=True err=0.024m, d2:mode=OFFBOARD armed=True err=0.013m, d3:mode=OFFBOARD armed=True err=0.051m, d4:mode=OFFBOARD armed=True err=0.089m, d5:mode=OFFBOARD armed=True err=0.045m, d6:mode=OFFBOARD armed=True err=0.046m, d7:mode=OFFBOARD armed=True err=0.028m, d8:mode=OFFBOARD armed=True err=0.036m, d9:mode=OFFBOARD armed=True err=0.023m, d10:mode=OFFBOARD armed=True err=NaN
+[takeoff] d1:mode=OFFBOARD armed=True err=NaN, d2:mode=OFFBOARD armed=True err=0.027m, d3:mode=OFFBOARD armed=True err=0.079m, d4:mode=OFFBOARD armed=True err=0.082m, d5:mode=OFFBOARD armed=True err=0.031m, d6:mode=OFFBOARD armed=True err=0.047m, d7:mode=OFFBOARD armed=True err=0.037m, d8:mode=OFFBOARD armed=True err=0.056m, d9:mode=OFFBOARD armed=True err=0.024m, d10:mode=OFFBOARD armed=True err=NaN
+[takeoff] d1:mode=OFFBOARD armed=True err=0.032m, d2:mode=OFFBOARD armed=True err=0.015m, d3:mode=OFFBOARD armed=True err=0.068m, d4:mode=OFFBOARD armed=True err=0.053m, d5:mode=OFFBOARD armed=True err=0.023m, d6:mode=OFFBOARD armed=True err=0.058m, d7:mode=OFFBOARD armed=True err=0.021m, d8:mode=OFFBOARD armed=True err=0.121m, d9:mode=OFFBOARD armed=True err=0.057m, d10:mode=OFFBOARD armed=True err=NaN
+[takeoff] d1:mode=OFFBOARD armed=True err=0.033m, d2:mode=OFFBOARD armed=True err=0.012m, d3:mode=OFFBOARD armed=True err=0.051m, d4:mode=OFFBOARD armed=True err=0.031m, d5:mode=OFFBOARD armed=True err=0.018m, d6:mode=OFFBOARD armed=True err=0.033m, d7:mode=OFFBOARD armed=True err=0.019m, d8:mode=OFFBOARD armed=True err=0.087m, d9:mode=OFFBOARD armed=True err=0.041m, d10:mode=OFFBOARD armed=True err=NaN
+[takeoff] d1:mode=OFFBOARD armed=True err=0.030m, d2:mode=OFFBOARD armed=True err=0.010m, d3:mode=OFFBOARD armed=True err=0.035m, d4:mode=OFFBOARD armed=True err=0.037m, d5:mode=OFFBOARD armed=True err=0.028m, d6:mode=OFFBOARD armed=True err=0.011m, d7:mode=OFFBOARD armed=True err=0.022m, d8:mode=OFFBOARD armed=True err=0.057m, d9:mode=OFFBOARD armed=True err=0.024m, d10:mode=OFFBOARD armed=True err=NaN
+[takeoff] d1:mode=OFFBOARD armed=True err=0.013m, d2:mode=OFFBOARD armed=True err=0.031m, d3:mode=OFFBOARD armed=True err=0.011m, d4:mode=OFFBOARD armed=True err=0.038m, d5:mode=OFFBOARD armed=True err=0.010m, d6:mode=OFFBOARD armed=True err=0.024m, d7:mode=OFFBOARD armed=True err=0.047m, d8:mode=OFFBOARD armed=True err=0.051m, d9:mode=OFFBOARD armed=True err=0.015m, d10:mode=OFFBOARD armed=True err=NaN
+[takeoff] d1:mode=OFFBOARD armed=True err=0.014m, d2:mode=OFFBOARD armed=True err=0.051m, d3:mode=OFFBOARD armed=True err=0.017m, d4:mode=OFFBOARD armed=True err=0.016m, d5:mode=OFFBOARD armed=True err=0.022m, d6:mode=OFFBOARD armed=True err=0.018m, d7:mode=OFFBOARD armed=True err=0.031m, d8:mode=OFFBOARD armed=True err=0.036m, d9:mode=OFFBOARD armed=True err=0.002m, d10:mode=OFFBOARD armed=True err=NaN
+[takeoff] d1:mode=OFFBOARD armed=True err=0.025m, d2:mode=OFFBOARD armed=True err=0.113m, d3:mode=OFFBOARD armed=True err=0.055m, d4:mode=OFFBOARD armed=True err=0.021m, d5:mode=OFFBOARD armed=True err=0.013m, d6:mode=OFFBOARD armed=True err=0.057m, d7:mode=OFFBOARD armed=True err=0.019m, d8:mode=OFFBOARD armed=True err=0.088m, d9:mode=OFFBOARD armed=True err=0.024m, d10:mode=OFFBOARD armed=True err=NaN
+[takeoff] d1:mode=OFFBOARD armed=True err=0.038m, d2:mode=OFFBOARD armed=True err=0.134m, d3:mode=OFFBOARD armed=True err=0.115m, d4:mode=OFFBOARD armed=True err=0.016m, d5:mode=OFFBOARD armed=True err=0.019m, d6:mode=OFFBOARD armed=True err=0.093m, d7:mode=OFFBOARD armed=True err=0.027m, d8:mode=OFFBOARD armed=True err=0.111m, d9:mode=OFFBOARD armed=True err=0.012m, d10:mode=OFFBOARD armed=True err=NaN
+[takeoff] d1:mode=OFFBOARD armed=True err=0.021m, d2:mode=OFFBOARD armed=True err=0.099m, d3:mode=OFFBOARD armed=True err=0.075m, d4:mode=OFFBOARD armed=True err=0.023m, d5:mode=OFFBOARD armed=True err=0.014m, d6:mode=OFFBOARD armed=True err=0.059m, d7:mode=OFFBOARD armed=True err=0.022m, d8:mode=OFFBOARD armed=True err=0.075m, d9:mode=OFFBOARD armed=True err=0.016m, d10:mode=OFFBOARD armed=True err=NaN
+[takeoff] d1:mode=OFFBOARD armed=True err=0.011m, d2:mode=OFFBOARD armed=True err=0.050m, d3:mode=OFFBOARD armed=True err=0.040m, d4:mode=OFFBOARD armed=True err=0.023m, d5:mode=OFFBOARD armed=True err=0.017m, d6:mode=OFFBOARD armed=True err=0.037m, d7:mode=OFFBOARD armed=True err=0.033m, d8:mode=OFFBOARD armed=True err=0.035m, d9:mode=OFFBOARD armed=True err=0.026m, d10:mode=OFFBOARD armed=True err=NaN
+[takeoff] d1:mode=OFFBOARD armed=True err=0.020m, d2:mode=OFFBOARD armed=True err=0.026m, d3:mode=OFFBOARD armed=True err=0.019m, d4:mode=OFFBOARD armed=True err=0.026m, d5:mode=OFFBOARD armed=True err=0.009m, d6:mode=OFFBOARD armed=True err=0.021m, d7:mode=OFFBOARD armed=True err=0.053m, d8:mode=OFFBOARD armed=True err=0.015m, d9:mode=OFFBOARD armed=True err=0.026m, d10:mode=OFFBOARD armed=True err=NaN
+[takeoff] d1:mode=OFFBOARD armed=True err=0.024m, d2:mode=OFFBOARD armed=True err=0.032m, d3:mode=OFFBOARD armed=True err=0.005m, d4:mode=OFFBOARD armed=True err=0.021m, d5:mode=OFFBOARD armed=True err=0.013m, d6:mode=OFFBOARD armed=True err=0.030m, d7:mode=OFFBOARD armed=True err=0.048m, d8:mode=OFFBOARD armed=True err=0.025m, d9:mode=OFFBOARD armed=True err=0.024m, d10:mode=OFFBOARD armed=True err=NaN
+[takeoff] d1:mode=OFFBOARD armed=True err=0.011m, d2:mode=OFFBOARD armed=True err=0.042m, d3:mode=OFFBOARD armed=True err=0.009m, d4:mode=OFFBOARD armed=True err=0.027m, d5:mode=OFFBOARD armed=True err=0.028m, d6:mode=OFFBOARD armed=True err=0.017m, d7:mode=OFFBOARD armed=True err=0.040m, d8:mode=OFFBOARD armed=True err=0.016m, d9:mode=OFFBOARD armed=True err=0.029m, d10:mode=OFFBOARD armed=True err=NaN
+[takeoff] d1:mode=OFFBOARD armed=True err=0.021m, d2:mode=OFFBOARD armed=True err=0.024m, d3:mode=OFFBOARD armed=True err=0.021m, d4:mode=OFFBOARD armed=True err=0.037m, d5:mode=OFFBOARD armed=True err=0.016m, d6:mode=OFFBOARD armed=True err=0.013m, d7:mode=OFFBOARD armed=True err=0.007m, d8:mode=OFFBOARD armed=True err=0.018m, d9:mode=OFFBOARD armed=True err=0.023m, d10:mode=OFFBOARD armed=True err=NaN
+[takeoff] d1:mode=OFFBOARD armed=True err=0.021m, d2:mode=OFFBOARD armed=True err=0.046m, d3:mode=OFFBOARD armed=True err=0.012m, d4:mode=OFFBOARD armed=True err=0.034m, d5:mode=OFFBOARD armed=True err=0.024m, d6:mode=OFFBOARD armed=True err=0.025m, d7:mode=OFFBOARD armed=True err=0.008m, d8:mode=OFFBOARD armed=True err=0.011m, d9:mode=OFFBOARD armed=True err=0.020m, d10:mode=OFFBOARD armed=True err=NaN
+[takeoff] d1:mode=OFFBOARD armed=True err=0.037m, d2:mode=OFFBOARD armed=True err=0.019m, d3:mode=OFFBOARD armed=True err=0.039m, d4:mode=OFFBOARD armed=True err=0.022m, d5:mode=OFFBOARD armed=True err=0.038m, d6:mode=OFFBOARD armed=True err=0.014m, d7:mode=OFFBOARD armed=True err=0.023m, d8:mode=OFFBOARD armed=True err=0.045m, d9:mode=OFFBOARD armed=True err=0.019m, d10:mode=OFFBOARD armed=True err=NaN
+[takeoff] d1:mode=OFFBOARD armed=True err=0.009m, d2:mode=OFFBOARD armed=True err=0.025m, d3:mode=OFFBOARD armed=True err=0.021m, d4:mode=OFFBOARD armed=True err=0.040m, d5:mode=OFFBOARD armed=True err=0.019m, d6:mode=OFFBOARD armed=True err=0.023m, d7:mode=OFFBOARD armed=True err=0.025m, d8:mode=OFFBOARD armed=True err=0.027m, d9:mode=OFFBOARD armed=True err=0.005m, d10:mode=OFFBOARD armed=True err=NaN
+[takeoff] d1:mode=OFFBOARD armed=True err=0.031m, d2:mode=OFFBOARD armed=True err=0.033m, d3:mode=OFFBOARD armed=True err=0.034m, d4:mode=OFFBOARD armed=True err=0.044m, d5:mode=OFFBOARD armed=True err=0.033m, d6:mode=OFFBOARD armed=True err=0.020m, d7:mode=OFFBOARD armed=True err=0.009m, d8:mode=OFFBOARD armed=True err=0.018m, d9:mode=OFFBOARD armed=True err=0.013m, d10:mode=OFFBOARD armed=True err=NaN
+[takeoff] d1:mode=OFFBOARD armed=True err=0.030m, d2:mode=OFFBOARD armed=True err=0.043m, d3:mode=OFFBOARD armed=True err=0.023m, d4:mode=OFFBOARD armed=True err=0.026m, d5:mode=OFFBOARD armed=True err=0.036m, d6:mode=OFFBOARD armed=True err=0.051m, d7:mode=OFFBOARD armed=True err=0.016m, d8:mode=OFFBOARD armed=True err=0.021m, d9:mode=OFFBOARD armed=True err=0.035m, d10:mode=OFFBOARD armed=True err=NaN
+[takeoff] d1:mode=OFFBOARD armed=True err=0.007m, d2:mode=OFFBOARD armed=True err=0.025m, d3:mode=OFFBOARD armed=True err=0.013m, d4:mode=OFFBOARD armed=True err=0.006m, d5:mode=OFFBOARD armed=True err=0.013m, d6:mode=OFFBOARD armed=True err=0.026m, d7:mode=OFFBOARD armed=True err=0.029m, d8:mode=OFFBOARD armed=True err=0.018m, d9:mode=OFFBOARD armed=True err=0.019m, d10:mode=OFFBOARD armed=True err=NaN
+[takeoff] d1:mode=OFFBOARD armed=True err=0.019m, d2:mode=OFFBOARD armed=True err=0.023m, d3:mode=OFFBOARD armed=True err=0.014m, d4:mode=OFFBOARD armed=True err=0.036m, d5:mode=OFFBOARD armed=True err=0.028m, d6:mode=OFFBOARD armed=True err=0.024m, d7:mode=OFFBOARD armed=True err=0.027m, d8:mode=OFFBOARD armed=True err=0.033m, d9:mode=OFFBOARD armed=True err=0.017m, d10:mode=OFFBOARD armed=True err=NaN
+[takeoff] d1:mode=OFFBOARD armed=True err=0.009m, d2:mode=OFFBOARD armed=True err=0.029m, d3:mode=OFFBOARD armed=True err=0.025m, d4:mode=OFFBOARD armed=True err=0.023m, d5:mode=OFFBOARD armed=True err=0.030m, d6:mode=OFFBOARD armed=True err=0.051m, d7:mode=OFFBOARD armed=True err=0.009m, d8:mode=OFFBOARD armed=True err=0.029m, d9:mode=OFFBOARD armed=True err=0.025m, d10:mode=OFFBOARD armed=True err=NaN
+[takeoff] d1:mode=OFFBOARD armed=True err=0.024m, d2:mode=OFFBOARD armed=True err=0.037m, d3:mode=OFFBOARD armed=True err=0.007m, d4:mode=OFFBOARD armed=True err=0.025m, d5:mode=OFFBOARD armed=True err=0.026m, d6:mode=OFFBOARD armed=True err=0.027m, d7:mode=OFFBOARD armed=True err=0.011m, d8:mode=OFFBOARD armed=True err=0.013m, d9:mode=OFFBOARD armed=True err=0.024m, d10:mode=OFFBOARD armed=True err=NaN
+[takeoff] d1:mode=OFFBOARD armed=True err=0.013m, d2:mode=OFFBOARD armed=True err=0.019m, d3:mode=OFFBOARD armed=True err=0.027m, d4:mode=OFFBOARD armed=True err=0.020m, d5:mode=OFFBOARD armed=True err=0.020m, d6:mode=OFFBOARD armed=True err=0.037m, d7:mode=OFFBOARD armed=True err=0.014m, d8:mode=OFFBOARD armed=True err=0.019m, d9:mode=OFFBOARD armed=True err=0.009m, d10:mode=OFFBOARD armed=True err=NaN
+[takeoff] d1:mode=OFFBOARD armed=True err=0.004m, d2:mode=OFFBOARD armed=True err=0.006m, d3:mode=OFFBOARD armed=True err=0.043m, d4:mode=OFFBOARD armed=True err=0.011m, d5:mode=OFFBOARD armed=True err=0.016m, d6:mode=OFFBOARD armed=True err=0.035m, d7:mode=OFFBOARD armed=True err=0.013m, d8:mode=OFFBOARD armed=True err=0.039m, d9:mode=OFFBOARD armed=True err=0.027m, d10:mode=OFFBOARD armed=True err=NaN
+[takeoff] d1:mode=OFFBOARD armed=True err=0.048m, d2:mode=OFFBOARD armed=True err=0.035m, d3:mode=OFFBOARD armed=True err=0.030m, d4:mode=OFFBOARD armed=True err=0.027m, d5:mode=OFFBOARD armed=True err=0.011m, d6:mode=OFFBOARD armed=True err=0.024m, d7:mode=OFFBOARD armed=True err=0.013m, d8:mode=OFFBOARD armed=True err=0.023m, d9:mode=OFFBOARD armed=True err=0.008m, d10:mode=OFFBOARD armed=True err=NaN
+[takeoff] d1:mode=OFFBOARD armed=True err=0.035m, d2:mode=OFFBOARD armed=True err=0.048m, d3:mode=OFFBOARD armed=True err=0.026m, d4:mode=OFFBOARD armed=True err=0.038m, d5:mode=OFFBOARD armed=True err=0.013m, d6:mode=OFFBOARD armed=True err=0.026m, d7:mode=OFFBOARD armed=True err=0.017m, d8:mode=OFFBOARD armed=True err=0.016m, d9:mode=OFFBOARD armed=True err=0.043m, d10:mode=OFFBOARD armed=True err=NaN
+[takeoff] d1:mode=OFFBOARD armed=True err=0.020m, d2:mode=OFFBOARD armed=True err=0.030m, d3:mode=OFFBOARD armed=True err=0.022m, d4:mode=OFFBOARD armed=True err=0.030m, d5:mode=OFFBOARD armed=True err=0.014m, d6:mode=OFFBOARD armed=True err=0.008m, d7:mode=OFFBOARD armed=True err=0.030m, d8:mode=OFFBOARD armed=True err=0.020m, d9:mode=OFFBOARD armed=True err=0.035m, d10:mode=OFFBOARD armed=True err=NaN
+[takeoff] d1:mode=OFFBOARD armed=True err=0.015m, d2:mode=OFFBOARD armed=True err=0.021m, d3:mode=OFFBOARD armed=True err=0.010m, d4:mode=OFFBOARD armed=True err=0.019m, d5:mode=OFFBOARD armed=True err=0.022m, d6:mode=OFFBOARD armed=True err=0.017m, d7:mode=OFFBOARD armed=True err=0.042m, d8:mode=OFFBOARD armed=True err=0.016m, d9:mode=OFFBOARD armed=True err=0.023m, d10:mode=OFFBOARD armed=True err=NaN
+[takeoff] d1:mode=OFFBOARD armed=True err=0.018m, d2:mode=OFFBOARD armed=True err=0.014m, d3:mode=OFFBOARD armed=True err=0.009m, d4:mode=OFFBOARD armed=True err=0.033m, d5:mode=OFFBOARD armed=True err=0.025m, d6:mode=OFFBOARD armed=True err=0.025m, d7:mode=OFFBOARD armed=True err=0.014m, d8:mode=OFFBOARD armed=True err=0.023m, d9:mode=OFFBOARD armed=True err=0.021m, d10:mode=OFFBOARD armed=True err=NaN
+[takeoff] d1:mode=OFFBOARD armed=True err=0.027m, d2:mode=OFFBOARD armed=True err=0.025m, d3:mode=OFFBOARD armed=True err=0.030m, d4:mode=OFFBOARD armed=True err=0.021m, d5:mode=OFFBOARD armed=True err=0.026m, d6:mode=OFFBOARD armed=True err=0.037m, d7:mode=OFFBOARD armed=True err=0.029m, d8:mode=OFFBOARD armed=True err=0.006m, d9:mode=OFFBOARD armed=True err=0.012m, d10:mode=OFFBOARD armed=True err=NaN
+[takeoff] d1:mode=OFFBOARD armed=True err=0.010m, d2:mode=OFFBOARD armed=True err=0.033m, d3:mode=OFFBOARD armed=True err=0.038m, d4:mode=OFFBOARD armed=True err=0.040m, d5:mode=OFFBOARD armed=True err=0.012m, d6:mode=OFFBOARD armed=True err=0.016m, d7:mode=OFFBOARD armed=True err=0.025m, d8:mode=OFFBOARD armed=True err=0.022m, d9:mode=OFFBOARD armed=True err=0.018m, d10:mode=OFFBOARD armed=True err=NaN
+[takeoff] d1:mode=OFFBOARD armed=True err=0.019m, d2:mode=OFFBOARD armed=True err=0.047m, d3:mode=OFFBOARD armed=True err=0.055m, d4:mode=OFFBOARD armed=True err=0.019m, d5:mode=OFFBOARD armed=True err=0.031m, d6:mode=OFFBOARD armed=True err=0.014m, d7:mode=OFFBOARD armed=True err=0.023m, d8:mode=OFFBOARD armed=True err=0.038m, d9:mode=OFFBOARD armed=True err=0.017m, d10:mode=OFFBOARD armed=True err=NaN
+[takeoff] d1:mode=OFFBOARD armed=True err=0.016m, d2:mode=OFFBOARD armed=True err=0.040m, d3:mode=OFFBOARD armed=True err=0.039m, d4:mode=OFFBOARD armed=True err=0.021m, d5:mode=OFFBOARD armed=True err=0.014m, d6:mode=OFFBOARD armed=True err=0.016m, d7:mode=OFFBOARD armed=True err=0.019m, d8:mode=OFFBOARD armed=True err=0.007m, d9:mode=OFFBOARD armed=True err=0.014m, d10:mode=OFFBOARD armed=True err=NaN
+[takeoff] d1:mode=OFFBOARD armed=True err=0.026m, d2:mode=OFFBOARD armed=True err=0.032m, d3:mode=OFFBOARD armed=True err=0.032m, d4:mode=OFFBOARD armed=True err=0.036m, d5:mode=OFFBOARD armed=True err=0.018m, d6:mode=OFFBOARD armed=True err=0.035m, d7:mode=OFFBOARD armed=True err=0.034m, d8:mode=OFFBOARD armed=True err=0.011m, d9:mode=OFFBOARD armed=True err=0.040m, d10:mode=OFFBOARD armed=True err=NaN
+[takeoff] d1:mode=OFFBOARD armed=True err=0.015m, d2:mode=OFFBOARD armed=True err=0.025m, d3:mode=OFFBOARD armed=True err=0.025m, d4:mode=OFFBOARD armed=True err=0.022m, d5:mode=OFFBOARD armed=True err=0.007m, d6:mode=OFFBOARD armed=True err=0.013m, d7:mode=OFFBOARD armed=True err=0.009m, d8:mode=OFFBOARD armed=True err=0.027m, d9:mode=OFFBOARD armed=True err=0.027m, d10:mode=OFFBOARD armed=True err=NaN
+[takeoff] d1:mode=OFFBOARD armed=True err=0.031m, d2:mode=OFFBOARD armed=True err=0.026m, d3:mode=OFFBOARD armed=True err=0.016m, d4:mode=OFFBOARD armed=True err=0.053m, d5:mode=OFFBOARD armed=True err=0.015m, d6:mode=OFFBOARD armed=True err=0.037m, d7:mode=OFFBOARD armed=True err=0.045m, d8:mode=OFFBOARD armed=True err=0.016m, d9:mode=OFFBOARD armed=True err=0.019m, d10:mode=OFFBOARD armed=True err=NaN
+[takeoff] d1:mode=OFFBOARD armed=True err=0.033m, d2:mode=OFFBOARD armed=True err=0.018m, d3:mode=OFFBOARD armed=True err=0.023m, d4:mode=OFFBOARD armed=True err=0.046m, d5:mode=OFFBOARD armed=True err=0.010m, d6:mode=OFFBOARD armed=True err=0.073m, d7:mode=OFFBOARD armed=True err=0.090m, d8:mode=OFFBOARD armed=True err=0.029m, d9:mode=OFFBOARD armed=True err=0.024m, d10:mode=OFFBOARD armed=True err=NaN
+[takeoff] d1:mode=OFFBOARD armed=True err=0.004m, d2:mode=OFFBOARD armed=True err=0.025m, d3:mode=OFFBOARD armed=True err=0.025m, d4:mode=OFFBOARD armed=True err=0.029m, d5:mode=OFFBOARD armed=True err=0.018m, d6:mode=OFFBOARD armed=True err=0.054m, d7:mode=OFFBOARD armed=True err=0.073m, d8:mode=OFFBOARD armed=True err=0.012m, d9:mode=OFFBOARD armed=True err=0.035m, d10:mode=OFFBOARD armed=True err=NaN
+[takeoff] d1:mode=OFFBOARD armed=True err=0.014m, d2:mode=OFFBOARD armed=True err=0.031m, d3:mode=OFFBOARD armed=True err=0.044m, d4:mode=OFFBOARD armed=True err=0.037m, d5:mode=OFFBOARD armed=True err=0.023m, d6:mode=OFFBOARD armed=True err=0.030m, d7:mode=OFFBOARD armed=True err=0.036m, d8:mode=OFFBOARD armed=True err=0.019m, d9:mode=OFFBOARD armed=True err=0.021m, d10:mode=OFFBOARD armed=True err=NaN
+[takeoff] d1:mode=OFFBOARD armed=True err=0.028m, d2:mode=OFFBOARD armed=True err=0.030m, d3:mode=OFFBOARD armed=True err=0.026m, d4:mode=OFFBOARD armed=True err=0.016m, d5:mode=OFFBOARD armed=True err=0.030m, d6:mode=OFFBOARD armed=True err=0.009m, d7:mode=OFFBOARD armed=True err=0.016m, d8:mode=OFFBOARD armed=True err=0.026m, d9:mode=OFFBOARD armed=True err=0.010m, d10:mode=OFFBOARD armed=True err=NaN
+[takeoff] d1:mode=OFFBOARD armed=True err=0.023m, d2:mode=OFFBOARD armed=True err=0.039m, d3:mode=OFFBOARD armed=True err=0.029m, d4:mode=OFFBOARD armed=True err=0.014m, d5:mode=OFFBOARD armed=True err=0.029m, d6:mode=OFFBOARD armed=True err=0.043m, d7:mode=OFFBOARD armed=True err=0.008m, d8:mode=OFFBOARD armed=True err=0.029m, d9:mode=OFFBOARD armed=True err=0.002m, d10:mode=OFFBOARD armed=True err=NaN
+[takeoff] d1:mode=OFFBOARD armed=True err=0.019m, d2:mode=OFFBOARD armed=True err=0.014m, d3:mode=OFFBOARD armed=True err=0.028m, d4:mode=OFFBOARD armed=True err=0.021m, d5:mode=OFFBOARD armed=True err=0.019m, d6:mode=OFFBOARD armed=True err=0.016m, d7:mode=OFFBOARD armed=True err=0.030m, d8:mode=OFFBOARD armed=True err=0.011m, d9:mode=OFFBOARD armed=True err=0.016m, d10:mode=OFFBOARD armed=True err=NaN
+[takeoff] d1:mode=OFFBOARD armed=True err=0.031m, d2:mode=OFFBOARD armed=True err=0.027m, d3:mode=OFFBOARD armed=True err=0.030m, d4:mode=OFFBOARD armed=True err=0.031m, d5:mode=OFFBOARD armed=True err=0.026m, d6:mode=OFFBOARD armed=True err=0.012m, d7:mode=OFFBOARD armed=True err=0.011m, d8:mode=OFFBOARD armed=True err=0.018m, d9:mode=OFFBOARD armed=True err=0.015m, d10:mode=OFFBOARD armed=True err=NaN
+[takeoff] d1:mode=OFFBOARD armed=True err=0.025m, d2:mode=OFFBOARD armed=True err=0.035m, d3:mode=OFFBOARD armed=True err=0.028m, d4:mode=OFFBOARD armed=True err=0.036m, d5:mode=OFFBOARD armed=True err=0.040m, d6:mode=OFFBOARD armed=True err=0.013m, d7:mode=OFFBOARD armed=True err=0.028m, d8:mode=OFFBOARD armed=True err=0.024m, d9:mode=OFFBOARD armed=True err=0.005m, d10:mode=OFFBOARD armed=True err=NaN
+[takeoff] d1:mode=OFFBOARD armed=True err=0.028m, d2:mode=OFFBOARD armed=True err=0.035m, d3:mode=OFFBOARD armed=True err=0.032m, d4:mode=OFFBOARD armed=True err=0.018m, d5:mode=OFFBOARD armed=True err=0.059m, d6:mode=OFFBOARD armed=True err=0.035m, d7:mode=OFFBOARD armed=True err=0.018m, d8:mode=OFFBOARD armed=True err=0.039m, d9:mode=OFFBOARD armed=True err=0.023m, d10:mode=OFFBOARD armed=True err=NaN
+[takeoff] d1:mode=OFFBOARD armed=True err=0.016m, d2:mode=OFFBOARD armed=True err=0.031m, d3:mode=OFFBOARD armed=True err=0.016m, d4:mode=OFFBOARD armed=True err=0.031m, d5:mode=OFFBOARD armed=True err=0.028m, d6:mode=OFFBOARD armed=True err=0.015m, d7:mode=OFFBOARD armed=True err=0.016m, d8:mode=OFFBOARD armed=True err=0.028m, d9:mode=OFFBOARD armed=True err=0.015m, d10:mode=OFFBOARD armed=True err=NaN
+[takeoff] d1:mode=OFFBOARD armed=True err=0.025m, d2:mode=OFFBOARD armed=True err=0.022m, d3:mode=OFFBOARD armed=True err=0.017m, d4:mode=OFFBOARD armed=True err=0.025m, d5:mode=OFFBOARD armed=True err=0.018m, d6:mode=OFFBOARD armed=True err=0.026m, d7:mode=OFFBOARD armed=True err=0.015m, d8:mode=OFFBOARD armed=True err=0.047m, d9:mode=OFFBOARD armed=True err=0.013m, d10:mode=OFFBOARD armed=True err=NaN
+[takeoff] d1:mode=OFFBOARD armed=True err=0.017m, d2:mode=OFFBOARD armed=True err=0.021m, d3:mode=OFFBOARD armed=True err=0.018m, d4:mode=OFFBOARD armed=True err=0.021m, d5:mode=OFFBOARD armed=True err=0.013m, d6:mode=OFFBOARD armed=True err=0.028m, d7:mode=OFFBOARD armed=True err=0.030m, d8:mode=OFFBOARD armed=True err=0.020m, d9:mode=OFFBOARD armed=True err=0.021m, d10:mode=OFFBOARD armed=True err=NaN
+[takeoff] d1:mode=OFFBOARD armed=True err=0.017m, d2:mode=OFFBOARD armed=True err=0.018m, d3:mode=OFFBOARD armed=True err=0.026m, d4:mode=OFFBOARD armed=True err=0.021m, d5:mode=OFFBOARD armed=True err=0.022m, d6:mode=OFFBOARD armed=True err=0.043m, d7:mode=OFFBOARD armed=True err=0.015m, d8:mode=OFFBOARD armed=True err=0.062m, d9:mode=OFFBOARD armed=True err=0.014m, d10:mode=OFFBOARD armed=True err=NaN
+[takeoff] d1:mode=OFFBOARD armed=True err=0.015m, d2:mode=OFFBOARD armed=True err=0.029m, d3:mode=OFFBOARD armed=True err=0.016m, d4:mode=OFFBOARD armed=True err=0.028m, d5:mode=OFFBOARD armed=True err=0.017m, d6:mode=OFFBOARD armed=True err=0.027m, d7:mode=OFFBOARD armed=True err=0.013m, d8:mode=OFFBOARD armed=True err=0.037m, d9:mode=OFFBOARD armed=True err=0.018m, d10:mode=OFFBOARD armed=True err=NaN
+[takeoff] d1:mode=OFFBOARD armed=True err=0.016m, d2:mode=OFFBOARD armed=True err=0.028m, d3:mode=OFFBOARD armed=True err=0.030m, d4:mode=OFFBOARD armed=True err=0.014m, d5:mode=OFFBOARD armed=True err=0.027m, d6:mode=OFFBOARD armed=True err=0.021m, d7:mode=OFFBOARD armed=True err=0.014m, d8:mode=OFFBOARD armed=True err=0.035m, d9:mode=OFFBOARD armed=True err=0.028m, d10:mode=OFFBOARD armed=True err=NaN
+[takeoff] d1:mode=OFFBOARD armed=True err=0.022m, d2:mode=OFFBOARD armed=True err=0.018m, d3:mode=OFFBOARD armed=True err=0.023m, d4:mode=OFFBOARD armed=True err=0.038m, d5:mode=OFFBOARD armed=True err=0.017m, d6:mode=OFFBOARD armed=True err=0.046m, d7:mode=OFFBOARD armed=True err=0.024m, d8:mode=OFFBOARD armed=True err=0.021m, d9:mode=OFFBOARD armed=True err=0.025m, d10:mode=OFFBOARD armed=True err=NaN
+[takeoff] d1:mode=OFFBOARD armed=True err=0.024m, d2:mode=OFFBOARD armed=True err=0.029m, d3:mode=OFFBOARD armed=True err=0.019m, d4:mode=OFFBOARD armed=True err=0.021m, d5:mode=OFFBOARD armed=True err=0.018m, d6:mode=OFFBOARD armed=True err=0.039m, d7:mode=OFFBOARD armed=True err=0.038m, d8:mode=OFFBOARD armed=True err=0.022m, d9:mode=OFFBOARD armed=True err=0.029m, d10:mode=OFFBOARD armed=True err=NaN
+[takeoff] d1:mode=OFFBOARD armed=True err=0.023m, d2:mode=OFFBOARD armed=True err=0.050m, d3:mode=OFFBOARD armed=True err=0.013m, d4:mode=OFFBOARD armed=True err=0.022m, d5:mode=OFFBOARD armed=True err=0.036m, d6:mode=OFFBOARD armed=True err=0.018m, d7:mode=OFFBOARD armed=True err=0.013m, d8:mode=OFFBOARD armed=True err=0.022m, d9:mode=OFFBOARD armed=True err=0.024m, d10:mode=OFFBOARD armed=True err=NaN
+[takeoff] d1:mode=OFFBOARD armed=True err=0.018m, d2:mode=OFFBOARD armed=True err=0.021m, d3:mode=OFFBOARD armed=True err=0.012m, d4:mode=OFFBOARD armed=True err=0.036m, d5:mode=OFFBOARD armed=True err=0.012m, d6:mode=OFFBOARD armed=True err=0.014m, d7:mode=OFFBOARD armed=True err=0.009m, d8:mode=OFFBOARD armed=True err=0.018m, d9:mode=OFFBOARD armed=True err=0.034m, d10:mode=OFFBOARD armed=True err=NaN
+Traceback (most recent call last):
+  File "/swarmnet/scripts/fleet_hover_control.py", line 453, in <module>
+    sys.exit(main())
+  File "/swarmnet/scripts/fleet_hover_control.py", line 448, in main
+    return run_takeoff(args)
+  File "/swarmnet/scripts/fleet_hover_control.py", line 356, in run_takeoff
+    raise TimeoutError(
+TimeoutError: Takeoff/hover stabilization timed out: {"1": {"mode": "OFFBOARD", "armed": true, "est_pos": [-4.012057728671909, -0.9770763267951013, 2.4967496639251707], "target": [-4.0, -1.0, 2.5], "error_m": 0.02610456470676548}, "2": {"mode": "OFFBOARD", "armed": true, "est_pos": [-1.9894026071742772, -0.9972717556195855, 2.5180203850250242], "target": [-2.0, -1.0, 2.5], "error_m": 0.0210827495491471}, "3": {"mode": "OFFBOARD", "armed": true, "est_pos": [0.011122574869394303, -1.011242745371295, 2.505814353363037], "target": [0.0, -1.0, 2.5], "error_m": 0.0168498575732651}, "4": {"mode": "OFFBOARD", "armed": true, "est_pos": [2.0084293856477737, -1.0103857546286807, 2.505331631286621], "target": [2.0, -1.0, 2.5], "error_m": 0.014399469913248026}, "5": {"mode": "OFFBOARD", "armed": true, "est_pos": [3.9989372988385927, -1.0122700436977148, 2.520074341537476], "target": [4.0, -1.0, 2.5], "error_m": 0.023551273729153423}, "6": {"mode": "OFFBOARD", "armed": true, "est_pos": [-3.9918371981582643, 1.0039423538545371, 2.506306783584595], "target": [-4.0, 1.0, 2.5], "error_m": 0.011043052431494785}, "7": {"mode": "OFFBOARD", "armed": true, "est_pos": [-1.9808284084011318, 0.9811435003867149, 2.5016124580688475], "target": [-2.0, 1.0, 2.5], "error_m": 0.026939144810542954}, "8": {"mode": "OFFBOARD", "armed": true, "est_pos": [0.006061848449230195, 0.9919589948167205, 2.492406638458252], "target": [0.0, 1.0, 2.5], "error_m": 0.012612014529117126}, "9": {"mode": "OFFBOARD", "armed": true, "est_pos": [2.0117621231815814, 1.004760953572914, 2.472526762023926], "target": [2.0, 1.0, 2.5], "error_m": 0.030262072393544615}, "10": {"mode": "OFFBOARD", "armed": true, "est_pos": null, "target": [4.0, 1.0, 2.5], "error_m": null}}
+
+--- tail px4_sitl:/tmp/step7_n10_drone_spawn.log ---
+Planned fleet: /var/log/swarmnet/px4/fleet_runs/run_qgpjaqqv/swarm_manifest.json
+Vehicle 1 completed PX4 startup; log: /var/log/swarmnet/px4/fleet_runs/run_qgpjaqqv/vehicle_1.log
+Vehicle 2 completed PX4 startup; log: /var/log/swarmnet/px4/fleet_runs/run_qgpjaqqv/vehicle_2.log
+Vehicle 3 completed PX4 startup; log: /var/log/swarmnet/px4/fleet_runs/run_qgpjaqqv/vehicle_3.log
+Vehicle 4 completed PX4 startup; log: /var/log/swarmnet/px4/fleet_runs/run_qgpjaqqv/vehicle_4.log
+Vehicle 5 completed PX4 startup; log: /var/log/swarmnet/px4/fleet_runs/run_qgpjaqqv/vehicle_5.log
+Vehicle 6 completed PX4 startup; log: /var/log/swarmnet/px4/fleet_runs/run_qgpjaqqv/vehicle_6.log
+Vehicle 7 completed PX4 startup; log: /var/log/swarmnet/px4/fleet_runs/run_qgpjaqqv/vehicle_7.log
+Vehicle 8 completed PX4 startup; log: /var/log/swarmnet/px4/fleet_runs/run_qgpjaqqv/vehicle_8.log
+Vehicle 9 completed PX4 startup; log: /var/log/swarmnet/px4/fleet_runs/run_qgpjaqqv/vehicle_9.log
+Vehicle 10 completed PX4 startup; log: /var/log/swarmnet/px4/fleet_runs/run_qgpjaqqv/vehicle_10.log
+10 PX4 vehicles started; flight not yet verified
+--- tail px4_sitl:/tmp/step7_n10_truth_streamer.log ---
+Streaming Gazebo truth from /world/default/pose/info and /world/default/stats to ros2_nodes:17000
+--- tail ros2_nodes:/tmp/step7_n10_mavros_fleet.log ---
+[mavros_node-2] [WARN] [1796387799.261831631] [drone_2.mavros.bridge.cmd]: CMD: Unexpected command 176, result 0
+[mavros_node-2] [INFO] [1796387799.261925048] [drone_2.mavros.bridge.sys]: FCU: EVENT 9489139 with args -4-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-
+[mavros_node-6] [INFO] [1796387799.265450714] [drone_6.mavros.bridge.sys]: FCU: EVENT 9489139 with args -4-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-
+[mavros_node-1] [INFO] [1796387799.272209506] [drone_1.mavros.bridge.sys]: FCU: EVENT 9489139 with args -4-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-
+[mavros_node-10] [WARN] [1796387799.282276714] [drone_10.mavros.bridge.cmd]: CMD: Unexpected command 176, result 0
+[mavros_node-10] [INFO] [1796387799.282979631] [drone_10.mavros.bridge.sys]: FCU: EVENT 9489139 with args -4-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-
+[mavros_node-4] [INFO] [1796387799.308428964] [drone_4.mavros.bridge.sys]: FCU: EVENT 9489139 with args -4-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-
+[mavros_node-8] [WARN] [1796387799.313359381] [drone_8.mavros.bridge.cmd]: CMD: Unexpected command 176, result 0
+[mavros_node-8] [INFO] [1796387799.313502839] [drone_8.mavros.bridge.sys]: FCU: EVENT 9489139 with args -4-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-
+[mavros_node-7] [WARN] [1796387799.313574756] [drone_7.mavros.bridge.cmd]: CMD: Unexpected command 176, result 0
+[mavros_node-5] [WARN] [1796387799.314314756] [drone_5.mavros.bridge.cmd]: CMD: Unexpected command 176, result 0
+[mavros_node-5] [INFO] [1796387799.316920839] [drone_5.mavros.bridge.sys]: FCU: EVENT 9489139 with args -4-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-
+[mavros_node-3] [WARN] [1796387799.359218340] [drone_3.mavros.bridge.cmd]: CMD: Unexpected command 176, result 0
+[mavros_node-3] [INFO] [1796387799.396590631] [drone_3.mavros.bridge.sys]: FCU: EVENT 9489139 with args -4-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-
+[mavros_node-4] [INFO] [1796387802.015159674] [drone_4.mavros.bridge.sys]: FCU: EVENT 4277609 with args -0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-
+[mavros_node-2] [INFO] [1796387802.028396049] [drone_2.mavros.bridge.sys]: FCU: EVENT 4277609 with args -0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-
+[mavros_node-5] [INFO] [1796387802.034515466] [drone_5.mavros.bridge.sys]: FCU: EVENT 4277609 with args -0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-
+[mavros_node-6] [INFO] [1796387802.034957924] [drone_6.mavros.bridge.sys]: FCU: EVENT 4277609 with args -0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-
+[mavros_node-9] [INFO] [1796387802.035127716] [drone_9.mavros.bridge.sys]: FCU: EVENT 4277609 with args -0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-
+[mavros_node-10] [INFO] [1796387802.045526049] [drone_10.mavros.bridge.sys]: FCU: EVENT 4277609 with args -0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-
+[mavros_node-7] [INFO] [1796387802.056984591] [drone_7.mavros.bridge.sys]: FCU: EVENT 4277609 with args -0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-
+[mavros_node-1] [INFO] [1796387802.110759382] [drone_1.mavros.bridge.sys]: FCU: EVENT 4277609 with args -0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-
+[mavros_node-8] [INFO] [1796387802.112287341] [drone_8.mavros.bridge.sys]: FCU: EVENT 4277609 with args -0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-
+[mavros_node-3] [INFO] [1796387802.209408341] [drone_3.mavros.bridge.sys]: FCU: EVENT 4277609 with args -0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-
+[mavros_node-10] [WARN] [1796387805.917000634] [drone_10.mavros.bridge.sys]: FCU: UNK(8): EVENT 11047904 with args -0-128-0-0-0-0-0-0-0-0-0-0-0-176-123-127-128-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-
+[mavros_node-10] [INFO] [1796387805.920228926] [drone_10.mavros.bridge.sys]: FCU: EVENT 377561 with args -8-0-0-0-20-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-
+[mavros_node-10] [ERROR] [1796387805.920287384] [drone_10.mavros.bridge.sys]: FCU: EVENT 453929 with args -71-132-0-0-7-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-
+[mavros_node-10] [ERROR] [1796387805.920346884] [drone_10.mavros.bridge.sys]: FCU: EVENT 13344346 with args -255-255-255-255-11-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-
+[mavros_node-10] [WARN] [1796387805.920370051] [drone_10.mavros.bridge.sys]: FCU: UNK(8): EVENT 1914663 with args -0-10-29-2-56-0-8-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-
+[mavros_node-10] [WARN] [1796387805.924776718] [drone_10.mavros.bridge.sys]: FCU: EVENT 13277401 with args -0-0-6-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-0-
+--- tail ros2_nodes:/tmp/step7_n10_swarm_grid.log ---
+[INFO] [launch]: All log files can be found below /root/.ros/log/2026-12-04-12-36-24-759008-790063e0e46b-978
+[INFO] [launch]: Default logging verbosity is set to INFO
+[INFO] [master_node-1]: process started with pid [1016]
+[INFO] [follower_node-2]: process started with pid [1018]
+[INFO] [follower_node-3]: process started with pid [1020]
+[INFO] [follower_node-4]: process started with pid [1022]
+[INFO] [follower_node-5]: process started with pid [1024]
+[INFO] [follower_node-6]: process started with pid [1026]
+[INFO] [follower_node-7]: process started with pid [1028]
+[INFO] [follower_node-8]: process started with pid [1030]
+[INFO] [follower_node-9]: process started with pid [1038]
+[INFO] [follower_node-10]: process started with pid [1040]
+[INFO] [follower_node-11]: process started with pid [1042]
+
+
+
+Traceback (most recent call last):
+  File "/Users/dharavbhatt/swaram_net/swarmnet_v2/scripts/step7_scale_run.py", line 248, in <module>
+    sys.exit(main())
+             ^^^^^^
+  File "/Users/dharavbhatt/swaram_net/swarmnet_v2/scripts/step7_scale_run.py", line 177, in main
+    run_fg(
+  File "/Users/dharavbhatt/swaram_net/swarmnet_v2/scripts/step7_scale_run.py", line 58, in run_fg
+    raise RuntimeError(f"Command in {service} failed with exit code {proc.returncode}: {inner_cmd}")
+RuntimeError: Command in ros2_nodes failed with exit code 1: source /opt/ros/humble/setup.bash && source /ros2_ws/install/setup.bash && python3 /swarmnet/scripts/fleet_hover_control.py takeoff --n-drones 10 --tolerance 0.55 --hold-stable-s 2.0 --timeout 240.0
+
+EXIT_STATUS: 1
