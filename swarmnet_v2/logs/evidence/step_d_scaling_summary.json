@@ -1,13 +1,29 @@
 {
   "counts_tested": [
-    1
+    1,
+    2
   ],
   "largest_n_all_telemetry_healthy": 1,
   "largest_n_pose_comms_healthy": 1,
-  "what_broke_next": null,
+  "what_broke_next": {
+    "n": 2,
+    "startup_failed": true,
+    "battery_freeze_drones": [],
+    "battery_freeze_samples": 0,
+    "steady_stale_samples": -1,
+    "px4_battery_unhealthy_lines": 0,
+    "ros2_cpu_mean_pct": null,
+    "ros2_cpu_peak_pct": null,
+    "peak_total_ram_gib": null,
+    "real_time_factor": null
+  },
   "headroom_beyond_max_n": {
-    "allow_beyond": true,
-    "reasons": []
+    "allow_beyond": false,
+    "reasons": [
+      "startup_failure_count=2",
+      "telemetry degraded (battery_freeze_drones=[], steady_stale=-1)",
+      "RTF None < 0.90"
+    ]
   },
   "runs": [
     {
@@ -48,6 +64,23 @@
         "takeoff_s": 11.437,
         "total_run_s": 94.357
       },
+      "stagger_timeouts": 0,
+      "partial_hover_events": 0,
+      "px4_battery_unhealthy_lines": 0,
+      "px4_failsafe_lines": 0
+    },
+    {
+      "n": 2,
+      "clean_exit_code": 125,
+      "run_exit_code": 125,
+      "startup_failed": true,
+      "startup_failure_count": 2,
+      "physically_hovered": 0,
+      "healthy_pose_comms_streams": 0,
+      "healthy_all_subsystems_streams": 0,
+      "all_telemetry_healthy": false,
+      "pose_comms_all_healthy": false,
+      "steady_stale_samples": -1,
       "stagger_timeouts": 0,
       "partial_hover_events": 0,
       "px4_battery_unhealthy_lines": 0,
