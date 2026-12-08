@@ -1,0 +1,366 @@
+{
+  "n": 10,
+  "physically_hovered": 10,
+  "healthy_pose_comms_streams": 10,
+  "healthy_all_subsystems_streams": 9,
+  "px4_battery_unhealthy_count": 1,
+  "px4_failsafe_count": 1,
+  "timings_s": {
+    "boot_and_calibrate_s": 98.14,
+    "takeoff_s": 104.786,
+    "total_run_s": 279.497
+  },
+  "gt_hover_by_drone": {
+    "1": {
+      "samples": 600,
+      "mean_gt_z_m": 2.534,
+      "min_gt_z_m": 2.501,
+      "hovered_near_target": true
+    },
+    "2": {
+      "samples": 600,
+      "mean_gt_z_m": 2.533,
+      "min_gt_z_m": 2.484,
+      "hovered_near_target": true
+    },
+    "3": {
+      "samples": 600,
+      "mean_gt_z_m": 2.495,
+      "min_gt_z_m": 2.46,
+      "hovered_near_target": true
+    },
+    "4": {
+      "samples": 600,
+      "mean_gt_z_m": 2.503,
+      "min_gt_z_m": 2.47,
+      "hovered_near_target": true
+    },
+    "5": {
+      "samples": 600,
+      "mean_gt_z_m": 2.493,
+      "min_gt_z_m": 2.467,
+      "hovered_near_target": true
+    },
+    "6": {
+      "samples": 600,
+      "mean_gt_z_m": 2.449,
+      "min_gt_z_m": 2.337,
+      "hovered_near_target": true
+    },
+    "7": {
+      "samples": 600,
+      "mean_gt_z_m": 2.498,
+      "min_gt_z_m": 2.43,
+      "hovered_near_target": true
+    },
+    "8": {
+      "samples": 600,
+      "mean_gt_z_m": 2.485,
+      "min_gt_z_m": 2.456,
+      "hovered_near_target": true
+    },
+    "9": {
+      "samples": 600,
+      "mean_gt_z_m": 2.437,
+      "min_gt_z_m": 2.288,
+      "hovered_near_target": true
+    },
+    "10": {
+      "samples": 600,
+      "mean_gt_z_m": 2.487,
+      "min_gt_z_m": 2.411,
+      "hovered_near_target": true
+    }
+  },
+  "flight": {
+    "sample_count": 6000,
+    "tick_count": 600,
+    "n_drones": 10,
+    "duration_wall_s": 59.89907193183899,
+    "duration_sim_s": 59.16399999999999,
+    "real_time_factor": 0.9877281582480032,
+    "mean_gz_rtf": 0.9765496614580579,
+    "min_separation_m": 1.8989955138073653,
+    "stale_samples": 1,
+    "battery_invalid_samples": 601,
+    "battery_freeze_samples": 600,
+    "battery_freeze_drones": [
+      7
+    ],
+    "truth_error": {
+      "count": 6000,
+      "rms_m": 0.05246011524835789,
+      "p95_m": 0.08194679065530633,
+      "max_m": 0.2226695121277184
+    },
+    "est_error": {
+      "count": 5999,
+      "rms_m": 0.022385979881170255,
+      "p95_m": 0.036884071420546,
+      "max_m": 0.08604331728892793
+    },
+    "estimator_error": {
+      "count": 5999,
+      "rms_m": 0.04514454711899496,
+      "p95_m": 0.07957703178952351,
+      "max_m": 0.16630322677467035
+    },
+    "per_drone": {
+      "1": {
+        "truth_error": {
+          "count": 600,
+          "rms_m": 0.04886869368009947,
+          "p95_m": 0.07268856126315233,
+          "max_m": 0.0793453427744942
+        },
+        "est_error": {
+          "count": 600,
+          "rms_m": 0.023470009478041235,
+          "p95_m": 0.03635881922105034,
+          "max_m": 0.0436082957346539
+        },
+        "estimator_error": {
+          "count": 600,
+          "rms_m": 0.03765259566960287,
+          "p95_m": 0.05621342520699728,
+          "max_m": 0.06396103916462832
+        },
+        "stale_samples": 0,
+        "battery_invalid_samples": 0,
+        "battery_freeze_samples": 0
+      },
+      "2": {
+        "truth_error": {
+          "count": 600,
+          "rms_m": 0.05229392359805206,
+          "p95_m": 0.07450080681697946,
+          "max_m": 0.0853680219819767
+        },
+        "est_error": {
+          "count": 600,
+          "rms_m": 0.023162514965785787,
+          "p95_m": 0.036452021793356874,
+          "max_m": 0.060303762193640226
+        },
+        "estimator_error": {
+          "count": 600,
+          "rms_m": 0.040671231786045516,
+          "p95_m": 0.05926569397625479,
+          "max_m": 0.07375440746038231
+        },
+        "stale_samples": 0,
+        "battery_invalid_samples": 0,
+        "battery_freeze_samples": 0
+      },
+      "3": {
+        "truth_error": {
+          "count": 600,
+          "rms_m": 0.03916690962439534,
+          "p95_m": 0.06462125019694892,
+          "max_m": 0.07530257294726808
+        },
+        "est_error": {
+          "count": 600,
+          "rms_m": 0.02147830583932914,
+          "p95_m": 0.03484858438329361,
+          "max_m": 0.04283891906569663
+        },
+        "estimator_error": {
+          "count": 600,
+          "rms_m": 0.029020937336463704,
+          "p95_m": 0.04357632355730308,
+          "max_m": 0.05302991827686823
+        },
+        "stale_samples": 0,
+        "battery_invalid_samples": 0,
+        "battery_freeze_samples": 0
+      },
+      "4": {
+        "truth_error": {
+          "count": 600,
+          "rms_m": 0.03823845017299698,
+          "p95_m": 0.06021357680686856,
+          "max_m": 0.06796588813217815
+        },
+        "est_error": {
+          "count": 600,
+          "rms_m": 0.021163219409856097,
+          "p95_m": 0.035242983158104896,
+          "max_m": 0.04224919142646387
+        },
+        "estimator_error": {
+          "count": 600,
+          "rms_m": 0.030186277185179092,
+          "p95_m": 0.04709499958782282,
+          "max_m": 0.05457877667996827
+        },
+        "stale_samples": 0,
+        "battery_invalid_samples": 0,
+        "battery_freeze_samples": 0
+      },
+      "5": {
+        "truth_error": {
+          "count": 600,
+          "rms_m": 0.03984445789558576,
+          "p95_m": 0.06408625662014103,
+          "max_m": 0.07884148317198883
+        },
+        "est_error": {
+          "count": 600,
+          "rms_m": 0.02145050068181158,
+          "p95_m": 0.03784175691325212,
+          "max_m": 0.04636998761030165
+        },
+        "estimator_error": {
+          "count": 600,
+          "rms_m": 0.03009561926496708,
+          "p95_m": 0.047688050126753916,
+          "max_m": 0.062077055369058984
+        },
+        "stale_samples": 0,
+        "battery_invalid_samples": 0,
+        "battery_freeze_samples": 0
+      },
+      "6": {
+        "truth_error": {
+          "count": 600,
+          "rms_m": 0.07406331965065492,
+          "p95_m": 0.13655431308149804,
+          "max_m": 0.16347737279436186
+        },
+        "est_error": {
+          "count": 599,
+          "rms_m": 0.025075833148404975,
+          "p95_m": 0.04523953763209173,
+          "max_m": 0.05815589322609408
+        },
+        "estimator_error": {
+          "count": 599,
+          "rms_m": 0.06602009773019059,
+          "p95_m": 0.10595289670041991,
+          "max_m": 0.1272146574590239
+        },
+        "stale_samples": 1,
+        "battery_invalid_samples": 1,
+        "battery_freeze_samples": 0
+      },
+      "7": {
+        "truth_error": {
+          "count": 600,
+          "rms_m": 0.04186579130928469,
+          "p95_m": 0.06819802818205534,
+          "max_m": 0.07626186317637265
+        },
+        "est_error": {
+          "count": 600,
+          "rms_m": 0.021512591207728585,
+          "p95_m": 0.03628242662845036,
+          "max_m": 0.04986475638728511
+        },
+        "estimator_error": {
+          "count": 600,
+          "rms_m": 0.031106492430475665,
+          "p95_m": 0.04855900787623182,
+          "max_m": 0.06425019666909523
+        },
+        "stale_samples": 0,
+        "battery_invalid_samples": 600,
+        "battery_freeze_samples": 600
+      },
+      "8": {
+        "truth_error": {
+          "count": 600,
+          "rms_m": 0.04864179786735053,
+          "p95_m": 0.06854989390211727,
+          "max_m": 0.08244774437778334
+        },
+        "est_error": {
+          "count": 600,
+          "rms_m": 0.020884563933368596,
+          "p95_m": 0.034350960623484215,
+          "max_m": 0.04617006589143161
+        },
+        "estimator_error": {
+          "count": 600,
+          "rms_m": 0.044962291063168985,
+          "p95_m": 0.06488454139238294,
+          "max_m": 0.06810300778586666
+        },
+        "stale_samples": 0,
+        "battery_invalid_samples": 0,
+        "battery_freeze_samples": 0
+      },
+      "9": {
+        "truth_error": {
+          "count": 600,
+          "rms_m": 0.08010138442459647,
+          "p95_m": 0.10157016509169364,
+          "max_m": 0.2226695121277184
+        },
+        "est_error": {
+          "count": 600,
+          "rms_m": 0.02338258641546702,
+          "p95_m": 0.03977431050805907,
+          "max_m": 0.0633152051481447
+        },
+        "estimator_error": {
+          "count": 600,
+          "rms_m": 0.07718575142864373,
+          "p95_m": 0.09568151236962799,
+          "max_m": 0.16630322677467035
+        },
+        "stale_samples": 0,
+        "battery_invalid_samples": 0,
+        "battery_freeze_samples": 0
+      },
+      "10": {
+        "truth_error": {
+          "count": 600,
+          "rms_m": 0.042351510706790566,
+          "p95_m": 0.06682032221084974,
+          "max_m": 0.10370209498438937
+        },
+        "est_error": {
+          "count": 600,
+          "rms_m": 0.021917287235064406,
+          "p95_m": 0.034776188465154144,
+          "max_m": 0.08604331728892793
+        },
+        "estimator_error": {
+          "count": 600,
+          "rms_m": 0.036709869863671446,
+          "p95_m": 0.05322471355689912,
+          "max_m": 0.06492493281388984
+        },
+        "stale_samples": 0,
+        "battery_invalid_samples": 0,
+        "battery_freeze_samples": 0
+      }
+    }
+  },
+  "resources": {
+    "ticks": 30,
+    "peak_total_ram_gib": 2.649570311419666,
+    "mean_total_ram_gib": 2.6473876294059058,
+    "peak_total_cpu_pct": 709.86,
+    "mean_total_cpu_pct": 682.0786666666668,
+    "containers": {
+      "swarmnet_px4": {
+        "samples": 30,
+        "cpu_mean_pct": 377.26966666666664,
+        "cpu_peak_pct": 385.44,
+        "mem_mean_mib": 367.6033329963684,
+        "mem_peak_mib": 369.0,
+        "mem_limit_gib": 2.0
+      },
+      "swarmnet_ros2": {
+        "samples": 30,
+        "cpu_mean_pct": 304.809,
+        "cpu_peak_pct": 325.23,
+        "mem_mean_mib": 2343.321599515279,
+        "mem_peak_mib": 2344.9599990844727,
+        "mem_limit_gib": 3.0
+      }
+    }
+  }
+}
