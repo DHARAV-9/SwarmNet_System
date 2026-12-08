@@ -34,6 +34,7 @@ class MetricCollector(Node):
         self.declare_parameter("duration_s", 0.0)
         self.declare_parameter("csv_path", "/evidence/step6_metrics.csv")
         self.declare_parameter("summary_path", "/evidence/step6_summary.json")
+        self.declare_parameter("preserve_omitted_targets", False)
 
         self.n_drones = int(self.get_parameter("n_drones").value)
         self.truth_port = int(self.get_parameter("truth_port").value)
@@ -43,6 +44,7 @@ class MetricCollector(Node):
         self.duration_s = float(self.get_parameter("duration_s").value)
         self.csv_path = Path(self.get_parameter("csv_path").value)
         self.summary_path = Path(self.get_parameter("summary_path").value)
+        self.preserve_omitted_targets = bool(self.get_parameter("preserve_omitted_targets").value)
 
         self.start_mono = time.monotonic()
         self.rows: list[SampleRow] = []
@@ -110,10 +112,14 @@ class MetricCollector(Node):
         self.states[drone_id] = (time.monotonic(), message)
 
     def on_formation(self, message: DesiredFormation) -> None:
-        self.targets = {
+        updated = {
             int(target.drone_id): (float(target.x), float(target.y), float(target.z))
             for target in message.targets
         }
+        if self.preserve_omitted_targets:
+            self.targets.update(updated)
+        else:
+            self.targets = updated
 
     def sample(self) -> None:
         if self.done:

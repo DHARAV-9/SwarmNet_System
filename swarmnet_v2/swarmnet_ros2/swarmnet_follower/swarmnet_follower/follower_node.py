@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import time
 from math import cos, isfinite, isnan, sin
 
@@ -13,8 +14,11 @@ from rclpy.clock import Clock, ClockType
 from rclpy.node import Node
 from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy, qos_profile_sensor_data
 from sensor_msgs.msg import BatteryState
+from std_msgs.msg import String
 from swarmnet_msgs.msg import DesiredFormation, DroneState
 
+from swarmnet_follower.degraded_loiter import DegradedLoiterController
+from swarmnet_follower.fault_injector import FaultInjector, FaultSpec
 from swarmnet_follower.frames import LocalFrame
 from swarmnet_follower.telemetry import Telemetry
 from swarmnet_follower.topics import state_topic
@@ -33,6 +37,11 @@ class FollowerNode(Node):
         self.declare_parameter("mavros_local_frame_id", "map", fixed)
         self.declare_parameter("mavros_velocity_frame_id", "base_link", fixed)
         self.declare_parameter("local_origin_world_enu", [float("nan")] * 3, fixed)
+        self.declare_parameter("behavior_mode", "hold_last_command", fixed)
+        self.declare_parameter("t_degrade_s", 1.5, fixed)
+        self.declare_parameter("safe_altitude_offset_m", 1.5, fixed)
+        self.declare_parameter("restore_hold_s", 0.5, fixed)
+        self.declare_parameter("descent_rate_mps", 0.75, fixed)
         self.drone_id = int(self.get_parameter("drone_id").value)
         self.local_frame_id = self.get_parameter("mavros_local_frame_id").value
         self.velocity_frame_id = self.get_parameter("mavros_velocity_frame_id").value
@@ -43,7 +52,16 @@ class FollowerNode(Node):
         self.telemetry = Telemetry(
             self.get_parameter("telemetry_timeout_s").value, self.get_parameter("battery_timeout_s").value
         )
+        self.fault_injector = FaultInjector()
+        self.loiter = DegradedLoiterController(
+            behavior_mode=str(self.get_parameter("behavior_mode").value),
+            t_degrade_s=float(self.get_parameter("t_degrade_s").value),
+            safe_altitude_offset_m=float(self.get_parameter("safe_altitude_offset_m").value),
+            restore_hold_s=float(self.get_parameter("restore_hold_s").value),
+            descent_rate_mps=float(self.get_parameter("descent_rate_mps").value),
+        )
         self._battery_frozen = False
+        self._last_behavior_state = self.loiter.state
         self.desired: tuple[float, float, float, float] | None = None
         formation_qos = QoSProfile(
             depth=1,
@@ -54,6 +72,18 @@ class FollowerNode(Node):
             DesiredFormation,
             "/swarm/desired_formation",
             self.on_desired_formation,
+            formation_qos,
+        )
+        self.create_subscription(
+            String,
+            "/swarm/fleet_health",
+            self.on_fleet_health,
+            formation_qos,
+        )
+        self.create_subscription(
+            String,
+            "/swarm/fault_config",
+            self.on_fault_config,
             formation_qos,
         )
         namespace = f"/drone_{self.drone_id}/mavros/bridge"
@@ -73,18 +103,48 @@ class FollowerNode(Node):
             state_topic(self.drone_id),
             10,
         )
+        self.fault_status_publisher = self.create_publisher(
+            String,
+            f"/swarm/drone_{self.drone_id}/fault_status",
+            10,
+        )
         hold_rate = float(self.get_parameter("hold_rate_hz").value)
         self.create_timer(1.0 / hold_rate, self.publish_hold_setpoint)
         self.create_timer(0.1, self.publish_state, clock=Clock(clock_type=ClockType.STEADY_TIME))
+        self.create_timer(0.5, self.publish_fault_status, clock=Clock(clock_type=ClockType.STEADY_TIME))
+
+    def on_fault_config(self, message: String) -> None:
+        """Apply fault injector configuration published on /swarm/fault_config."""
+        try:
+            spec = FaultSpec.from_json(message.data)
+        except (ValueError, TypeError, json.JSONDecodeError) as exc:
+            self.get_logger().warning(f"Ignoring invalid /swarm/fault_config: {exc}")
+            return
+        self.fault_injector.configure(spec)
+
+    def on_fleet_health(self, message: String) -> None:
+        """Track HealthMonitor view of this drone unless gated by coordination outage."""
+        now_mono = time.monotonic()
+        if self.fault_injector.should_drop_coordination_downstream(self.drone_id, now_mono):
+            return
+        try:
+            payload = json.loads(message.data)
+            healthy = {int(did) for did in payload.get("healthy_ids", [])}
+        except (ValueError, TypeError, json.JSONDecodeError):
+            return
+        self.loiter.on_health_status(healthy_ids=healthy, drone_id=self.drone_id)
 
     def on_desired_formation(self, message: DesiredFormation) -> None:
-        """Store this follower's desired world ENU pose, not its measured state."""
-        self.desired = None
+        """Store this follower's desired world ENU pose unless dropped by coordination fault."""
+        now_mono = time.monotonic()
+        if self.fault_injector.should_drop_coordination_downstream(self.drone_id, now_mono):
+            return
         for target in message.targets:
             if target.drone_id == self.drone_id:
-                desired = target.x, target.y, target.z, target.yaw
+                desired = float(target.x), float(target.y), float(target.z), float(target.yaw)
                 if all(map(isfinite, desired)):
                     self.desired = desired
+                    self.loiter.on_desired_received(desired, now_mono)
                 return
 
     def on_pose(self, message: PoseStamped) -> None:
@@ -108,10 +168,24 @@ class FollowerNode(Node):
         self.telemetry.update_connection(message.connected, time.monotonic())
 
     def publish_hold_setpoint(self) -> None:
-        """Stream a local position target at 20 Hz for PX4 OFFBOARD readiness."""
-        if self.desired is None or self.frame is None or not self.telemetry.connected(time.monotonic()):
+        """Stream a local position target at 20 Hz unless gated by offboard drop injection."""
+        now_mono = time.monotonic()
+        if self.frame is None or not self.telemetry.connected(now_mono):
             return
-        x, y, z, yaw = self.desired
+        reading = self.telemetry.snapshot(now_mono, self.frame)
+        measured_pos = reading.position if reading.alive and all(map(isfinite, reading.position)) else None
+        step = self.loiter.step(now_mono_s=now_mono, measured_pos=measured_pos)
+        if step.state != self._last_behavior_state:
+            self.get_logger().info(
+                f"drone_{self.drone_id} behavior_state {self._last_behavior_state} -> {step.state} "
+                f"(age={step.desired_age_s} target={step.target})"
+            )
+            self._last_behavior_state = step.state
+        if step.target is None:
+            return
+        if self.fault_injector.should_drop_offboard_tx(self.drone_id, now_mono):
+            return
+        x, y, z, yaw = step.target
         message = PoseStamped()
         message.header.stamp = self.get_clock().now().to_msg()
         message.header.frame_id = self.local_frame_id
@@ -141,6 +215,21 @@ class FollowerNode(Node):
         message.comms_healthy = reading.comms_healthy
         message.timestamp = time.time()
         self.state_publisher.publish(message)
+
+    def publish_fault_status(self) -> None:
+        """Publish follower behavior state and fault injector drop counters."""
+        now_mono = time.monotonic()
+        payload = {
+            "drone_id": self.drone_id,
+            "wall_time_s": time.time(),
+            "mono_s": now_mono,
+            "behavior_mode": self.loiter.behavior_mode,
+            "behavior_state": self.loiter.state,
+            "desired_age_s": self.loiter.desired_age_s(now_mono),
+            "degraded_entries": self.loiter.degraded_entries,
+            "fault_stats": self.fault_injector.stats_dict(),
+        }
+        self.fault_status_publisher.publish(String(data=json.dumps(payload)))
 
 
 def main() -> None:

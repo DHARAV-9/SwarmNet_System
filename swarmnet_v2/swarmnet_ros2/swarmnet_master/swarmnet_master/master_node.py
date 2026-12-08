@@ -13,6 +13,7 @@ from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
 from std_msgs.msg import String
 from swarmnet_msgs.msg import DesiredDronePose, DesiredFormation, DroneState
 
+from swarmnet_follower.fault_injector import FaultInjector, FaultSpec
 from swarmnet_master.assignment import assign_hungarian, reassign_formation
 from swarmnet_master.formation import (
     DEFAULT_ALTITUDE_M,
@@ -64,6 +65,7 @@ class MasterNode(Node):
         self._last_safety_report = SafetyTickReport((), None, None, None, None)
         self._dirty = True
         self._recent_events: list[dict] = []
+        self.fault_injector = FaultInjector()
 
         for drone_id in range(1, self.n_drones + 1):
             self.create_subscription(
@@ -81,16 +83,29 @@ class MasterNode(Node):
         self.publisher = self.create_publisher(DesiredFormation, "/swarm/desired_formation", qos)
         self.health_publisher = self.create_publisher(String, "/swarm/fleet_health", qos)
         self.safety_publisher = self.create_publisher(String, "/swarm/safety_status", qos)
+        self.fault_stats_publisher = self.create_publisher(String, "/swarm/master_fault_stats", 10)
+        self.create_subscription(String, "/swarm/fault_config", self._on_fault_config, qos)
         self.add_on_set_parameters_callback(self._on_parameters_set)
 
         self._on_tick()
         self.create_timer(0.1, self._on_tick)
         self.create_timer(1.0, self._publish_periodic)
 
+    def _on_fault_config(self, msg: String) -> None:
+        try:
+            spec = FaultSpec.from_json(msg.data)
+        except (ValueError, TypeError, json.JSONDecodeError) as exc:
+            self.get_logger().warning(f"Ignoring invalid /swarm/fault_config: {exc}")
+            return
+        self.fault_injector.configure(spec)
+
     def _on_state(self, drone_id: int, msg: DroneState) -> None:
+        now_mono = time.monotonic()
+        if self.fault_injector.should_drop_coordination_upstream(drone_id, now_mono):
+            return
         self.health_monitor.record_state(
             drone_id,
-            received_at_mono=time.monotonic(),
+            received_at_mono=now_mono,
             alive=bool(msg.alive),
             comms_healthy=bool(msg.comms_healthy),
             position=(float(msg.x), float(msg.y), float(msg.z)),
@@ -264,6 +279,7 @@ class MasterNode(Node):
         self._publish_formation(preset)
         self._publish_health(snapshot, now_wall)
         self._publish_safety(self._last_safety_report, now_wall)
+        self.fault_stats_publisher.publish(String(data=json.dumps(self.fault_injector.stats_dict())))
 
     def _publish_safety(self, report: SafetyTickReport, now_wall: float) -> None:
         payload = self.safety_monitor.to_payload(report, now_wall)

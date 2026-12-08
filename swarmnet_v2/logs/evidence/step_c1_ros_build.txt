@@ -1,0 +1,17 @@
+UTC: 2026-12-08T09:54:38.517234+00:00
+CWD: /Users/dharavbhatt/swaram_net
+COMMAND: docker compose -f swarmnet_v2/docker-compose.yml exec -T ros2_nodes bash -lc 'source /opt/ros/humble/setup.bash && cd /ros2_ws && colcon build --packages-select swarmnet_follower swarmnet_master swarmnet_metrics --symlink-install && source install/setup.bash && ros2 pkg executables swarmnet_follower && ros2 pkg executables swarmnet_master && ros2 pkg executables swarmnet_metrics'
+
+Starting >>> swarmnet_follower
+Starting >>> swarmnet_metrics
+Finished <<< swarmnet_follower [0.50s]
+Starting >>> swarmnet_master
+Finished <<< swarmnet_metrics [0.58s]
+Finished <<< swarmnet_master [0.36s]
+
+Summary: 3 packages finished [0.94s]
+swarmnet_follower follower_node
+swarmnet_master master_node
+swarmnet_metrics metric_collector
+
+EXIT_STATUS: 0

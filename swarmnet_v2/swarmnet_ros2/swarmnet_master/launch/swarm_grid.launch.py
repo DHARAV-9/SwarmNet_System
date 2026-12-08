@@ -14,12 +14,24 @@ def _followers(context):
     n_drones = int(LaunchConfiguration("n_drones").perform(context))
     validate_fleet_size(n_drones)
     params_file = LaunchConfiguration("follower_params_file").perform(context)
+    behavior_mode = LaunchConfiguration("behavior_mode").perform(context)
+    t_degrade_s = float(LaunchConfiguration("t_degrade_s").perform(context))
+    safe_altitude_offset_m = float(LaunchConfiguration("safe_altitude_offset_m").perform(context))
+    restore_hold_s = float(LaunchConfiguration("restore_hold_s").perform(context))
+    descent_rate_mps = float(LaunchConfiguration("descent_rate_mps").perform(context))
     return [
         Node(
             package="swarmnet_follower",
             executable="follower_node",
             name=f"follower_{drone_id}",
-            parameters=([params_file] if params_file else []) + [{"drone_id": drone_id}],
+            parameters=([params_file] if params_file else []) + [{
+                "drone_id": drone_id,
+                "behavior_mode": behavior_mode,
+                "t_degrade_s": t_degrade_s,
+                "safe_altitude_offset_m": safe_altitude_offset_m,
+                "restore_hold_s": restore_hold_s,
+                "descent_rate_mps": descent_rate_mps,
+            }],
             output="screen",
         )
         for drone_id in range(1, n_drones + 1)
@@ -41,6 +53,11 @@ def generate_launch_description() -> LaunchDescription:
             DeclareLaunchArgument("stale_timeout_s", default_value="2.5"),
             DeclareLaunchArgument("min_separation_m", default_value="1.2"),
             DeclareLaunchArgument("max_speed_mps", default_value="3.0"),
+            DeclareLaunchArgument("behavior_mode", default_value="hold_last_command"),
+            DeclareLaunchArgument("t_degrade_s", default_value="1.5"),
+            DeclareLaunchArgument("safe_altitude_offset_m", default_value="1.5"),
+            DeclareLaunchArgument("restore_hold_s", default_value="0.5"),
+            DeclareLaunchArgument("descent_rate_mps", default_value="0.75"),
             DeclareLaunchArgument("follower_params_file", default_value=""),
         Node(
             package="swarmnet_master",
