@@ -215,7 +215,6 @@ bash scripts/clean_sim.sh
 ```
 
 | Fleet | Status | Wall / Sim (RTF) | Truth error RMS / p95 / max | Min sep | Stale samples | Peak RAM (PX4 / ROS2) | Peak CPU (PX4 / ROS2) |
-| --- | --- | --- | --- | --- | --- | --- | --- |
 | `N=2` (Step 6) | Verified | `59.90 s` / `59.91 s` (`1.000`) | `0.050 / 0.073 / 0.114 m` | `1.888 m` | `0 / 1200` | unmeasured (not profiled) | unmeasured (not profiled) |
 | `N=5` (Step 7) | **Verified Part 1 baseline** | `59.81 s` / `59.10 s` (`0.988`) | `0.064 / 0.104 / 0.241 m` | `1.910 m` | `5 / 3000` (1 startup tick/drone) | `1.04 GiB` (`245.5 / 817.9 MiB`) | `290.51%` (`186.2% / 105.4%`) |
 | `N=10` (Step 7 final) | Partial (`6/10` before `battery_valid` split) | `59.90 s` / `59.44 s` (`0.992`) | `0.053 / 0.086 / 0.157 m` | `1.901 m` | `2402 / 6000` (`600` each on `{1,5,7,9}`) | `2.66 GiB` (`369.9 / 2359.3 MiB`) | `681.49%` (`390.2% / 309.5%`) |
