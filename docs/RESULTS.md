@@ -7,7 +7,6 @@
 ## 1. Environment Table
 
 | Component | Measured / Pinned Value | Source |
-| --- | --- | --- |
 | **Host Hardware** | Apple M4, `16 GiB` RAM (`17,179,869,184` B) | `sysctl -n machdep.cpu.brand_string hw.memsize` |
 | **Host OS & Python** | macOS `27.2.1` (`26B131`), Python `3.11.14` (`./venv/bin/python`) | `sw_vers`, `./venv/bin/python --version` |
 | **Docker Engine / VM** | Docker `28.1.1`, `aarch64`, `10` CPUs, `7.65 GiB` (`8,218,034,176` B) VM RAM *(below `10 GiB` target)* | `docker info`, `docker --version` |
@@ -122,7 +121,6 @@ N=10:  2.650 [##################] | 682.1% [#################] | 304.8% [#######
 ## 5. Limitations Table
 
 | Limitation / Risk | Observed Impact | Scope / Mitigation |
-| --- | --- | --- |
 | **PX4 `BatterySimulator` post-arming freeze (`N=10`)** | Stopped `battery_status` updates on `1/10` drones in Step D (`[7]`), `2/10` in pre-Part-1 (`[3, 7]`), `4/10` in Step 7 (`[1, 5, 7, 9]`). | Decoupled `battery_valid` from pose/comms `alive` while logging freezes; root firmware/sim-lockstep cause inside PX4 `v1.16.0` remains open. |
 | **`swarmnet_ros2` CPU saturation at `N=10`** | Mean `304.81%` / peak `325.23%` vs `cpus: 3.0` limit (`10` host CPUs total); `2345 MiB / 3072 MiB` RAM used. | Stops verified/scaling sweep at `N=10`; `N > 10` (`N=20, 50`) is **unverified**. |
 | **Docker Desktop VM RAM at `7.65 GiB`** | Below requested `10 GiB`; `olvvi-expance-trracker_new-*` containers ran idle (`~240 MiB`). | Leaves `~5 GiB` headroom below VM limit (`N <= 10` peaks at `2.65 GiB`), but precludes multi-container expansion beyond `N=10`. |
