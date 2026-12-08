@@ -112,6 +112,7 @@ def main() -> int:
     parser.add_argument("--allow-partial", action="store_true")
     parser.add_argument("--post-stagger-timeout", type=float, default=45.0)
     parser.add_argument("--prefix", default="", help="Optional output file prefix inside logs/evidence (default step7_n<N>)")
+    parser.add_argument("--combined-output", type=Path, default=None, help="Optional JSON path to save combined run summary")
     args = parser.parse_args()
 
     n = args.n
@@ -129,8 +130,10 @@ def main() -> int:
 
     ros_env = "source /opt/ros/humble/setup.bash && source /ros2_ws/install/setup.bash"
     bg_procs: list[tuple[str, str, subprocess.Popen]] = []
+    t_run_start = time.monotonic()
 
     try:
+        t_boot_start = time.monotonic()
         bg_procs.append((
             "px4_sitl",
             f"n{n}_drone_spawn",
@@ -167,7 +170,9 @@ def main() -> int:
             f"--n-drones {n} --output /tmp/step7_n{n}_params.yaml --port 17000 --settle 2.0 --timeout {args.startup_timeout}",
             timeout=args.startup_timeout + 30.0,
         )
+        calibrate_s = time.monotonic() - t_boot_start
 
+        t_takeoff_start = time.monotonic()
         bg_procs.append((
             "ros2_nodes",
             f"n{n}_swarm_grid",
@@ -188,6 +193,7 @@ def main() -> int:
         if args.allow_partial:
             takeoff_cmd += " --allow-partial"
         run_fg("ros2_nodes", takeoff_cmd, timeout=args.takeoff_timeout + 30.0)
+        takeoff_s = time.monotonic() - t_takeoff_start
 
         print(f"\n>>> Starting {args.duration:.0f}s simultaneous metric_collector + profile_resources for N={n}", flush=True)
         profiler = subprocess.Popen(
@@ -247,8 +253,11 @@ def main() -> int:
             capture_output=True,
             text=True,
         )
-        if px4_scan.stdout.strip():
-            print(f"\n=== PX4 INSTANCE LOG SCAN ===\n{px4_scan.stdout.strip()}", flush=True)
+        px4_scan_text = px4_scan.stdout.strip()
+        if px4_scan_text:
+            print(f"\n=== PX4 INSTANCE LOG SCAN ===\n{px4_scan_text}", flush=True)
+        px4_battery_unhealthy_count = sum(1 for line in px4_scan_text.splitlines() if "Battery unhealthy" in line)
+        px4_failsafe_count = sum(1 for line in px4_scan_text.splitlines() if "Failsafe activated" in line)
 
         ros_scan = subprocess.run(
             _docker_cmd(
@@ -292,30 +301,51 @@ def main() -> int:
         if flight["duration_wall_s"] < args.duration - 5.0:
             raise AssertionError(f"Hover window shorter than expected: {flight['duration_wall_s']}")
         _require_finite(flight["real_time_factor"], "real_time_factor")
-        _require_finite(flight["min_separation_m"], "min_separation_m")
+        if n > 1:
+            _require_finite(flight["min_separation_m"], "min_separation_m")
         _require_finite(flight["truth_error"]["rms_m"], "truth_error.rms_m")
 
-        combined = {
-            "n": n,
-            "physically_hovered": physically_hovered,
-            "gt_hover_by_drone": gt_hover_report,
-            "flight": flight,
-            "resources": resources,
-        }
-        print(f"\n=== STEP 7 SUMMARY (N={n}) ===", flush=True)
-        print(json.dumps(combined, indent=2), flush=True)
-        healthy_streams = sum(
+        healthy_pose_comms = sum(
             1
             for did in range(1, n + 1)
             if flight["per_drone"].get(str(did), {}).get("stale_samples", 1) <= 5
             and gt_hover_report.get(str(did), {}).get("hovered_near_target", False)
         )
+        freeze_set = set(flight.get("battery_freeze_drones", []))
+        healthy_all_subsystems = sum(
+            1
+            for did in range(1, n + 1)
+            if did not in freeze_set
+            and flight["per_drone"].get(str(did), {}).get("stale_samples", 1) <= 5
+            and gt_hover_report.get(str(did), {}).get("hovered_near_target", False)
+        )
+        combined = {
+            "n": n,
+            "physically_hovered": physically_hovered,
+            "healthy_pose_comms_streams": healthy_pose_comms,
+            "healthy_all_subsystems_streams": healthy_all_subsystems,
+            "px4_battery_unhealthy_count": px4_battery_unhealthy_count,
+            "px4_failsafe_count": px4_failsafe_count,
+            "timings_s": {
+                "boot_and_calibrate_s": round(calibrate_s, 3),
+                "takeoff_s": round(takeoff_s, 3),
+                "total_run_s": round(time.monotonic() - t_run_start, 3),
+            },
+            "gt_hover_by_drone": gt_hover_report,
+            "flight": flight,
+            "resources": resources,
+        }
+        if args.combined_output is not None:
+            args.combined_output.parent.mkdir(parents=True, exist_ok=True)
+            args.combined_output.write_text(json.dumps(combined, indent=2) + "\n", encoding="utf-8")
+        print(f"\n=== STEP 7 SUMMARY (N={n}) ===", flush=True)
+        print(json.dumps(combined, indent=2), flush=True)
         print(
-            f"HEALTHY_STREAMS {healthy_streams}/{n} rtf={flight['real_time_factor']:.4f} "
-            f"battery_freeze_drones={flight.get('battery_freeze_drones', [])}",
+            f"HEALTHY_STREAMS {healthy_pose_comms}/{n} all_subsystems={healthy_all_subsystems}/{n} "
+            f"rtf={flight['real_time_factor']:.4f} battery_freeze_drones={flight.get('battery_freeze_drones', [])}",
             flush=True,
         )
-        tag = f"STEP7_N{n}_PASS" if healthy_streams == n else f"STEP7_N{n}_MEASURED_PARTIAL"
+        tag = f"STEP7_N{n}_PASS" if healthy_pose_comms == n else f"STEP7_N{n}_MEASURED_PARTIAL"
         print(tag, flush=True)
         return 0
     except Exception:

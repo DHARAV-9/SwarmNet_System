@@ -1,0 +1,256 @@
+UTC: 2026-12-08T09:29:48.918085+00:00
+CWD: /Users/dharavbhatt/swaram_net
+COMMAND: /Users/dharavbhatt/swaram_net/venv/bin/python /Users/dharavbhatt/swaram_net/swarmnet_v2/scripts/step7_scale_run.py --n 1 --grid-width 5 --spacing 2.0 --altitude 2.5 --duration 60 --budget-gb 7.65 --startup-timeout 300 --takeoff-timeout 300 --stagger-altitude 1.5 --allow-partial --post-stagger-timeout 45.0 --prefix step_d_n1 --combined-output /Users/dharavbhatt/swaram_net/swarmnet_v2/logs/evidence/step_d_n1_combined.json
+
+
+>>> [ros2_nodes] source /opt/ros/humble/setup.bash && source /ros2_ws/install/setup.bash && python3 /swarmnet/scripts/fleet_hover_control.py calibrate --n-drones 1 --output /tmp/step7_n1_params.yaml --port 17000 --settle 2.0 --timeout 300.0
+{
+  "calibrated_file": "/tmp/step7_n1_params.yaml",
+  "vehicles": {
+    "1": {
+      "gt_world_enu": [
+        -7.823464849081453e-19,
+        1.487642506381103e-18,
+        -0.015185356096308777
+      ],
+      "mavros_local": [
+        0.007381491828709841,
+        0.043343666940927505,
+        -0.055482953786849976
+      ],
+      "local_origin_world_enu": [
+        -0.007381491828709842,
+        -0.043343666940927505,
+        0.0402975976905412
+      ]
+    }
+  }
+}
+
+>>> [ros2_nodes] source /opt/ros/humble/setup.bash && source /ros2_ws/install/setup.bash && python3 /swarmnet/scripts/fleet_hover_control.py takeoff --n-drones 1 --tolerance 0.55 --hold-stable-s 2.0 --timeout 300.0 --stagger-altitude 1.5 --post-stagger-timeout 45.0 --allow-partial
+[takeoff-wait] ready_vehicles=0/1 ready_services=1/1
+[stagger] all 1 drones unlocked for arming
+[cmd] drone 1 OFFBOARD -> True
+[cmd] drone 1 ARM -> True
+[takeoff] d1:mode=AUTO.LOITER armed=False alt=-0.02m err=2.523m
+[takeoff] d1:mode=OFFBOARD armed=True alt=-0.01m err=2.513m
+[takeoff] d1:mode=OFFBOARD armed=True alt=0.70m err=1.799m
+[takeoff] d1:mode=OFFBOARD armed=True alt=1.92m err=0.576m
+[takeoff] d1:mode=OFFBOARD armed=True alt=2.30m err=0.203m
+BATTERY_MONITOR {"1": {"count": 22, "last_age_s": 0.159, "max_gap_s": 0.507, "frozen_gt_5s": false, "last_pct": 0.89}}
+HOVER_READY n_drones=1 stable_s=2.0
+
+>>> Starting 60s simultaneous metric_collector + profile_resources for N=1
+
+>>> [ros2_nodes] source /opt/ros/humble/setup.bash && source /ros2_ws/install/setup.bash && /ros2_ws/install/swarmnet_metrics/lib/swarmnet_metrics/metric_collector --ros-args -p n_drones:=1 -p duration_s:=60.0 -p rate_hz:=10.0 -p csv_path:=/evidence/step_d_n1_metrics.csv -p summary_path:=/evidence/step_d_n1_summary.json
+{
+  "csv_path": "/evidence/step_d_n1_metrics.csv",
+  "summary": {
+    "sample_count": 600,
+    "tick_count": 600,
+    "n_drones": 1,
+    "duration_wall_s": 59.90049982070923,
+    "duration_sim_s": 59.86,
+    "real_time_factor": 0.999323881756739,
+    "mean_gz_rtf": 0.9752147979937283,
+    "min_separation_m": NaN,
+    "stale_samples": 0,
+    "battery_invalid_samples": 0,
+    "battery_freeze_samples": 0,
+    "battery_freeze_drones": [],
+    "truth_error": {
+      "count": 600,
+      "rms_m": 0.06787254846073994,
+      "p95_m": 0.08602644761437299,
+      "max_m": 0.17980057902563543
+    },
+    "est_error": {
+      "count": 600,
+      "rms_m": 0.028134944912232965,
+      "p95_m": 0.04151400579330199,
+      "max_m": 0.13269693735717725
+    },
+    "estimator_error": {
+      "count": 600,
+      "rms_m": 0.059279759255703425,
+      "p95_m": 0.07598878432612614,
+      "max_m": 0.08192282900877573
+    },
+    "per_drone": {
+      "1": {
+        "truth_error": {
+          "count": 600,
+          "rms_m": 0.06787254846073994,
+          "p95_m": 0.08602644761437299,
+          "max_m": 0.17980057902563543
+        },
+        "est_error": {
+          "count": 600,
+          "rms_m": 0.028134944912232965,
+          "p95_m": 0.04151400579330199,
+          "max_m": 0.13269693735717725
+        },
+        "estimator_error": {
+          "count": 600,
+          "rms_m": 0.059279759255703425,
+          "p95_m": 0.07598878432612614,
+          "max_m": 0.08192282900877573
+        },
+        "stale_samples": 0,
+        "battery_invalid_samples": 0,
+        "battery_freeze_samples": 0
+      }
+    }
+  }
+}
+{
+  "ticks": 30,
+  "peak_total_ram_gib": 0.33359374944120646,
+  "mean_total_ram_gib": 0.3326562493418654,
+  "peak_total_cpu_pct": 142.24,
+  "mean_total_cpu_pct": 122.54466666666669,
+  "containers": {
+    "swarmnet_px4": {
+      "samples": 30,
+      "cpu_mean_pct": 79.86600000000001,
+      "cpu_peak_pct": 94.05,
+      "mem_mean_mib": 142.7333330154419,
+      "mem_peak_mib": 143.39999961853027,
+      "mem_limit_gib": 2.0
+    },
+    "swarmnet_ros2": {
+      "samples": 30,
+      "cpu_mean_pct": 42.67866666666668,
+      "cpu_peak_pct": 50.29,
+      "mem_mean_mib": 197.90666631062825,
+      "mem_peak_mib": 198.69999980926514,
+      "mem_limit_gib": 3.0
+    }
+  }
+}
+Peak Phase 2 Docker RAM: 0.33 GiB
+
+>>> [ros2_nodes] source /opt/ros/humble/setup.bash && source /ros2_ws/install/setup.bash && python3 /swarmnet/scripts/fleet_hover_control.py land --n-drones 1 --timeout 120
+[cmd] drone 1 AUTO.LAND -> True
+LANDED_DISARMED active=1/1
+
+=== PX4 INSTANCE LOG SCAN ===
+RUN_DIR=/var/log/swarmnet/px4/fleet_runs/run_ljvv9p6d
+57:SwarmNet sim logger kept active on instance 0
+-rw-r--r-- 1 root root 25M Dec  8 09:31 /var/log/swarmnet/px4/fleet_runs/run_ljvv9p6d/instance_0/log/2026-12-08/09_29_57.ulg
+inst0_ulog bat=428 [3.53,88.73] lp=10659 [3.53,88.83]
+
+=== FOLLOWER BATTERY FREEZE LOG ===
+NO_FOLLOWER_BATTERY_WARNINGS
+
+=== STEP 7 SUMMARY (N=1) ===
+{
+  "n": 1,
+  "physically_hovered": 1,
+  "healthy_pose_comms_streams": 1,
+  "healthy_all_subsystems_streams": 1,
+  "px4_battery_unhealthy_count": 0,
+  "px4_failsafe_count": 0,
+  "timings_s": {
+    "boot_and_calibrate_s": 11.924,
+    "takeoff_s": 11.437,
+    "total_run_s": 94.357
+  },
+  "gt_hover_by_drone": {
+    "1": {
+      "samples": 600,
+      "mean_gt_z_m": 2.466,
+      "min_gt_z_m": 2.326,
+      "hovered_near_target": true
+    }
+  },
+  "flight": {
+    "sample_count": 600,
+    "tick_count": 600,
+    "n_drones": 1,
+    "duration_wall_s": 59.90049982070923,
+    "duration_sim_s": 59.86,
+    "real_time_factor": 0.999323881756739,
+    "mean_gz_rtf": 0.9752147979937283,
+    "min_separation_m": NaN,
+    "stale_samples": 0,
+    "battery_invalid_samples": 0,
+    "battery_freeze_samples": 0,
+    "battery_freeze_drones": [],
+    "truth_error": {
+      "count": 600,
+      "rms_m": 0.06787254846073994,
+      "p95_m": 0.08602644761437299,
+      "max_m": 0.17980057902563543
+    },
+    "est_error": {
+      "count": 600,
+      "rms_m": 0.028134944912232965,
+      "p95_m": 0.04151400579330199,
+      "max_m": 0.13269693735717725
+    },
+    "estimator_error": {
+      "count": 600,
+      "rms_m": 0.059279759255703425,
+      "p95_m": 0.07598878432612614,
+      "max_m": 0.08192282900877573
+    },
+    "per_drone": {
+      "1": {
+        "truth_error": {
+          "count": 600,
+          "rms_m": 0.06787254846073994,
+          "p95_m": 0.08602644761437299,
+          "max_m": 0.17980057902563543
+        },
+        "est_error": {
+          "count": 600,
+          "rms_m": 0.028134944912232965,
+          "p95_m": 0.04151400579330199,
+          "max_m": 0.13269693735717725
+        },
+        "estimator_error": {
+          "count": 600,
+          "rms_m": 0.059279759255703425,
+          "p95_m": 0.07598878432612614,
+          "max_m": 0.08192282900877573
+        },
+        "stale_samples": 0,
+        "battery_invalid_samples": 0,
+        "battery_freeze_samples": 0
+      }
+    }
+  },
+  "resources": {
+    "ticks": 30,
+    "peak_total_ram_gib": 0.33359374944120646,
+    "mean_total_ram_gib": 0.3326562493418654,
+    "peak_total_cpu_pct": 142.24,
+    "mean_total_cpu_pct": 122.54466666666669,
+    "containers": {
+      "swarmnet_px4": {
+        "samples": 30,
+        "cpu_mean_pct": 79.86600000000001,
+        "cpu_peak_pct": 94.05,
+        "mem_mean_mib": 142.7333330154419,
+        "mem_peak_mib": 143.39999961853027,
+        "mem_limit_gib": 2.0
+      },
+      "swarmnet_ros2": {
+        "samples": 30,
+        "cpu_mean_pct": 42.67866666666668,
+        "cpu_peak_pct": 50.29,
+        "mem_mean_mib": 197.90666631062825,
+        "mem_peak_mib": 198.69999980926514,
+        "mem_limit_gib": 3.0
+      }
+    }
+  }
+}
+HEALTHY_STREAMS 1/1 all_subsystems=1/1 rtf=0.9993 battery_freeze_drones=[]
+STEP7_N1_PASS
+
+
+
+
+EXIT_STATUS: 0

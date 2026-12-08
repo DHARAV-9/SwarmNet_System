@@ -1,0 +1,103 @@
+{
+  "n": 1,
+  "physically_hovered": 1,
+  "healthy_pose_comms_streams": 1,
+  "healthy_all_subsystems_streams": 1,
+  "px4_battery_unhealthy_count": 0,
+  "px4_failsafe_count": 0,
+  "timings_s": {
+    "boot_and_calibrate_s": 11.924,
+    "takeoff_s": 11.437,
+    "total_run_s": 94.357
+  },
+  "gt_hover_by_drone": {
+    "1": {
+      "samples": 600,
+      "mean_gt_z_m": 2.466,
+      "min_gt_z_m": 2.326,
+      "hovered_near_target": true
+    }
+  },
+  "flight": {
+    "sample_count": 600,
+    "tick_count": 600,
+    "n_drones": 1,
+    "duration_wall_s": 59.90049982070923,
+    "duration_sim_s": 59.86,
+    "real_time_factor": 0.999323881756739,
+    "mean_gz_rtf": 0.9752147979937283,
+    "min_separation_m": NaN,
+    "stale_samples": 0,
+    "battery_invalid_samples": 0,
+    "battery_freeze_samples": 0,
+    "battery_freeze_drones": [],
+    "truth_error": {
+      "count": 600,
+      "rms_m": 0.06787254846073994,
+      "p95_m": 0.08602644761437299,
+      "max_m": 0.17980057902563543
+    },
+    "est_error": {
+      "count": 600,
+      "rms_m": 0.028134944912232965,
+      "p95_m": 0.04151400579330199,
+      "max_m": 0.13269693735717725
+    },
+    "estimator_error": {
+      "count": 600,
+      "rms_m": 0.059279759255703425,
+      "p95_m": 0.07598878432612614,
+      "max_m": 0.08192282900877573
+    },
+    "per_drone": {
+      "1": {
+        "truth_error": {
+          "count": 600,
+          "rms_m": 0.06787254846073994,
+          "p95_m": 0.08602644761437299,
+          "max_m": 0.17980057902563543
+        },
+        "est_error": {
+          "count": 600,
+          "rms_m": 0.028134944912232965,
+          "p95_m": 0.04151400579330199,
+          "max_m": 0.13269693735717725
+        },
+        "estimator_error": {
+          "count": 600,
+          "rms_m": 0.059279759255703425,
+          "p95_m": 0.07598878432612614,
+          "max_m": 0.08192282900877573
+        },
+        "stale_samples": 0,
+        "battery_invalid_samples": 0,
+        "battery_freeze_samples": 0
+      }
+    }
+  },
+  "resources": {
+    "ticks": 30,
+    "peak_total_ram_gib": 0.33359374944120646,
+    "mean_total_ram_gib": 0.3326562493418654,
+    "peak_total_cpu_pct": 142.24,
+    "mean_total_cpu_pct": 122.54466666666669,
+    "containers": {
+      "swarmnet_px4": {
+        "samples": 30,
+        "cpu_mean_pct": 79.86600000000001,
+        "cpu_peak_pct": 94.05,
+        "mem_mean_mib": 142.7333330154419,
+        "mem_peak_mib": 143.39999961853027,
+        "mem_limit_gib": 2.0
+      },
+      "swarmnet_ros2": {
+        "samples": 30,
+        "cpu_mean_pct": 42.67866666666668,
+        "cpu_peak_pct": 50.29,
+        "mem_mean_mib": 197.90666631062825,
+        "mem_peak_mib": 198.69999980926514,
+        "mem_limit_gib": 3.0
+      }
+    }
+  }
+}
