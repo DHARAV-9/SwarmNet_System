@@ -1,0 +1,9480 @@
+{
+  "n_drones": 5,
+  "behavior_mode": "degraded_safe_loiter",
+  "link": "coordination",
+  "seed": 303,
+  "outage_s": 4.0,
+  "drop_rate": 1.0,
+  "faulted_drones": [
+    1,
+    2
+  ],
+  "t_fault_start_wall_s": 1796730412.552046,
+  "t_fault_end_wall_s": 1796730416.544927,
+  "recovery_horizon_s": 25.0,
+  "safety_violations_pre_fault": 0,
+  "safety_violations_total": 11,
+  "safety_violations_fault_recovery": 11,
+  "degraded_entries": 2,
+  "offboard_drops_observed": 0,
+  "coord_dn_drops_observed": 26,
+  "follower_fault_status": {
+    "1": {
+      "drone_id": 1,
+      "wall_time_s": 1796730442.3833518,
+      "mono_s": 44948.620768282,
+      "behavior_mode": "degraded_safe_loiter",
+      "behavior_state": "NORMAL",
+      "desired_age_s": 0.07766741700470448,
+      "degraded_entries": 1,
+      "fault_stats": {
+        "spec": {
+          "active": true,
+          "seed": 303,
+          "link": "coordination",
+          "n_drones": 5,
+          "n_faulted": 2,
+          "faulted_drones": [
+            1,
+            2
+          ],
+          "drop_rate": 1.0,
+          "start_mono_s": 44918.482378435,
+          "end_mono_s": 44922.782378435004,
+          "trigger_seq": 1
+        },
+        "coord_dn_attempt": 13,
+        "coord_dn_dropped": 13,
+        "coord_up_attempt": {},
+        "coord_up_dropped": {},
+        "offboard_attempt": 603,
+        "offboard_dropped": 0,
+        "offboard_sent": 603
+      }
+    },
+    "2": {
+      "drone_id": 2,
+      "wall_time_s": 1796730442.0910928,
+      "mono_s": 44948.328509532,
+      "behavior_mode": "degraded_safe_loiter",
+      "behavior_state": "NORMAL",
+      "desired_age_s": 0.7848710420003044,
+      "degraded_entries": 1,
+      "fault_stats": {
+        "spec": {
+          "active": true,
+          "seed": 303,
+          "link": "coordination",
+          "n_drones": 5,
+          "n_faulted": 2,
+          "faulted_drones": [
+            1,
+            2
+          ],
+          "drop_rate": 1.0,
+          "start_mono_s": 44918.482378435,
+          "end_mono_s": 44922.782378435004,
+          "trigger_seq": 1
+        },
+        "coord_dn_attempt": 13,
+        "coord_dn_dropped": 13,
+        "coord_up_attempt": {},
+        "coord_up_dropped": {},
+        "offboard_attempt": 597,
+        "offboard_dropped": 0,
+        "offboard_sent": 597
+      }
+    },
+    "3": {
+      "drone_id": 3,
+      "wall_time_s": 1796730442.4024243,
+      "mono_s": 44948.63984074,
+      "behavior_mode": "degraded_safe_loiter",
+      "behavior_state": "NORMAL",
+      "desired_age_s": 0.09699512500083074,
+      "degraded_entries": 0,
+      "fault_stats": {
+        "spec": {
+          "active": true,
+          "seed": 303,
+          "link": "coordination",
+          "n_drones": 5,
+          "n_faulted": 2,
+          "faulted_drones": [
+            1,
+            2
+          ],
+          "drop_rate": 1.0,
+          "start_mono_s": 44918.482378435,
+          "end_mono_s": 44922.782378435004,
+          "trigger_seq": 1
+        },
+        "coord_dn_attempt": 0,
+        "coord_dn_dropped": 0,
+        "coord_up_attempt": {},
+        "coord_up_dropped": {},
+        "offboard_attempt": 604,
+        "offboard_dropped": 0,
+        "offboard_sent": 604
+      }
+    },
+    "4": {
+      "drone_id": 4,
+      "wall_time_s": 1796730442.5092363,
+      "mono_s": 44948.746652865,
+      "behavior_mode": "degraded_safe_loiter",
+      "behavior_state": "NORMAL",
+      "desired_age_s": 0.20340070800011745,
+      "degraded_entries": 0,
+      "fault_stats": {
+        "spec": {
+          "active": true,
+          "seed": 303,
+          "link": "coordination",
+          "n_drones": 5,
+          "n_faulted": 2,
+          "faulted_drones": [
+            1,
+            2
+          ],
+          "drop_rate": 1.0,
+          "start_mono_s": 44918.482378435,
+          "end_mono_s": 44922.782378435004,
+          "trigger_seq": 1
+        },
+        "coord_dn_attempt": 0,
+        "coord_dn_dropped": 0,
+        "coord_up_attempt": {},
+        "coord_up_dropped": {},
+        "offboard_attempt": 606,
+        "offboard_dropped": 0,
+        "offboard_sent": 606
+      }
+    },
+    "5": {
+      "drone_id": 5,
+      "wall_time_s": 1796730442.2090695,
+      "mono_s": 44948.446486407,
+      "behavior_mode": "degraded_safe_loiter",
+      "behavior_state": "NORMAL",
+      "desired_age_s": 0.9030581670012907,
+      "degraded_entries": 0,
+      "fault_stats": {
+        "spec": {
+          "active": true,
+          "seed": 303,
+          "link": "coordination",
+          "n_drones": 5,
+          "n_faulted": 2,
+          "faulted_drones": [
+            1,
+            2
+          ],
+          "drop_rate": 1.0,
+          "start_mono_s": 44918.482378435,
+          "end_mono_s": 44922.782378435004,
+          "trigger_seq": 1
+        },
+        "coord_dn_attempt": 0,
+        "coord_dn_dropped": 0,
+        "coord_up_attempt": {},
+        "coord_up_dropped": {},
+        "offboard_attempt": 600,
+        "offboard_dropped": 0,
+        "offboard_sent": 600
+      }
+    }
+  },
+  "master_fault_stats": {
+    "spec": {
+      "active": true,
+      "seed": 303,
+      "link": "coordination",
+      "n_drones": 5,
+      "n_faulted": 2,
+      "faulted_drones": [
+        1,
+        2
+      ],
+      "drop_rate": 1.0,
+      "start_mono_s": 44918.482378435,
+      "end_mono_s": 44922.782378435004,
+      "trigger_seq": 1
+    },
+    "coord_dn_attempt": 0,
+    "coord_dn_dropped": 0,
+    "coord_up_attempt": {
+      "1": 43,
+      "2": 43
+    },
+    "coord_up_dropped": {
+      "1": 43,
+      "2": 43
+    },
+    "offboard_attempt": 0,
+    "offboard_dropped": 0,
+    "offboard_sent": 0
+  },
+  "health_events": [
+    {
+      "drone_id": 1,
+      "event": "LOST",
+      "wall_time_s": 1796730414.7049189,
+      "reason": "telemetry_silence>=2.50s",
+      "elapsed_since_last_healthy_s": 2.5220800419992884
+    },
+    {
+      "drone_id": 2,
+      "event": "LOST",
+      "wall_time_s": 1796730414.7049189,
+      "reason": "telemetry_silence>=2.50s",
+      "elapsed_since_last_healthy_s": 2.512946374998137
+    },
+    {
+      "drone_id": 1,
+      "event": "RECOVERED",
+      "wall_time_s": 1796730416.6049454,
+      "reason": "telemetry_healthy",
+      "elapsed_since_last_healthy_s": 0.022706041003402788
+    },
+    {
+      "drone_id": 2,
+      "event": "RECOVERED",
+      "wall_time_s": 1796730416.6049454,
+      "reason": "telemetry_healthy",
+      "elapsed_since_last_healthy_s": 0.0131864580034744
+    }
+  ],
+  "offboard_samples": [
+    {
+      "wall_time_s": 1796730407.2646995,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730407.3519466,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730407.4517016,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730407.5518339,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730407.6524181,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730407.7502213,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730407.851817,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730407.951183,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730408.0522232,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730408.148881,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730408.243768,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730408.3510635,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730408.452053,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730408.5516973,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730408.6519892,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730408.7508953,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730408.8511255,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730408.9513717,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730409.0517654,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730409.1488988,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730409.243737,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730409.3520303,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730409.4517083,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730409.5518558,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730409.651868,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730409.7521534,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730409.8511784,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730409.9518397,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730410.051713,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730410.1487675,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730410.2440536,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730410.3517466,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730410.4511003,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730410.5525966,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730410.6517708,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730410.751749,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730410.8511627,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730410.950959,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730411.0528836,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730411.147897,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730411.263217,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730411.3512218,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730411.452267,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730411.5510383,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730411.6519554,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730411.752506,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730411.8521364,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730411.9512057,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730412.051246,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730412.1488276,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730412.2449226,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730412.2660627,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730412.351861,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730412.4518404,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730412.55204,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730412.5537975,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730412.671198,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730412.7730856,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730412.8742325,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730412.9595249,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730413.0729518,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730413.1702354,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730413.2647815,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730413.3728335,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730413.4729428,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730413.5729303,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730413.6727557,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730413.7739778,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730413.8729424,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730413.9586942,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730414.0727642,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730414.1700542,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730414.2637854,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730414.3728647,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730414.4732585,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730414.5728326,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730414.6739318,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730414.7729247,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730414.8750489,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730414.9609265,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730415.0586946,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730415.1649206,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730415.2600615,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730415.3717418,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730415.471801,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730415.5729449,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730415.672832,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730415.771876,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730415.871787,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730415.9647381,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730416.0680528,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730416.1541088,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730416.2705252,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730416.3734124,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730416.4731553,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730416.5731578,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730416.6738145,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730416.773755,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730416.8737538,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730416.9720876,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730417.0680864,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730417.1537955,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730417.2660573,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730417.3720894,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730417.4737678,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730417.5733113,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730417.6741214,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730417.772091,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730417.873894,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730417.958976,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730418.074746,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730418.173755,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730418.2741063,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730418.3733,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730418.4728754,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730418.5737524,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730418.6722636,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730418.7734787,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730418.873352,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730418.9578831,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730419.0738041,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730419.1730707,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730419.2740967,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730419.3721998,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730419.4741826,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730419.5560596,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730419.6730275,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730419.7735186,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730419.8733015,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730419.962838,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730420.0582585,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730420.1730516,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730420.2739518,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730420.3736022,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730420.4733174,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730420.5730307,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730420.6739073,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730420.7728863,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730420.8733594,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730420.9628599,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730421.0578473,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730421.1719584,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730421.273063,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730421.3734627,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730421.472999,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730421.5737665,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730421.674127,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730421.7737558,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730421.8730228,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730421.9629655,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730422.0586421,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730422.1735244,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730422.2737966,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730422.3733027,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730422.4719665,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730422.5738726,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730422.6737406,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730422.7738507,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730422.874324,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730422.963016,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730423.0576487,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730423.173781,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730423.2738166,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730423.3721554,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730423.4739585,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730423.5739763,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730423.6733656,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730423.773767,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730423.8740366,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730423.962986,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730424.058048,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730424.1730962,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730424.27381,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730424.3731139,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730424.4735267,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730424.5738885,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730424.6731071,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730424.773788,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730424.8729923,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730424.9628675,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730425.0578256,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730425.1733475,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730425.2733448,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730425.372945,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730425.4738028,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730425.5750518,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730425.6733208,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730425.7730405,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730425.8722334,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730425.9607854,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730426.0627325,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730426.173098,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730426.2746325,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730426.3687327,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730426.4730234,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730426.5708022,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730426.673056,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730426.7732604,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730426.8730273,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730426.966636,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730427.0637312,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730427.1729882,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730427.2743316,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730427.3678048,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730427.4731765,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730427.5729575,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730427.6731966,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730427.7731133,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730427.871788,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730427.9670777,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730428.0629628,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730428.172957,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730428.2538896,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730428.3690095,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730428.4568808,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730428.5727592,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730428.672963,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730428.7729728,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730428.8718407,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730428.9730327,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730429.0679102,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730429.1729717,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730429.2581048,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730429.3730526,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730429.4719646,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730429.5739863,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730429.6727595,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730429.773087,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730429.8539174,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730429.9727948,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730430.0729408,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730430.1660218,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730430.2739217,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730430.3676963,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730430.4539428,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730430.5742924,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730430.6730947,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730430.773175,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730430.8731835,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730430.9719877,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730431.0571392,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730431.1717846,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730431.2599225,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730431.3719893,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730431.4730854,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730431.5729885,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730431.67316,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730431.773088,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730431.873114,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730431.9730642,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730432.0572035,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730432.1732976,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730432.2587306,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730432.3718889,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730432.4720638,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730432.5570426,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730432.67394,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730432.773131,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730432.8737943,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730432.9730802,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730433.0681615,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730433.1628876,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730433.2693734,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730433.3731344,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730433.4727838,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730433.5730155,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730433.672843,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730433.7728322,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730433.8727982,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730433.9727993,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730434.0739722,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730434.1687646,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730434.2729726,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730434.3725288,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730434.4730203,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730434.5717793,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730434.6727686,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730434.772927,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730434.872869,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730434.9728146,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730435.0728083,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730435.168817,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730435.2728088,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730435.3719735,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730435.4717705,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730435.5718436,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730435.671897,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730435.7738702,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730435.8721778,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730435.9728386,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730436.0596542,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730436.1540754,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730436.2722416,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730436.3731241,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730436.4730926,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730436.57322,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730436.672907,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730436.7729917,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730436.8733552,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730436.954277,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730437.0597901,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730437.1541698,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730437.27329,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730437.372079,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730437.473054,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730437.5733125,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730437.6717377,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730437.772948,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730437.8732505,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730437.9749482,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730438.0614705,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730438.157747,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730438.2730958,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730438.3730066,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730438.4620423,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730438.5728297,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730438.6725676,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730438.7738442,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730438.873201,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730438.9728851,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730439.06047,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730439.157853,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730439.2739544,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730439.3727562,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730439.463123,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730439.5728204,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730439.6728504,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730439.7727704,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730439.8728318,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730439.9718568,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730440.0603275,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730440.1579008,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730440.2731435,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730440.3721027,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730440.463189,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730440.57308,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730440.6741207,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730440.7730198,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730440.873034,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730440.9730668,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730441.0669215,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730441.163855,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730441.2732477,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730441.365045,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730441.459821,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730441.5731132,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730441.6731267,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730441.7730625,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730441.8717818,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730441.972068,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730442.073073,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730442.1550643,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730442.2730985,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730442.3649254,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    },
+    {
+      "wall_time_s": 1796730442.461139,
+      "all_armed_offboard": true,
+      "drones": {
+        "1": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "2": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "3": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "4": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        },
+        "5": {
+          "armed": true,
+          "mode": "OFFBOARD"
+        }
+      }
+    }
+  ]
+}

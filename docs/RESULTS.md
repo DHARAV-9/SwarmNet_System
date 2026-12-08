@@ -52,11 +52,8 @@
 Fault injector and `degraded_safe_loiter` implementation and `n=5` seeded sweeps (`seeds = [101, 202, 303, 404, 505]`) are **not yet implemented or run** pending user approval of [`EXPERIMENT_PLAN.md`](EXPERIMENT_PLAN.md).
 
 | Fault Sweep | Independent Variable | Behaviors Compared | Status (`mean ± std`, `p95`, pass rate) |
-| --- | --- | --- | --- |
 | Coordination Outage (`K=2`) | `T_outage in {0, 2, 4, 8, 12} s` | `hold-last-command` vs `degraded_safe_loiter` | **Unverified** *(awaiting approval of [`EXPERIMENT_PLAN.md`](EXPERIMENT_PLAN.md))* |
 | Offboard `20 Hz` Drop (`8 s`) | `p_drop in {0, 0.5, 0.8, 0.9, 0.95, 1.0}` | `hold-last-command` vs `degraded_safe_loiter` | **Unverified** *(awaiting approval of [`EXPERIMENT_PLAN.md`](EXPERIMENT_PLAN.md))* |
-
----
 
 ## 4. Scaling Experiment (`Step D`: `N = 1, 2, 5, 10`)
 
@@ -114,8 +111,6 @@ N=2 :  0.479 [###       ] |  166.8% [####            ] |  60.6% [###            
 N=5 :  1.060 [#######   ] |  271.5% [#######         ] | 112.2% [######          ]
 N=10:  2.650 [##################] | 682.1% [#################] | 304.8% [################!] (over 300% cap)
 ```
-
----
 
 ## 5. Limitations Table
 
