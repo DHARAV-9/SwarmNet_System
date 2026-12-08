@@ -1,0 +1,574 @@
+{
+  "suite": "pilot",
+  "n_trials": 3,
+  "trials": [
+    {
+      "behavior_mode": "hold_last_command",
+      "link": "coordination",
+      "seed": 101,
+      "outage_s": 0.0,
+      "drop_rate": 1.0,
+      "faulted_drones": [
+        2,
+        5
+      ],
+      "passed": true,
+      "failure_reasons": [],
+      "recovered": true,
+      "recovery_time_s": 1.784,
+      "min_separation_m": 1.5425,
+      "below_120_duration_s": 0.0,
+      "safety_violations_delta": 0,
+      "offboard_uptime_pct": 100.0,
+      "real_time_factor": 0.9987,
+      "post_restore_stale_s": 0.0,
+      "fault_truth_rms_m": null,
+      "fault_truth_p95_m": null,
+      "fault_truth_max_m": null,
+      "recovery_truth_rms_m": 0.2463,
+      "recovery_truth_p95_m": 0.5595,
+      "recovery_truth_max_m": 1.6186,
+      "combined_truth_rms_m": 0.2463,
+      "combined_truth_p95_m": 0.5595,
+      "combined_truth_max_m": 1.6186,
+      "degraded_entries": 0,
+      "offboard_drops_observed": 0
+    },
+    {
+      "behavior_mode": "degraded_safe_loiter",
+      "link": "coordination",
+      "seed": 101,
+      "outage_s": 8.0,
+      "drop_rate": 1.0,
+      "faulted_drones": [
+        2,
+        5
+      ],
+      "passed": true,
+      "failure_reasons": [],
+      "recovered": true,
+      "recovery_time_s": 4.016,
+      "min_separation_m": 1.1527,
+      "below_120_duration_s": 0.5,
+      "safety_violations_delta": 11,
+      "offboard_uptime_pct": 100.0,
+      "real_time_factor": 0.9987,
+      "post_restore_stale_s": 0.0,
+      "fault_truth_rms_m": 1.1743,
+      "fault_truth_p95_m": 1.9013,
+      "fault_truth_max_m": 1.9409,
+      "recovery_truth_rms_m": 0.3886,
+      "recovery_truth_p95_m": 1.12,
+      "recovery_truth_max_m": 1.9427,
+      "combined_truth_rms_m": 0.6698,
+      "combined_truth_p95_m": 1.7822,
+      "combined_truth_max_m": 1.9427,
+      "degraded_entries": 2,
+      "offboard_drops_observed": 0
+    },
+    {
+      "behavior_mode": "hold_last_command",
+      "link": "offboard",
+      "seed": 101,
+      "outage_s": 8.0,
+      "drop_rate": 0.95,
+      "faulted_drones": [
+        2,
+        5
+      ],
+      "passed": false,
+      "failure_reasons": [
+        "UNPLANNED_AUTOPILOT_DROPOUT(uptime=90.6%)"
+      ],
+      "recovered": true,
+      "recovery_time_s": 1.11,
+      "min_separation_m": 1.9071,
+      "below_120_duration_s": 0.0,
+      "safety_violations_delta": 0,
+      "offboard_uptime_pct": 90.61,
+      "real_time_factor": 0.9991,
+      "post_restore_stale_s": 0.0,
+      "fault_truth_rms_m": 0.5382,
+      "fault_truth_p95_m": 1.4014,
+      "fault_truth_max_m": 2.0902,
+      "recovery_truth_rms_m": 0.0986,
+      "recovery_truth_p95_m": 0.092,
+      "recovery_truth_max_m": 1.1723,
+      "combined_truth_rms_m": 0.2774,
+      "combined_truth_p95_m": 0.5248,
+      "combined_truth_max_m": 2.0902,
+      "degraded_entries": 0,
+      "offboard_drops_observed": 311
+    }
+  ],
+  "coordination": {
+    "cells": [
+      {
+        "behavior_mode": "degraded_safe_loiter",
+        "outage_s": 8.0,
+        "n_repeats": 1,
+        "passed_count": 1,
+        "pass_rate": 1.0,
+        "recovery_count": 1,
+        "recovery_rate": 1.0,
+        "failure_reason_counts": {},
+        "seeds": [
+          101
+        ],
+        "stats": {
+          "fault_truth_rms_m": {
+            "count": 1,
+            "mean": 1.1743,
+            "std": 0.0,
+            "min": 1.1743,
+            "max": 1.1743,
+            "p95": 1.1743
+          },
+          "fault_truth_p95_m": {
+            "count": 1,
+            "mean": 1.9013,
+            "std": 0.0,
+            "min": 1.9013,
+            "max": 1.9013,
+            "p95": 1.9013
+          },
+          "fault_truth_max_m": {
+            "count": 1,
+            "mean": 1.9409,
+            "std": 0.0,
+            "min": 1.9409,
+            "max": 1.9409,
+            "p95": 1.9409
+          },
+          "recovery_truth_rms_m": {
+            "count": 1,
+            "mean": 0.3886,
+            "std": 0.0,
+            "min": 0.3886,
+            "max": 0.3886,
+            "p95": 0.3886
+          },
+          "recovery_truth_p95_m": {
+            "count": 1,
+            "mean": 1.12,
+            "std": 0.0,
+            "min": 1.12,
+            "max": 1.12,
+            "p95": 1.12
+          },
+          "recovery_truth_max_m": {
+            "count": 1,
+            "mean": 1.9427,
+            "std": 0.0,
+            "min": 1.9427,
+            "max": 1.9427,
+            "p95": 1.9427
+          },
+          "combined_truth_rms_m": {
+            "count": 1,
+            "mean": 0.6698,
+            "std": 0.0,
+            "min": 0.6698,
+            "max": 0.6698,
+            "p95": 0.6698
+          },
+          "combined_truth_p95_m": {
+            "count": 1,
+            "mean": 1.7822,
+            "std": 0.0,
+            "min": 1.7822,
+            "max": 1.7822,
+            "p95": 1.7822
+          },
+          "combined_truth_max_m": {
+            "count": 1,
+            "mean": 1.9427,
+            "std": 0.0,
+            "min": 1.9427,
+            "max": 1.9427,
+            "p95": 1.9427
+          },
+          "recovery_time_s": {
+            "count": 1,
+            "mean": 4.016,
+            "std": 0.0,
+            "min": 4.016,
+            "max": 4.016,
+            "p95": 4.016
+          },
+          "min_separation_m": {
+            "count": 1,
+            "mean": 1.1527,
+            "std": 0.0,
+            "min": 1.1527,
+            "max": 1.1527,
+            "p95": 1.1527
+          },
+          "below_120_duration_s": {
+            "count": 1,
+            "mean": 0.5,
+            "std": 0.0,
+            "min": 0.5,
+            "max": 0.5,
+            "p95": 0.5
+          },
+          "safety_violations_delta": {
+            "count": 1,
+            "mean": 11.0,
+            "std": 0.0,
+            "min": 11.0,
+            "max": 11.0,
+            "p95": 11.0
+          },
+          "offboard_uptime_pct": {
+            "count": 1,
+            "mean": 100.0,
+            "std": 0.0,
+            "min": 100.0,
+            "max": 100.0,
+            "p95": 100.0
+          },
+          "real_time_factor": {
+            "count": 1,
+            "mean": 0.9987,
+            "std": 0.0,
+            "min": 0.9987,
+            "max": 0.9987,
+            "p95": 0.9987
+          },
+          "degraded_entries": {
+            "count": 1,
+            "mean": 2.0,
+            "std": 0.0,
+            "min": 2.0,
+            "max": 2.0,
+            "p95": 2.0
+          },
+          "offboard_drops_observed": {
+            "count": 1,
+            "mean": 0.0,
+            "std": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "p95": 0.0
+          }
+        }
+      },
+      {
+        "behavior_mode": "hold_last_command",
+        "outage_s": 0.0,
+        "n_repeats": 1,
+        "passed_count": 1,
+        "pass_rate": 1.0,
+        "recovery_count": 1,
+        "recovery_rate": 1.0,
+        "failure_reason_counts": {},
+        "seeds": [
+          101
+        ],
+        "stats": {
+          "fault_truth_rms_m": {
+            "count": 0,
+            "mean": null,
+            "std": null,
+            "min": null,
+            "max": null,
+            "p95": null
+          },
+          "fault_truth_p95_m": {
+            "count": 0,
+            "mean": null,
+            "std": null,
+            "min": null,
+            "max": null,
+            "p95": null
+          },
+          "fault_truth_max_m": {
+            "count": 0,
+            "mean": null,
+            "std": null,
+            "min": null,
+            "max": null,
+            "p95": null
+          },
+          "recovery_truth_rms_m": {
+            "count": 1,
+            "mean": 0.2463,
+            "std": 0.0,
+            "min": 0.2463,
+            "max": 0.2463,
+            "p95": 0.2463
+          },
+          "recovery_truth_p95_m": {
+            "count": 1,
+            "mean": 0.5595,
+            "std": 0.0,
+            "min": 0.5595,
+            "max": 0.5595,
+            "p95": 0.5595
+          },
+          "recovery_truth_max_m": {
+            "count": 1,
+            "mean": 1.6186,
+            "std": 0.0,
+            "min": 1.6186,
+            "max": 1.6186,
+            "p95": 1.6186
+          },
+          "combined_truth_rms_m": {
+            "count": 1,
+            "mean": 0.2463,
+            "std": 0.0,
+            "min": 0.2463,
+            "max": 0.2463,
+            "p95": 0.2463
+          },
+          "combined_truth_p95_m": {
+            "count": 1,
+            "mean": 0.5595,
+            "std": 0.0,
+            "min": 0.5595,
+            "max": 0.5595,
+            "p95": 0.5595
+          },
+          "combined_truth_max_m": {
+            "count": 1,
+            "mean": 1.6186,
+            "std": 0.0,
+            "min": 1.6186,
+            "max": 1.6186,
+            "p95": 1.6186
+          },
+          "recovery_time_s": {
+            "count": 1,
+            "mean": 1.784,
+            "std": 0.0,
+            "min": 1.784,
+            "max": 1.784,
+            "p95": 1.784
+          },
+          "min_separation_m": {
+            "count": 1,
+            "mean": 1.5425,
+            "std": 0.0,
+            "min": 1.5425,
+            "max": 1.5425,
+            "p95": 1.5425
+          },
+          "below_120_duration_s": {
+            "count": 1,
+            "mean": 0.0,
+            "std": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "p95": 0.0
+          },
+          "safety_violations_delta": {
+            "count": 1,
+            "mean": 0.0,
+            "std": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "p95": 0.0
+          },
+          "offboard_uptime_pct": {
+            "count": 1,
+            "mean": 100.0,
+            "std": 0.0,
+            "min": 100.0,
+            "max": 100.0,
+            "p95": 100.0
+          },
+          "real_time_factor": {
+            "count": 1,
+            "mean": 0.9987,
+            "std": 0.0,
+            "min": 0.9987,
+            "max": 0.9987,
+            "p95": 0.9987
+          },
+          "degraded_entries": {
+            "count": 1,
+            "mean": 0.0,
+            "std": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "p95": 0.0
+          },
+          "offboard_drops_observed": {
+            "count": 1,
+            "mean": 0.0,
+            "std": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "p95": 0.0
+          }
+        }
+      }
+    ],
+    "failure_boundaries": {
+      "degraded_safe_loiter": null,
+      "hold_last_command": null
+    }
+  },
+  "offboard": {
+    "cells": [
+      {
+        "behavior_mode": "hold_last_command",
+        "drop_rate": 0.95,
+        "n_repeats": 1,
+        "passed_count": 0,
+        "pass_rate": 0.0,
+        "recovery_count": 1,
+        "recovery_rate": 1.0,
+        "failure_reason_counts": {
+          "UNPLANNED_AUTOPILOT_DROPOUT": 1
+        },
+        "seeds": [
+          101
+        ],
+        "stats": {
+          "fault_truth_rms_m": {
+            "count": 1,
+            "mean": 0.5382,
+            "std": 0.0,
+            "min": 0.5382,
+            "max": 0.5382,
+            "p95": 0.5382
+          },
+          "fault_truth_p95_m": {
+            "count": 1,
+            "mean": 1.4014,
+            "std": 0.0,
+            "min": 1.4014,
+            "max": 1.4014,
+            "p95": 1.4014
+          },
+          "fault_truth_max_m": {
+            "count": 1,
+            "mean": 2.0902,
+            "std": 0.0,
+            "min": 2.0902,
+            "max": 2.0902,
+            "p95": 2.0902
+          },
+          "recovery_truth_rms_m": {
+            "count": 1,
+            "mean": 0.0986,
+            "std": 0.0,
+            "min": 0.0986,
+            "max": 0.0986,
+            "p95": 0.0986
+          },
+          "recovery_truth_p95_m": {
+            "count": 1,
+            "mean": 0.092,
+            "std": 0.0,
+            "min": 0.092,
+            "max": 0.092,
+            "p95": 0.092
+          },
+          "recovery_truth_max_m": {
+            "count": 1,
+            "mean": 1.1723,
+            "std": 0.0,
+            "min": 1.1723,
+            "max": 1.1723,
+            "p95": 1.1723
+          },
+          "combined_truth_rms_m": {
+            "count": 1,
+            "mean": 0.2774,
+            "std": 0.0,
+            "min": 0.2774,
+            "max": 0.2774,
+            "p95": 0.2774
+          },
+          "combined_truth_p95_m": {
+            "count": 1,
+            "mean": 0.5248,
+            "std": 0.0,
+            "min": 0.5248,
+            "max": 0.5248,
+            "p95": 0.5248
+          },
+          "combined_truth_max_m": {
+            "count": 1,
+            "mean": 2.0902,
+            "std": 0.0,
+            "min": 2.0902,
+            "max": 2.0902,
+            "p95": 2.0902
+          },
+          "recovery_time_s": {
+            "count": 1,
+            "mean": 1.11,
+            "std": 0.0,
+            "min": 1.11,
+            "max": 1.11,
+            "p95": 1.11
+          },
+          "min_separation_m": {
+            "count": 1,
+            "mean": 1.9071,
+            "std": 0.0,
+            "min": 1.9071,
+            "max": 1.9071,
+            "p95": 1.9071
+          },
+          "below_120_duration_s": {
+            "count": 1,
+            "mean": 0.0,
+            "std": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "p95": 0.0
+          },
+          "safety_violations_delta": {
+            "count": 1,
+            "mean": 0.0,
+            "std": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "p95": 0.0
+          },
+          "offboard_uptime_pct": {
+            "count": 1,
+            "mean": 90.61,
+            "std": 0.0,
+            "min": 90.61,
+            "max": 90.61,
+            "p95": 90.61
+          },
+          "real_time_factor": {
+            "count": 1,
+            "mean": 0.9991,
+            "std": 0.0,
+            "min": 0.9991,
+            "max": 0.9991,
+            "p95": 0.9991
+          },
+          "degraded_entries": {
+            "count": 1,
+            "mean": 0.0,
+            "std": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "p95": 0.0
+          },
+          "offboard_drops_observed": {
+            "count": 1,
+            "mean": 311.0,
+            "std": 0.0,
+            "min": 311.0,
+            "max": 311.0,
+            "p95": 311.0
+          }
+        }
+      }
+    ],
+    "failure_boundaries": {
+      "hold_last_command": 0.95
+    }
+  }
+}
