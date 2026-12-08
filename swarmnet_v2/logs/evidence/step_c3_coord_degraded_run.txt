@@ -3632,3 +3632,1696 @@ LANDED_DISARMED active=5/5
  Container swarmnet_ros2  Running
  Container swarmnet_ros2  Waiting
  Container swarmnet_px4  Waiting
+ Container swarmnet_px4  Healthy
+ Container swarmnet_ros2  Healthy
+=== clean_sim: verifying clean process tables and /tmp ===
+--- px4_sitl ps ---
+  PID  PPID COMMAND
+    1     0 docker-init
+    7     1 sleep
+   15     0 bash
+   27    15 ps
+--- px4_sitl /tmp ---
+total 684
+drwxrwxrwt 1 root root 20480 Dec  8 11:31 .
+drwxr-xr-x 1 root root  4096 Dec  7 07:36 ..
+-rw-r--r-- 1 root root  1112 Dec  8 09:39 step7_n10_drone_spawn.log
+-rw-r--r-- 1 root root     2 Dec  8 09:37 step7_n10_drone_spawn.pid
+-rw-r--r-- 1 root root    98 Dec  8 09:37 step7_n10_truth_streamer.log
+-rw-r--r-- 1 root root     3 Dec  8 09:37 step7_n10_truth_streamer.pid
+-rw-r--r-- 1 root root   227 Dec  8 09:29 step7_n1_drone_spawn.log
+-rw-r--r-- 1 root root     2 Dec  8 09:29 step7_n1_drone_spawn.pid
+-rw-r--r-- 1 root root    98 Dec  8 09:29 step7_n1_truth_streamer.log
+-rw-r--r-- 1 root root     3 Dec  8 09:29 step7_n1_truth_streamer.pid
+-rw-r--r-- 1 root root   325 Dec  8 09:33 step7_n2_drone_spawn.log
+-rw-r--r-- 1 root root     2 Dec  8 09:32 step7_n2_drone_spawn.pid
+-rw-r--r-- 1 root root    98 Dec  8 09:32 step7_n2_truth_streamer.log
+-rw-r--r-- 1 root root     3 Dec  8 09:32 step7_n2_truth_streamer.pid
+-rw-r--r-- 1 root root   619 Dec  8 09:35 step7_n5_drone_spawn.log
+-rw-r--r-- 1 root root     2 Dec  8 09:34 step7_n5_drone_spawn.pid
+-rw-r--r-- 1 root root    98 Dec  8 09:34 step7_n5_truth_streamer.log
+-rw-r--r-- 1 root root     3 Dec  8 09:34 step7_n5_truth_streamer.pid
+-rw-r--r-- 1 root root   619 Dec  7 09:46 step7_p1s1_drone_spawn.log
+-rw-r--r-- 1 root root     2 Dec  7 09:45 step7_p1s1_drone_spawn.pid
+-rw-r--r-- 1 root root    98 Dec  7 09:45 step7_p1s1_truth_streamer.log
+-rw-r--r-- 1 root root     3 Dec  7 09:45 step7_p1s1_truth_streamer.pid
+-rw-r--r-- 1 root root   689 Dec  7 10:17 step7_p1s2_drone_spawn.log
+-rw-r--r-- 1 root root     3 Dec  7 10:16 step7_p1s2_drone_spawn.pid
+-rw-r--r-- 1 root root    98 Dec  7 10:16 step7_p1s2_truth_streamer.log
+-rw-r--r-- 1 root root     3 Dec  7 10:16 step7_p1s2_truth_streamer.pid
+-rw-r--r-- 1 root root   619 Dec  7 10:25 step7_p1s3_drone_spawn.log
+-rw-r--r-- 1 root root     2 Dec  7 10:24 step7_p1s3_drone_spawn.pid
+-rw-r--r-- 1 root root    98 Dec  7 10:24 step7_p1s3_truth_streamer.log
+-rw-r--r-- 1 root root     3 Dec  7 10:24 step7_p1s3_truth_streamer.pid
+-rw-r--r-- 1 root root   619 Dec  8 10:00 step7_step_c2_pilot_degraded_coord_out8p0s_s101_spawn.log
+-rw-r--r-- 1 root root     2 Dec  8 10:00 step7_step_c2_pilot_degraded_coord_out8p0s_s101_spawn.pid
+-rw-r--r-- 1 root root    98 Dec  8 10:00 step7_step_c2_pilot_degraded_coord_out8p0s_s101_truth.log
+-rw-r--r-- 1 root root     3 Dec  8 10:00 step7_step_c2_pilot_degraded_coord_out8p0s_s101_truth.pid
+-rw-r--r-- 1 root root   619 Dec  8 09:58 step7_step_c2_pilot_hold_coord_out0p0s_s101_spawn.log
+-rw-r--r-- 1 root root     2 Dec  8 09:57 step7_step_c2_pilot_hold_coord_out0p0s_s101_spawn.pid
+-rw-r--r-- 1 root root    98 Dec  8 09:57 step7_step_c2_pilot_hold_coord_out0p0s_s101_truth.log
+-rw-r--r-- 1 root root     3 Dec  8 09:57 step7_step_c2_pilot_hold_coord_out0p0s_s101_truth.pid
+-rw-r--r-- 1 root root   619 Dec  8 10:03 step7_step_c2_pilot_hold_offb_drop0p95_s101_spawn.log
+-rw-r--r-- 1 root root     2 Dec  8 10:02 step7_step_c2_pilot_hold_offb_drop0p95_s101_spawn.pid
+-rw-r--r-- 1 root root    98 Dec  8 10:02 step7_step_c2_pilot_hold_offb_drop0p95_s101_truth.log
+-rw-r--r-- 1 root root     3 Dec  8 10:02 step7_step_c2_pilot_hold_offb_drop0p95_s101_truth.pid
+-rw-r--r-- 1 root root   619 Dec  8 11:18 step7_step_c3_degraded_coord_out0p0s_s101_spawn.log
+-rw-r--r-- 1 root root     2 Dec  8 11:17 step7_step_c3_degraded_coord_out0p0s_s101_spawn.pid
+-rw-r--r-- 1 root root    98 Dec  8 11:17 step7_step_c3_degraded_coord_out0p0s_s101_truth.log
+-rw-r--r-- 1 root root     3 Dec  8 11:17 step7_step_c3_degraded_coord_out0p0s_s101_truth.pid
+-rw-r--r-- 1 root root   619 Dec  8 11:20 step7_step_c3_degraded_coord_out0p0s_s202_spawn.log
+-rw-r--r-- 1 root root     2 Dec  8 11:19 step7_step_c3_degraded_coord_out0p0s_s202_spawn.pid
+-rw-r--r-- 1 root root    98 Dec  8 11:19 step7_step_c3_degraded_coord_out0p0s_s202_truth.log
+-rw-r--r-- 1 root root     3 Dec  8 11:19 step7_step_c3_degraded_coord_out0p0s_s202_truth.pid
+-rw-r--r-- 1 root root   619 Dec  8 11:22 step7_step_c3_degraded_coord_out0p0s_s303_spawn.log
+-rw-r--r-- 1 root root     2 Dec  8 11:21 step7_step_c3_degraded_coord_out0p0s_s303_spawn.pid
+-rw-r--r-- 1 root root    98 Dec  8 11:22 step7_step_c3_degraded_coord_out0p0s_s303_truth.log
+-rw-r--r-- 1 root root     3 Dec  8 11:22 step7_step_c3_degraded_coord_out0p0s_s303_truth.pid
+-rw-r--r-- 1 root root   619 Dec  8 11:25 step7_step_c3_degraded_coord_out0p0s_s404_spawn.log
+-rw-r--r-- 1 root root     2 Dec  8 11:24 step7_step_c3_degraded_coord_out0p0s_s404_spawn.pid
+-rw-r--r-- 1 root root    98 Dec  8 11:24 step7_step_c3_degraded_coord_out0p0s_s404_truth.log
+-rw-r--r-- 1 root root     3 Dec  8 11:24 step7_step_c3_degraded_coord_out0p0s_s404_truth.pid
+-rw-r--r-- 1 root root   619 Dec  8 11:27 step7_step_c3_degraded_coord_out0p0s_s505_spawn.log
+-rw-r--r-- 1 root root     2 Dec  8 11:26 step7_step_c3_degraded_coord_out0p0s_s505_spawn.pid
+-rw-r--r-- 1 root root    98 Dec  8 11:26 step7_step_c3_degraded_coord_out0p0s_s505_truth.log
+-rw-r--r-- 1 root root     3 Dec  8 11:26 step7_step_c3_degraded_coord_out0p0s_s505_truth.pid
+-rw-r--r-- 1 root root   619 Dec  8 11:29 step7_step_c3_degraded_coord_out2p0s_s101_spawn.log
+-rw-r--r-- 1 root root     2 Dec  8 11:28 step7_step_c3_degraded_coord_out2p0s_s101_spawn.pid
+-rw-r--r-- 1 root root    98 Dec  8 11:28 step7_step_c3_degraded_coord_out2p0s_s101_truth.log
+-rw-r--r-- 1 root root     3 Dec  8 11:28 step7_step_c3_degraded_coord_out2p0s_s101_truth.pid
+-rw-r--r-- 1 root root   619 Dec  8 10:07 step7_step_c3_hold_coord_out0p0s_s101_spawn.log
+-rw-r--r-- 1 root root     2 Dec  8 10:07 step7_step_c3_hold_coord_out0p0s_s101_spawn.pid
+-rw-r--r-- 1 root root    98 Dec  8 10:07 step7_step_c3_hold_coord_out0p0s_s101_truth.log
+-rw-r--r-- 1 root root     3 Dec  8 10:07 step7_step_c3_hold_coord_out0p0s_s101_truth.pid
+-rw-r--r-- 1 root root   619 Dec  8 10:10 step7_step_c3_hold_coord_out0p0s_s202_spawn.log
+-rw-r--r-- 1 root root     2 Dec  8 10:09 step7_step_c3_hold_coord_out0p0s_s202_spawn.pid
+-rw-r--r-- 1 root root    98 Dec  8 10:09 step7_step_c3_hold_coord_out0p0s_s202_truth.log
+-rw-r--r-- 1 root root     3 Dec  8 10:09 step7_step_c3_hold_coord_out0p0s_s202_truth.pid
+-rw-r--r-- 1 root root   619 Dec  8 10:12 step7_step_c3_hold_coord_out0p0s_s303_spawn.log
+-rw-r--r-- 1 root root     2 Dec  8 10:11 step7_step_c3_hold_coord_out0p0s_s303_spawn.pid
+-rw-r--r-- 1 root root    98 Dec  8 10:11 step7_step_c3_hold_coord_out0p0s_s303_truth.log
+-rw-r--r-- 1 root root     3 Dec  8 10:11 step7_step_c3_hold_coord_out0p0s_s303_truth.pid
+-rw-r--r-- 1 root root   619 Dec  8 10:14 step7_step_c3_hold_coord_out0p0s_s404_spawn.log
+-rw-r--r-- 1 root root     2 Dec  8 10:13 step7_step_c3_hold_coord_out0p0s_s404_spawn.pid
+-rw-r--r-- 1 root root    98 Dec  8 10:13 step7_step_c3_hold_coord_out0p0s_s404_truth.log
+-rw-r--r-- 1 root root     3 Dec  8 10:13 step7_step_c3_hold_coord_out0p0s_s404_truth.pid
+-rw-r--r-- 1 root root   619 Dec  8 10:16 step7_step_c3_hold_coord_out0p0s_s505_spawn.log
+-rw-r--r-- 1 root root     2 Dec  8 10:16 step7_step_c3_hold_coord_out0p0s_s505_spawn.pid
+-rw-r--r-- 1 root root    98 Dec  8 10:16 step7_step_c3_hold_coord_out0p0s_s505_truth.log
+-rw-r--r-- 1 root root     3 Dec  8 10:16 step7_step_c3_hold_coord_out0p0s_s505_truth.pid
+-rw-r--r-- 1 root root   619 Dec  8 10:55 step7_step_c3_hold_coord_out12p0s_s101_spawn.log
+-rw-r--r-- 1 root root     2 Dec  8 10:54 step7_step_c3_hold_coord_out12p0s_s101_spawn.pid
+-rw-r--r-- 1 root root    98 Dec  8 10:54 step7_step_c3_hold_coord_out12p0s_s101_truth.log
+-rw-r--r-- 1 root root     3 Dec  8 10:54 step7_step_c3_hold_coord_out12p0s_s101_truth.pid
+-rw-r--r-- 1 root root   619 Dec  8 10:57 step7_step_c3_hold_coord_out12p0s_s202_spawn.log
+-rw-r--r-- 1 root root     2 Dec  8 10:56 step7_step_c3_hold_coord_out12p0s_s202_spawn.pid
+-rw-r--r-- 1 root root    98 Dec  8 10:56 step7_step_c3_hold_coord_out12p0s_s202_truth.log
+-rw-r--r-- 1 root root     3 Dec  8 10:56 step7_step_c3_hold_coord_out12p0s_s202_truth.pid
+-rw-r--r-- 1 root root   619 Dec  8 11:00 step7_step_c3_hold_coord_out12p0s_s303_spawn.log
+-rw-r--r-- 1 root root     2 Dec  8 10:59 step7_step_c3_hold_coord_out12p0s_s303_spawn.pid
+-rw-r--r-- 1 root root    98 Dec  8 10:59 step7_step_c3_hold_coord_out12p0s_s303_truth.log
+-rw-r--r-- 1 root root     3 Dec  8 10:59 step7_step_c3_hold_coord_out12p0s_s303_truth.pid
+-rw-r--r-- 1 root root   619 Dec  8 11:02 step7_step_c3_hold_coord_out12p0s_s404_spawn.log
+-rw-r--r-- 1 root root     2 Dec  8 11:01 step7_step_c3_hold_coord_out12p0s_s404_spawn.pid
+-rw-r--r-- 1 root root    98 Dec  8 11:01 step7_step_c3_hold_coord_out12p0s_s404_truth.log
+-rw-r--r-- 1 root root     3 Dec  8 11:01 step7_step_c3_hold_coord_out12p0s_s404_truth.pid
+-rw-r--r-- 1 root root   619 Dec  8 11:05 step7_step_c3_hold_coord_out12p0s_s505_spawn.log
+-rw-r--r-- 1 root root     2 Dec  8 11:04 step7_step_c3_hold_coord_out12p0s_s505_spawn.pid
+-rw-r--r-- 1 root root    98 Dec  8 11:04 step7_step_c3_hold_coord_out12p0s_s505_truth.log
+-rw-r--r-- 1 root root     3 Dec  8 11:04 step7_step_c3_hold_coord_out12p0s_s505_truth.pid
+-rw-r--r-- 1 root root   619 Dec  8 10:19 step7_step_c3_hold_coord_out2p0s_s101_spawn.log
+-rw-r--r-- 1 root root     2 Dec  8 10:18 step7_step_c3_hold_coord_out2p0s_s101_spawn.pid
+-rw-r--r-- 1 root root    98 Dec  8 10:18 step7_step_c3_hold_coord_out2p0s_s101_truth.log
+-rw-r--r-- 1 root root     3 Dec  8 10:18 step7_step_c3_hold_coord_out2p0s_s101_truth.pid
+-rw-r--r-- 1 root root   619 Dec  8 10:21 step7_step_c3_hold_coord_out2p0s_s202_spawn.log
+-rw-r--r-- 1 root root     2 Dec  8 10:20 step7_step_c3_hold_coord_out2p0s_s202_spawn.pid
+-rw-r--r-- 1 root root    98 Dec  8 10:20 step7_step_c3_hold_coord_out2p0s_s202_truth.log
+-rw-r--r-- 1 root root     3 Dec  8 10:20 step7_step_c3_hold_coord_out2p0s_s202_truth.pid
+-rw-r--r-- 1 root root   619 Dec  8 10:23 step7_step_c3_hold_coord_out2p0s_s303_spawn.log
+-rw-r--r-- 1 root root     2 Dec  8 10:23 step7_step_c3_hold_coord_out2p0s_s303_spawn.pid
+-rw-r--r-- 1 root root    98 Dec  8 10:23 step7_step_c3_hold_coord_out2p0s_s303_truth.log
+-rw-r--r-- 1 root root     3 Dec  8 10:23 step7_step_c3_hold_coord_out2p0s_s303_truth.pid
+-rw-r--r-- 1 root root   619 Dec  8 10:26 step7_step_c3_hold_coord_out2p0s_s404_spawn.log
+-rw-r--r-- 1 root root     2 Dec  8 10:25 step7_step_c3_hold_coord_out2p0s_s404_spawn.pid
+-rw-r--r-- 1 root root    98 Dec  8 10:25 step7_step_c3_hold_coord_out2p0s_s404_truth.log
+-rw-r--r-- 1 root root     3 Dec  8 10:25 step7_step_c3_hold_coord_out2p0s_s404_truth.pid
+-rw-r--r-- 1 root root   619 Dec  8 10:28 step7_step_c3_hold_coord_out2p0s_s505_spawn.log
+-rw-r--r-- 1 root root     2 Dec  8 10:27 step7_step_c3_hold_coord_out2p0s_s505_spawn.pid
+-rw-r--r-- 1 root root    98 Dec  8 10:27 step7_step_c3_hold_coord_out2p0s_s505_truth.log
+-rw-r--r-- 1 root root     3 Dec  8 10:27 step7_step_c3_hold_coord_out2p0s_s505_truth.pid
+-rw-r--r-- 1 root root   619 Dec  8 10:30 step7_step_c3_hold_coord_out4p0s_s101_spawn.log
+-rw-r--r-- 1 root root     2 Dec  8 10:30 step7_step_c3_hold_coord_out4p0s_s101_spawn.pid
+-rw-r--r-- 1 root root    98 Dec  8 10:30 step7_step_c3_hold_coord_out4p0s_s101_truth.log
+-rw-r--r-- 1 root root     3 Dec  8 10:30 step7_step_c3_hold_coord_out4p0s_s101_truth.pid
+-rw-r--r-- 1 root root   619 Dec  8 10:33 step7_step_c3_hold_coord_out4p0s_s202_spawn.log
+-rw-r--r-- 1 root root     2 Dec  8 10:32 step7_step_c3_hold_coord_out4p0s_s202_spawn.pid
+-rw-r--r-- 1 root root    98 Dec  8 10:32 step7_step_c3_hold_coord_out4p0s_s202_truth.log
+-rw-r--r-- 1 root root     3 Dec  8 10:32 step7_step_c3_hold_coord_out4p0s_s202_truth.pid
+-rw-r--r-- 1 root root   619 Dec  8 10:35 step7_step_c3_hold_coord_out4p0s_s303_spawn.log
+-rw-r--r-- 1 root root     2 Dec  8 10:35 step7_step_c3_hold_coord_out4p0s_s303_spawn.pid
+-rw-r--r-- 1 root root    98 Dec  8 10:35 step7_step_c3_hold_coord_out4p0s_s303_truth.log
+-rw-r--r-- 1 root root     3 Dec  8 10:35 step7_step_c3_hold_coord_out4p0s_s303_truth.pid
+-rw-r--r-- 1 root root   619 Dec  8 10:38 step7_step_c3_hold_coord_out4p0s_s404_spawn.log
+-rw-r--r-- 1 root root     2 Dec  8 10:37 step7_step_c3_hold_coord_out4p0s_s404_spawn.pid
+-rw-r--r-- 1 root root    98 Dec  8 10:37 step7_step_c3_hold_coord_out4p0s_s404_truth.log
+-rw-r--r-- 1 root root     3 Dec  8 10:37 step7_step_c3_hold_coord_out4p0s_s404_truth.pid
+-rw-r--r-- 1 root root   619 Dec  8 10:40 step7_step_c3_hold_coord_out4p0s_s505_spawn.log
+-rw-r--r-- 1 root root     2 Dec  8 10:39 step7_step_c3_hold_coord_out4p0s_s505_spawn.pid
+-rw-r--r-- 1 root root    98 Dec  8 10:39 step7_step_c3_hold_coord_out4p0s_s505_truth.log
+-rw-r--r-- 1 root root     3 Dec  8 10:39 step7_step_c3_hold_coord_out4p0s_s505_truth.pid
+-rw-r--r-- 1 root root   619 Dec  8 10:42 step7_step_c3_hold_coord_out8p0s_s101_spawn.log
+-rw-r--r-- 1 root root     2 Dec  8 10:42 step7_step_c3_hold_coord_out8p0s_s101_spawn.pid
+-rw-r--r-- 1 root root    98 Dec  8 10:42 step7_step_c3_hold_coord_out8p0s_s101_truth.log
+-rw-r--r-- 1 root root     3 Dec  8 10:42 step7_step_c3_hold_coord_out8p0s_s101_truth.pid
+-rw-r--r-- 1 root root   619 Dec  8 10:45 step7_step_c3_hold_coord_out8p0s_s202_spawn.log
+-rw-r--r-- 1 root root     2 Dec  8 10:44 step7_step_c3_hold_coord_out8p0s_s202_spawn.pid
+-rw-r--r-- 1 root root    98 Dec  8 10:44 step7_step_c3_hold_coord_out8p0s_s202_truth.log
+-rw-r--r-- 1 root root     3 Dec  8 10:44 step7_step_c3_hold_coord_out8p0s_s202_truth.pid
+-rw-r--r-- 1 root root   619 Dec  8 10:47 step7_step_c3_hold_coord_out8p0s_s303_spawn.log
+-rw-r--r-- 1 root root     2 Dec  8 10:47 step7_step_c3_hold_coord_out8p0s_s303_spawn.pid
+-rw-r--r-- 1 root root    98 Dec  8 10:47 step7_step_c3_hold_coord_out8p0s_s303_truth.log
+-rw-r--r-- 1 root root     3 Dec  8 10:47 step7_step_c3_hold_coord_out8p0s_s303_truth.pid
+-rw-r--r-- 1 root root   619 Dec  8 10:50 step7_step_c3_hold_coord_out8p0s_s404_spawn.log
+-rw-r--r-- 1 root root     2 Dec  8 10:49 step7_step_c3_hold_coord_out8p0s_s404_spawn.pid
+-rw-r--r-- 1 root root    98 Dec  8 10:49 step7_step_c3_hold_coord_out8p0s_s404_truth.log
+-rw-r--r-- 1 root root     3 Dec  8 10:49 step7_step_c3_hold_coord_out8p0s_s404_truth.pid
+-rw-r--r-- 1 root root   619 Dec  8 10:52 step7_step_c3_hold_coord_out8p0s_s505_spawn.log
+-rw-r--r-- 1 root root     2 Dec  8 10:51 step7_step_c3_hold_coord_out8p0s_s505_spawn.pid
+-rw-r--r-- 1 root root    98 Dec  8 10:51 step7_step_c3_hold_coord_out8p0s_s505_truth.log
+-rw-r--r-- 1 root root     3 Dec  8 10:51 step7_step_c3_hold_coord_out8p0s_s505_truth.pid
+--- ros2_nodes ps ---
+  PID  PPID COMMAND
+    1     0 docker-init
+    7     1 sleep
+   23     0 bash
+   31    23 ps
+--- ros2_nodes /tmp ---
+total 672
+drwxrwxrwt 1 root root 12288 Dec  8 11:31 .
+drwxr-xr-x 1 root root  4096 Dec  7 09:43 ..
+-rw-r--r-- 1 root root   458 Dec  7 09:46 part1_step1_params.yaml
+-rw-r--r-- 1 root root   459 Dec  7 10:16 part1_step2_params.yaml
+-rw-r--r-- 1 root root   461 Dec  7 10:25 part1_step3_params.yaml
+-rw-r--r-- 1 root root   915 Dec  8 09:39 step7_n10_params.yaml
+-rw-r--r-- 1 root root  1549 Dec  8 09:40 step7_n10_swarm_grid.log
+-rw-r--r-- 1 root root     3 Dec  8 09:39 step7_n10_swarm_grid.pid
+-rw-r--r-- 1 root root    92 Dec  8 09:30 step7_n1_params.yaml
+-rw-r--r-- 1 root root   595 Dec  8 09:30 step7_n1_swarm_grid.log
+-rw-r--r-- 1 root root     3 Dec  8 09:30 step7_n1_swarm_grid.pid
+-rw-r--r-- 1 root root   183 Dec  8 09:33 step7_n2_params.yaml
+-rw-r--r-- 1 root root   684 Dec  8 09:33 step7_n2_swarm_grid.log
+-rw-r--r-- 1 root root     3 Dec  8 09:33 step7_n2_swarm_grid.pid
+-rw-r--r-- 1 root root   459 Dec  8 09:35 step7_n5_params.yaml
+-rw-r--r-- 1 root root   948 Dec  8 09:35 step7_n5_swarm_grid.log
+-rw-r--r-- 1 root root     3 Dec  8 09:35 step7_n5_swarm_grid.pid
+-rw-r--r-- 1 root root  1379 Dec  7 09:46 step7_p1s1_swarm_grid.log
+-rw-r--r-- 1 root root     3 Dec  7 09:46 step7_p1s1_swarm_grid.pid
+-rw-r--r-- 1 root root  1350 Dec  7 10:17 step7_p1s2_swarm_grid.log
+-rw-r--r-- 1 root root     3 Dec  7 10:16 step7_p1s2_swarm_grid.pid
+-rw-r--r-- 1 root root 91082 Dec  7 10:26 step7_p1s3_swarm_grid.log
+-rw-r--r-- 1 root root     3 Dec  7 10:25 step7_p1s3_swarm_grid.pid
+-rw-r--r-- 1 root root  4935 Dec  8 10:01 step7_step_c2_pilot_degraded_coord_out8p0s_s101_grid.log
+-rw-r--r-- 1 root root     3 Dec  8 10:00 step7_step_c2_pilot_degraded_coord_out8p0s_s101_grid.pid
+-rw-r--r-- 1 root root  1327 Dec  8 09:59 step7_step_c2_pilot_hold_coord_out0p0s_s101_grid.log
+-rw-r--r-- 1 root root     3 Dec  8 09:58 step7_step_c2_pilot_hold_coord_out0p0s_s101_grid.pid
+-rw-r--r-- 1 root root  1356 Dec  8 10:03 step7_step_c2_pilot_hold_offb_drop0p95_s101_grid.log
+-rw-r--r-- 1 root root     3 Dec  8 10:03 step7_step_c2_pilot_hold_offb_drop0p95_s101_grid.pid
+-rw-r--r-- 1 root root  1184 Dec  8 11:18 step7_step_c3_degraded_coord_out0p0s_s101_grid.log
+-rw-r--r-- 1 root root     3 Dec  8 11:18 step7_step_c3_degraded_coord_out0p0s_s101_grid.pid
+-rw-r--r-- 1 root root  1184 Dec  8 11:21 step7_step_c3_degraded_coord_out0p0s_s202_grid.log
+-rw-r--r-- 1 root root     3 Dec  8 11:20 step7_step_c3_degraded_coord_out0p0s_s202_grid.pid
+-rw-r--r-- 1 root root  1184 Dec  8 11:23 step7_step_c3_degraded_coord_out0p0s_s303_grid.log
+-rw-r--r-- 1 root root     3 Dec  8 11:22 step7_step_c3_degraded_coord_out0p0s_s303_grid.pid
+-rw-r--r-- 1 root root  1184 Dec  8 11:25 step7_step_c3_degraded_coord_out0p0s_s404_grid.log
+-rw-r--r-- 1 root root     3 Dec  8 11:25 step7_step_c3_degraded_coord_out0p0s_s404_grid.pid
+-rw-r--r-- 1 root root  1184 Dec  8 11:28 step7_step_c3_degraded_coord_out0p0s_s505_grid.log
+-rw-r--r-- 1 root root     3 Dec  8 11:27 step7_step_c3_degraded_coord_out0p0s_s505_grid.pid
+-rw-r--r-- 1 root root  5368 Dec  8 11:30 step7_step_c3_degraded_coord_out2p0s_s101_grid.log
+-rw-r--r-- 1 root root     3 Dec  8 11:29 step7_step_c3_degraded_coord_out2p0s_s101_grid.pid
+-rw-r--r-- 1 root root  1327 Dec  8 10:08 step7_step_c3_hold_coord_out0p0s_s101_grid.log
+-rw-r--r-- 1 root root     3 Dec  8 10:07 step7_step_c3_hold_coord_out0p0s_s101_grid.pid
+-rw-r--r-- 1 root root  1327 Dec  8 10:10 step7_step_c3_hold_coord_out0p0s_s202_grid.log
+-rw-r--r-- 1 root root     3 Dec  8 10:10 step7_step_c3_hold_coord_out0p0s_s202_grid.pid
+-rw-r--r-- 1 root root  1184 Dec  8 10:13 step7_step_c3_hold_coord_out0p0s_s303_grid.log
+-rw-r--r-- 1 root root     3 Dec  8 10:12 step7_step_c3_hold_coord_out0p0s_s303_grid.pid
+-rw-r--r-- 1 root root  1184 Dec  8 10:15 step7_step_c3_hold_coord_out0p0s_s404_grid.log
+-rw-r--r-- 1 root root     3 Dec  8 10:14 step7_step_c3_hold_coord_out0p0s_s404_grid.pid
+-rw-r--r-- 1 root root  1184 Dec  8 10:17 step7_step_c3_hold_coord_out0p0s_s505_grid.log
+-rw-r--r-- 1 root root     3 Dec  8 10:17 step7_step_c3_hold_coord_out0p0s_s505_grid.pid
+-rw-r--r-- 1 root root  6563 Dec  8 10:56 step7_step_c3_hold_coord_out12p0s_s101_grid.log
+-rw-r--r-- 1 root root     3 Dec  8 10:55 step7_step_c3_hold_coord_out12p0s_s101_grid.pid
+-rw-r--r-- 1 root root  5588 Dec  8 10:58 step7_step_c3_hold_coord_out12p0s_s202_grid.log
+-rw-r--r-- 1 root root     3 Dec  8 10:57 step7_step_c3_hold_coord_out12p0s_s202_grid.pid
+-rw-r--r-- 1 root root  7161 Dec  8 11:01 step7_step_c3_hold_coord_out12p0s_s303_grid.log
+-rw-r--r-- 1 root root     3 Dec  8 11:00 step7_step_c3_hold_coord_out12p0s_s303_grid.pid
+-rw-r--r-- 1 root root  4450 Dec  8 11:03 step7_step_c3_hold_coord_out12p0s_s404_grid.log
+-rw-r--r-- 1 root root     3 Dec  8 11:02 step7_step_c3_hold_coord_out12p0s_s404_grid.pid
+-rw-r--r-- 1 root root  8024 Dec  8 11:06 step7_step_c3_hold_coord_out12p0s_s505_grid.log
+-rw-r--r-- 1 root root     3 Dec  8 11:05 step7_step_c3_hold_coord_out12p0s_s505_grid.pid
+-rw-r--r-- 1 root root  6323 Dec  8 10:20 step7_step_c3_hold_coord_out2p0s_s101_grid.log
+-rw-r--r-- 1 root root     3 Dec  8 10:19 step7_step_c3_hold_coord_out2p0s_s101_grid.pid
+-rw-r--r-- 1 root root  3892 Dec  8 10:22 step7_step_c3_hold_coord_out2p0s_s202_grid.log
+-rw-r--r-- 1 root root     3 Dec  8 10:21 step7_step_c3_hold_coord_out2p0s_s202_grid.pid
+-rw-r--r-- 1 root root  3177 Dec  8 10:24 step7_step_c3_hold_coord_out2p0s_s303_grid.log
+-rw-r--r-- 1 root root     3 Dec  8 10:24 step7_step_c3_hold_coord_out2p0s_s303_grid.pid
+-rw-r--r-- 1 root root  2462 Dec  8 10:27 step7_step_c3_hold_coord_out2p0s_s404_grid.log
+-rw-r--r-- 1 root root     3 Dec  8 10:26 step7_step_c3_hold_coord_out2p0s_s404_grid.pid
+-rw-r--r-- 1 root root  2891 Dec  8 10:29 step7_step_c3_hold_coord_out2p0s_s505_grid.log
+-rw-r--r-- 1 root root     3 Dec  8 10:28 step7_step_c3_hold_coord_out2p0s_s505_grid.pid
+-rw-r--r-- 1 root root  6875 Dec  8 10:31 step7_step_c3_hold_coord_out4p0s_s101_grid.log
+-rw-r--r-- 1 root root     3 Dec  8 10:31 step7_step_c3_hold_coord_out4p0s_s101_grid.pid
+-rw-r--r-- 1 root root  4149 Dec  8 10:34 step7_step_c3_hold_coord_out4p0s_s202_grid.log
+-rw-r--r-- 1 root root     3 Dec  8 10:33 step7_step_c3_hold_coord_out4p0s_s202_grid.pid
+-rw-r--r-- 1 root root  5950 Dec  8 10:36 step7_step_c3_hold_coord_out4p0s_s303_grid.log
+-rw-r--r-- 1 root root     3 Dec  8 10:35 step7_step_c3_hold_coord_out4p0s_s303_grid.pid
+-rw-r--r-- 1 root root  5880 Dec  8 10:38 step7_step_c3_hold_coord_out4p0s_s404_grid.log
+-rw-r--r-- 1 root root     3 Dec  8 10:38 step7_step_c3_hold_coord_out4p0s_s404_grid.pid
+-rw-r--r-- 1 root root  6161 Dec  8 10:41 step7_step_c3_hold_coord_out4p0s_s505_grid.log
+-rw-r--r-- 1 root root     3 Dec  8 10:40 step7_step_c3_hold_coord_out4p0s_s505_grid.pid
+-rw-r--r-- 1 root root  5589 Dec  8 10:43 step7_step_c3_hold_coord_out8p0s_s101_grid.log
+-rw-r--r-- 1 root root     3 Dec  8 10:42 step7_step_c3_hold_coord_out8p0s_s101_grid.pid
+-rw-r--r-- 1 root root  5710 Dec  8 10:46 step7_step_c3_hold_coord_out8p0s_s202_grid.log
+-rw-r--r-- 1 root root     3 Dec  8 10:45 step7_step_c3_hold_coord_out8p0s_s202_grid.pid
+-rw-r--r-- 1 root root 10912 Dec  8 10:48 step7_step_c3_hold_coord_out8p0s_s303_grid.log
+-rw-r--r-- 1 root root     3 Dec  8 10:47 step7_step_c3_hold_coord_out8p0s_s303_grid.pid
+-rw-r--r-- 1 root root  4592 Dec  8 10:51 step7_step_c3_hold_coord_out8p0s_s404_grid.log
+-rw-r--r-- 1 root root     3 Dec  8 10:50 step7_step_c3_hold_coord_out8p0s_s404_grid.pid
+-rw-r--r-- 1 root root  6092 Dec  8 10:53 step7_step_c3_hold_coord_out8p0s_s505_grid.log
+-rw-r--r-- 1 root root     3 Dec  8 10:52 step7_step_c3_hold_coord_out8p0s_s505_grid.pid
+-rw-r--r-- 1 root root   458 Dec  8 10:00 step_c2_pilot_degraded_coord_out8p0s_s101_params.yaml
+-rw-r--r-- 1 root root   459 Dec  8 09:58 step_c2_pilot_hold_coord_out0p0s_s101_params.yaml
+-rw-r--r-- 1 root root   459 Dec  8 10:03 step_c2_pilot_hold_offb_drop0p95_s101_params.yaml
+-rw-r--r-- 1 root root   457 Dec  8 11:18 step_c3_degraded_coord_out0p0s_s101_params.yaml
+-rw-r--r-- 1 root root   461 Dec  8 11:20 step_c3_degraded_coord_out0p0s_s202_params.yaml
+-rw-r--r-- 1 root root   460 Dec  8 11:22 step_c3_degraded_coord_out0p0s_s303_params.yaml
+-rw-r--r-- 1 root root   461 Dec  8 11:25 step_c3_degraded_coord_out0p0s_s404_params.yaml
+-rw-r--r-- 1 root root   459 Dec  8 11:27 step_c3_degraded_coord_out0p0s_s505_params.yaml
+-rw-r--r-- 1 root root   459 Dec  8 11:29 step_c3_degraded_coord_out2p0s_s101_params.yaml
+-rw-r--r-- 1 root root   458 Dec  8 10:07 step_c3_hold_coord_out0p0s_s101_params.yaml
+-rw-r--r-- 1 root root   458 Dec  8 10:10 step_c3_hold_coord_out0p0s_s202_params.yaml
+-rw-r--r-- 1 root root   459 Dec  8 10:12 step_c3_hold_coord_out0p0s_s303_params.yaml
+-rw-r--r-- 1 root root   459 Dec  8 10:14 step_c3_hold_coord_out0p0s_s404_params.yaml
+-rw-r--r-- 1 root root   458 Dec  8 10:16 step_c3_hold_coord_out0p0s_s505_params.yaml
+-rw-r--r-- 1 root root   460 Dec  8 10:55 step_c3_hold_coord_out12p0s_s101_params.yaml
+-rw-r--r-- 1 root root   460 Dec  8 10:57 step_c3_hold_coord_out12p0s_s202_params.yaml
+-rw-r--r-- 1 root root   458 Dec  8 11:00 step_c3_hold_coord_out12p0s_s303_params.yaml
+-rw-r--r-- 1 root root   459 Dec  8 11:02 step_c3_hold_coord_out12p0s_s404_params.yaml
+-rw-r--r-- 1 root root   459 Dec  8 11:05 step_c3_hold_coord_out12p0s_s505_params.yaml
+-rw-r--r-- 1 root root   459 Dec  8 10:19 step_c3_hold_coord_out2p0s_s101_params.yaml
+-rw-r--r-- 1 root root   458 Dec  8 10:21 step_c3_hold_coord_out2p0s_s202_params.yaml
+-rw-r--r-- 1 root root   457 Dec  8 10:24 step_c3_hold_coord_out2p0s_s303_params.yaml
+-rw-r--r-- 1 root root   459 Dec  8 10:26 step_c3_hold_coord_out2p0s_s404_params.yaml
+-rw-r--r-- 1 root root   459 Dec  8 10:28 step_c3_hold_coord_out2p0s_s505_params.yaml
+-rw-r--r-- 1 root root   459 Dec  8 10:31 step_c3_hold_coord_out4p0s_s101_params.yaml
+-rw-r--r-- 1 root root   459 Dec  8 10:33 step_c3_hold_coord_out4p0s_s202_params.yaml
+-rw-r--r-- 1 root root   459 Dec  8 10:35 step_c3_hold_coord_out4p0s_s303_params.yaml
+-rw-r--r-- 1 root root   459 Dec  8 10:38 step_c3_hold_coord_out4p0s_s404_params.yaml
+-rw-r--r-- 1 root root   460 Dec  8 10:40 step_c3_hold_coord_out4p0s_s505_params.yaml
+-rw-r--r-- 1 root root   459 Dec  8 10:42 step_c3_hold_coord_out8p0s_s101_params.yaml
+-rw-r--r-- 1 root root   457 Dec  8 10:45 step_c3_hold_coord_out8p0s_s202_params.yaml
+-rw-r--r-- 1 root root   458 Dec  8 10:47 step_c3_hold_coord_out8p0s_s303_params.yaml
+-rw-r--r-- 1 root root   459 Dec  8 10:50 step_c3_hold_coord_out8p0s_s404_params.yaml
+-rw-r--r-- 1 root root   457 Dec  8 10:52 step_c3_hold_coord_out8p0s_s505_params.yaml
+=== clean_sim: OK ===
+
+>>> [ros2_nodes] source /opt/ros/humble/setup.bash && source /ros2_ws/install/setup.bash && python3 /swarmnet/scripts/fleet_hover_control.py calibrate --n-drones 5 --output /tmp/step_c3_degraded_coord_out2p0s_s202_params.yaml --port 17000 --settle 2.0 --timeout 240
+{
+  "calibrated_file": "/tmp/step_c3_degraded_coord_out2p0s_s202_params.yaml",
+  "vehicles": {
+    "1": {
+      "gt_world_enu": [
+        -2.0,
+        -1.0,
+        -0.013000186828092702
+      ],
+      "mavros_local": [
+        -0.014626646414399147,
+        0.02109573595225811,
+        -0.020297974348068237
+      ],
+      "local_origin_world_enu": [
+        -1.9853733535856009,
+        -1.021095735952258,
+        0.007297787519975535
+      ]
+    },
+    "2": {
+      "gt_world_enu": [
+        6.751572183492301e-19,
+        -1.0,
+        -0.013000186828092702
+      ],
+      "mavros_local": [
+        0.0008036595536395907,
+        0.015455531887710094,
+        -0.034944936633110046
+      ],
+      "local_origin_world_enu": [
+        -0.0008036595536395901,
+        -1.01545553188771,
+        0.021944749805017344
+      ]
+    },
+    "3": {
+      "gt_world_enu": [
+        2.0,
+        -1.0,
+        -0.013000186828092702
+      ],
+      "mavros_local": [
+        0.018842656165361404,
+        -0.02884085662662983,
+        -0.07896894216537476
+      ],
+      "local_origin_world_enu": [
+        1.9811573438346386,
+        -0.9711591433733702,
+        0.06596875533728205
+      ]
+    },
+    "4": {
+      "gt_world_enu": [
+        -1.0,
+        1.0,
+        -0.01300018682808457
+      ],
+      "mavros_local": [
+        0.0028360108844935894,
+        0.01230579148977995,
+        0.027967140078544617
+      ],
+      "local_origin_world_enu": [
+        -1.0028360108844936,
+        0.98769420851022,
+        -0.04096732690662919
+      ]
+    },
+    "5": {
+      "gt_world_enu": [
+        1.0,
+        1.0,
+        -0.015001390836928974
+      ],
+      "mavros_local": [
+        0.014073084108531475,
+        -0.009615100920200348,
+        0.015655651688575745
+      ],
+      "local_origin_world_enu": [
+        0.9859269158914685,
+        1.0096151009202003,
+        -0.03065704252550472
+      ]
+    }
+  }
+}
+
+>>> [ros2_nodes] source /opt/ros/humble/setup.bash && source /ros2_ws/install/setup.bash && python3 /swarmnet/scripts/fleet_hover_control.py takeoff --n-drones 5 --tolerance 0.50 --hold-stable-s 2.0 --timeout 240 --stagger-altitude 1.5
+[takeoff-wait] ready_vehicles=0/5 ready_services=2/5
+[cmd] drone 1 OFFBOARD -> True
+[cmd] drone 1 ARM -> True
+[takeoff] d1:mode=AUTO.LOITER armed=False alt=-0.04m err=2.538m, d2:mode=AUTO.LOITER armed=False alt=0.00m err=2.499m, d3:mode=AUTO.LOITER armed=False alt=0.02m err=2.481m, d4:mode=AUTO.LOITER armed=False alt=-0.02m err=2.516m, d5:mode=AUTO.LOITER armed=False alt=-0.00m err=2.504m
+[takeoff] d1:mode=OFFBOARD armed=True alt=-0.04m err=2.535m, d2:mode=AUTO.LOITER armed=False alt=-0.02m err=2.520m, d3:mode=AUTO.LOITER armed=False alt=0.02m err=2.481m, d4:mode=AUTO.LOITER armed=False alt=-0.02m err=2.519m, d5:mode=AUTO.LOITER armed=False alt=-0.02m err=2.517m
+[takeoff] d1:mode=OFFBOARD armed=True alt=0.57m err=1.925m, d2:mode=AUTO.LOITER armed=False alt=-0.02m err=2.517m, d3:mode=AUTO.LOITER armed=False alt=0.01m err=2.488m, d4:mode=AUTO.LOITER armed=False alt=-0.00m err=2.503m, d5:mode=AUTO.LOITER armed=False alt=-0.00m err=2.503m
+[stagger] drone 1 (OFFBOARD, alt=1.52m) -> unlocking drone 2
+[takeoff] d1:mode=OFFBOARD armed=True alt=1.89m err=0.612m, d2:mode=AUTO.LOITER armed=False alt=-0.03m err=2.527m, d3:mode=AUTO.LOITER armed=False alt=-0.02m err=2.525m, d4:mode=AUTO.LOITER armed=False alt=0.00m err=2.500m, d5:mode=AUTO.LOITER armed=False alt=-0.03m err=2.526m
+[cmd] drone 2 OFFBOARD -> True
+[cmd] drone 2 ARM -> True
+[takeoff] d1:mode=OFFBOARD armed=True alt=2.25m err=0.248m, d2:mode=OFFBOARD armed=True alt=-0.01m err=2.515m, d3:mode=AUTO.LOITER armed=False alt=-0.05m err=2.551m, d4:mode=AUTO.LOITER armed=False alt=-0.00m err=2.501m, d5:mode=AUTO.LOITER armed=False alt=0.00m err=2.500m
+[takeoff] d1:mode=OFFBOARD armed=True alt=2.42m err=0.087m, d2:mode=OFFBOARD armed=True alt=0.62m err=1.875m, d3:mode=AUTO.LOITER armed=False alt=-0.03m err=2.534m, d4:mode=AUTO.LOITER armed=False alt=-0.00m err=2.502m, d5:mode=AUTO.LOITER armed=False alt=0.03m err=2.474m
+[stagger] drone 2 (OFFBOARD, alt=1.53m) -> unlocking drone 3
+[cmd] drone 3 OFFBOARD -> True
+[cmd] drone 3 ARM -> True
+[takeoff] d1:mode=OFFBOARD armed=True alt=2.46m err=0.037m, d2:mode=OFFBOARD armed=True alt=1.90m err=0.599m, d3:mode=AUTO.LOITER armed=False alt=-0.02m err=2.525m, d4:mode=AUTO.LOITER armed=False alt=-0.02m err=2.521m, d5:mode=AUTO.LOITER armed=False alt=0.05m err=2.454m
+[takeoff] d1:mode=OFFBOARD armed=True alt=2.50m err=0.008m, d2:mode=OFFBOARD armed=True alt=2.27m err=0.235m, d3:mode=OFFBOARD armed=True alt=-0.01m err=2.514m, d4:mode=AUTO.LOITER armed=False alt=0.05m err=2.446m, d5:mode=AUTO.LOITER armed=False alt=0.03m err=2.468m
+[takeoff] d1:mode=OFFBOARD armed=True alt=2.49m err=0.027m, d2:mode=OFFBOARD armed=True alt=2.43m err=0.082m, d3:mode=OFFBOARD armed=True alt=1.46m err=1.040m, d4:mode=AUTO.LOITER armed=False alt=0.02m err=2.477m, d5:mode=AUTO.LOITER armed=False alt=0.08m err=2.416m
+[stagger] drone 3 (OFFBOARD, alt=1.52m) -> unlocking drone 4
+[cmd] drone 4 OFFBOARD -> True
+[cmd] drone 4 ARM -> True
+[takeoff] d1:mode=OFFBOARD armed=True alt=2.49m err=0.028m, d2:mode=OFFBOARD armed=True alt=2.46m err=0.041m, d3:mode=OFFBOARD armed=True alt=2.12m err=0.380m, d4:mode=OFFBOARD armed=True alt=0.01m err=2.489m, d5:mode=AUTO.LOITER armed=False alt=0.08m err=2.416m
+[takeoff] d1:mode=OFFBOARD armed=True alt=2.50m err=0.022m, d2:mode=OFFBOARD armed=True alt=2.49m err=0.010m, d3:mode=OFFBOARD armed=True alt=2.35m err=0.154m, d4:mode=OFFBOARD armed=True alt=0.47m err=2.031m, d5:mode=AUTO.LOITER armed=False alt=0.04m err=2.464m
+[stagger] drone 4 (OFFBOARD, alt=1.54m) -> unlocking drone 5
+[stagger] all 5 drones unlocked for arming
+[cmd] drone 5 OFFBOARD -> True
+[cmd] drone 5 ARM -> True
+[takeoff] d1:mode=OFFBOARD armed=True alt=2.50m err=0.009m, d2:mode=OFFBOARD armed=True alt=2.50m err=0.030m, d3:mode=OFFBOARD armed=True alt=2.44m err=0.060m, d4:mode=OFFBOARD armed=True alt=1.88m err=0.619m, d5:mode=AUTO.LOITER armed=False alt=0.00m err=2.500m
+[takeoff] d1:mode=OFFBOARD armed=True alt=2.50m err=0.021m, d2:mode=OFFBOARD armed=True alt=2.50m err=0.027m, d3:mode=OFFBOARD armed=True alt=2.49m err=0.028m, d4:mode=OFFBOARD armed=True alt=2.28m err=0.219m, d5:mode=OFFBOARD armed=True alt=-0.00m err=2.500m
+[takeoff] d1:mode=OFFBOARD armed=True alt=2.51m err=0.026m, d2:mode=OFFBOARD armed=True alt=2.50m err=0.023m, d3:mode=OFFBOARD armed=True alt=2.49m err=0.030m, d4:mode=OFFBOARD armed=True alt=2.42m err=0.079m, d5:mode=OFFBOARD armed=True alt=1.48m err=1.018m
+[takeoff] d1:mode=OFFBOARD armed=True alt=2.50m err=0.010m, d2:mode=OFFBOARD armed=True alt=2.50m err=0.015m, d3:mode=OFFBOARD armed=True alt=2.48m err=0.026m, d4:mode=OFFBOARD armed=True alt=2.48m err=0.041m, d5:mode=OFFBOARD armed=True alt=2.14m err=0.363m
+BATTERY_MONITOR {"1": {"count": 65, "last_age_s": 0.45, "max_gap_s": 0.599, "frozen_gt_5s": false, "last_pct": 0.54}, "2": {"count": 66, "last_age_s": 0.118, "max_gap_s": 0.6, "frozen_gt_5s": false, "last_pct": 0.63}, "3": {"count": 66, "last_age_s": 0.294, "max_gap_s": 0.565, "frozen_gt_5s": false, "last_pct": 0.72}, "4": {"count": 66, "last_age_s": 0.373, "max_gap_s": 0.587, "frozen_gt_5s": false, "last_pct": 0.8}, "5": {"count": 65, "last_age_s": 0.329, "max_gap_s": 0.718, "frozen_gt_5s": false, "last_pct": 0.89}}
+HOVER_READY n_drones=5 stable_s=2.0
+
+>>> [ros2_nodes] source /opt/ros/humble/setup.bash && source /ros2_ws/install/setup.bash && python3 /swarmnet/scripts/step_c_driver.py --n-drones 5 --behavior-mode degraded_safe_loiter --link coordination --outage-s 2.0 --drop-rate 1.0 --n-faulted 2 --seed 202 --pre-hold-s 5.0 --recovery-horizon-s 25.0 --output /evidence/step_c3_degraded_coord_out2p0s_s202_events.json
+[step_c_driver] grid converged max_err=0.036m
+[step_c_driver] fault_start link=coordination mode=degraded_safe_loiter seed=202 outage=2.0s drop_rate=1.00 faulted=[4, 5]
+[step_c_driver] DONE faulted=[4, 5] degraded_entries=2 offboard_drops=0 coord_dn_drops=8 safety_delta=18
+{
+  "csv_path": "/evidence/step_c3_degraded_coord_out2p0s_s202_metrics.csv",
+  "summary": {
+    "sample_count": 1830,
+    "tick_count": 366,
+    "n_drones": 5,
+    "duration_wall_s": 36.50072526931763,
+    "duration_sim_s": 36.384,
+    "real_time_factor": 0.9968021109592651,
+    "mean_gz_rtf": 0.9745273438762233,
+    "min_separation_m": 0.9532497867379852,
+    "stale_samples": 9,
+    "battery_invalid_samples": 9,
+    "battery_freeze_samples": 0,
+    "battery_freeze_drones": [],
+    "truth_error": {
+      "count": 1830,
+      "rms_m": 0.36457306911342274,
+      "p95_m": 1.0975531262900964,
+      "max_m": 1.7392922675267368
+    },
+    "est_error": {
+      "count": 1821,
+      "rms_m": 0.36303471416806293,
+      "p95_m": 1.097260158029208,
+      "max_m": 1.7777280753254865
+    },
+    "estimator_error": {
+      "count": 1821,
+      "rms_m": 0.03829094450900897,
+      "p95_m": 0.0609930195312378,
+      "max_m": 0.12570931018861872
+    },
+    "per_drone": {
+      "1": {
+        "truth_error": {
+          "count": 366,
+          "rms_m": 0.18858153092275295,
+          "p95_m": 0.21428928019444562,
+          "max_m": 1.0920218526459184
+        },
+        "est_error": {
+          "count": 366,
+          "rms_m": 0.17780484467676844,
+          "p95_m": 0.17490673818405636,
+          "max_m": 1.0739832901113178
+        },
+        "estimator_error": {
+          "count": 366,
+          "rms_m": 0.045775075545021235,
+          "p95_m": 0.06550466421307025,
+          "max_m": 0.0766688037300326
+        },
+        "stale_samples": 0,
+        "battery_invalid_samples": 0,
+        "battery_freeze_samples": 0
+      },
+      "2": {
+        "truth_error": {
+          "count": 366,
+          "rms_m": 0.1887627999282779,
+          "p95_m": 0.23044760756492658,
+          "max_m": 1.116946731058118
+        },
+        "est_error": {
+          "count": 366,
+          "rms_m": 0.1776631840375459,
+          "p95_m": 0.15500123541474511,
+          "max_m": 1.0973325748129021
+        },
+        "estimator_error": {
+          "count": 366,
+          "rms_m": 0.03619632800848003,
+          "p95_m": 0.051196624755400946,
+          "max_m": 0.09842004579504132
+        },
+        "stale_samples": 0,
+        "battery_invalid_samples": 0,
+        "battery_freeze_samples": 0
+      },
+      "3": {
+        "truth_error": {
+          "count": 366,
+          "rms_m": 0.2666850549988009,
+          "p95_m": 0.3107957849698822,
+          "max_m": 1.6013038788570644
+        },
+        "est_error": {
+          "count": 366,
+          "rms_m": 0.250207637500664,
+          "p95_m": 0.21677996827719034,
+          "max_m": 1.5513358164720343
+        },
+        "estimator_error": {
+          "count": 366,
+          "rms_m": 0.04120545893552481,
+          "p95_m": 0.06222490624650265,
+          "max_m": 0.12570931018861872
+        },
+        "stale_samples": 0,
+        "battery_invalid_samples": 0,
+        "battery_freeze_samples": 0
+      },
+      "4": {
+        "truth_error": {
+          "count": 366,
+          "rms_m": 0.4479677772335184,
+          "p95_m": 1.3172644183865563,
+          "max_m": 1.5019898705061667
+        },
+        "est_error": {
+          "count": 357,
+          "rms_m": 0.4571830894451435,
+          "p95_m": 1.3444072298397798,
+          "max_m": 1.5416471689375417
+        },
+        "estimator_error": {
+          "count": 357,
+          "rms_m": 0.03522494095290512,
+          "p95_m": 0.05685260874129741,
+          "max_m": 0.06941743310730672
+        },
+        "stale_samples": 9,
+        "battery_invalid_samples": 9,
+        "battery_freeze_samples": 0
+      },
+      "5": {
+        "truth_error": {
+          "count": 366,
+          "rms_m": 0.5670777523168395,
+          "p95_m": 1.5909659881151734,
+          "max_m": 1.7392922675267368
+        },
+        "est_error": {
+          "count": 366,
+          "rms_m": 0.5710261950839648,
+          "p95_m": 1.619058443131495,
+          "max_m": 1.7777280753254865
+        },
+        "estimator_error": {
+          "count": 366,
+          "rms_m": 0.031324455640381305,
+          "p95_m": 0.05549716921112302,
+          "max_m": 0.09803156648511104
+        },
+        "stale_samples": 0,
+        "battery_invalid_samples": 0,
+        "battery_freeze_samples": 0
+      }
+    }
+  }
+}
+
+>>> [ros2_nodes] source /opt/ros/humble/setup.bash && source /ros2_ws/install/setup.bash && python3 /swarmnet/scripts/fleet_hover_control.py land --n-drones 5 --ignore-disconnected --timeout 120
+[cmd] drone 1 AUTO.LAND -> True
+[cmd] drone 2 AUTO.LAND -> True
+[cmd] drone 3 AUTO.LAND -> True
+[cmd] drone 4 AUTO.LAND -> True
+[cmd] drone 5 AUTO.LAND -> True
+LANDED_DISARMED active=5/5
+[step_c_sweep] step_c3_degraded_coord_out2p0s_s202 -> passed=False reasons=['DEGRADED_PERSISTENT_SEPARATION(1.3s<1.20m)'] min_sep=0.9532 rec_t=4.014 uptime=100.0
+
+
+
+
+==================== STEP C TRIAL: step_c3_degraded_coord_out2p0s_s303 ====================
+=== clean_sim: ensuring compose services are up ===
+ Container swarmnet_ros2  Running
+ Container swarmnet_px4  Running
+ Container swarmnet_px4  Waiting
+ Container swarmnet_ros2  Waiting
+ Container swarmnet_ros2  Healthy
+ Container swarmnet_px4  Healthy
+=== clean_sim: stopping running sim and ROS2 processes ===
+=== clean_sim: restarting containers ===
+ Container swarmnet_ros2  Restarting
+ Container swarmnet_px4  Restarting
+ Container swarmnet_px4  Started
+ Container swarmnet_ros2  Started
+ Container swarmnet_px4  Running
+ Container swarmnet_ros2  Running
+ Container swarmnet_ros2  Waiting
+ Container swarmnet_px4  Waiting
+ Container swarmnet_px4  Healthy
+ Container swarmnet_ros2  Healthy
+=== clean_sim: verifying clean process tables and /tmp ===
+--- px4_sitl ps ---
+  PID  PPID COMMAND
+    1     0 docker-init
+    7     1 sleep
+   15     0 bash
+   27    15 ps
+--- px4_sitl /tmp ---
+total 700
+drwxrwxrwt 1 root root 20480 Dec  8 11:33 .
+drwxr-xr-x 1 root root  4096 Dec  7 07:36 ..
+-rw-r--r-- 1 root root  1112 Dec  8 09:39 step7_n10_drone_spawn.log
+-rw-r--r-- 1 root root     2 Dec  8 09:37 step7_n10_drone_spawn.pid
+-rw-r--r-- 1 root root    98 Dec  8 09:37 step7_n10_truth_streamer.log
+-rw-r--r-- 1 root root     3 Dec  8 09:37 step7_n10_truth_streamer.pid
+-rw-r--r-- 1 root root   227 Dec  8 09:29 step7_n1_drone_spawn.log
+-rw-r--r-- 1 root root     2 Dec  8 09:29 step7_n1_drone_spawn.pid
+-rw-r--r-- 1 root root    98 Dec  8 09:29 step7_n1_truth_streamer.log
+-rw-r--r-- 1 root root     3 Dec  8 09:29 step7_n1_truth_streamer.pid
+-rw-r--r-- 1 root root   325 Dec  8 09:33 step7_n2_drone_spawn.log
+-rw-r--r-- 1 root root     2 Dec  8 09:32 step7_n2_drone_spawn.pid
+-rw-r--r-- 1 root root    98 Dec  8 09:32 step7_n2_truth_streamer.log
+-rw-r--r-- 1 root root     3 Dec  8 09:32 step7_n2_truth_streamer.pid
+-rw-r--r-- 1 root root   619 Dec  8 09:35 step7_n5_drone_spawn.log
+-rw-r--r-- 1 root root     2 Dec  8 09:34 step7_n5_drone_spawn.pid
+-rw-r--r-- 1 root root    98 Dec  8 09:34 step7_n5_truth_streamer.log
+-rw-r--r-- 1 root root     3 Dec  8 09:34 step7_n5_truth_streamer.pid
+-rw-r--r-- 1 root root   619 Dec  7 09:46 step7_p1s1_drone_spawn.log
+-rw-r--r-- 1 root root     2 Dec  7 09:45 step7_p1s1_drone_spawn.pid
+-rw-r--r-- 1 root root    98 Dec  7 09:45 step7_p1s1_truth_streamer.log
+-rw-r--r-- 1 root root     3 Dec  7 09:45 step7_p1s1_truth_streamer.pid
+-rw-r--r-- 1 root root   689 Dec  7 10:17 step7_p1s2_drone_spawn.log
+-rw-r--r-- 1 root root     3 Dec  7 10:16 step7_p1s2_drone_spawn.pid
+-rw-r--r-- 1 root root    98 Dec  7 10:16 step7_p1s2_truth_streamer.log
+-rw-r--r-- 1 root root     3 Dec  7 10:16 step7_p1s2_truth_streamer.pid
+-rw-r--r-- 1 root root   619 Dec  7 10:25 step7_p1s3_drone_spawn.log
+-rw-r--r-- 1 root root     2 Dec  7 10:24 step7_p1s3_drone_spawn.pid
+-rw-r--r-- 1 root root    98 Dec  7 10:24 step7_p1s3_truth_streamer.log
+-rw-r--r-- 1 root root     3 Dec  7 10:24 step7_p1s3_truth_streamer.pid
+-rw-r--r-- 1 root root   619 Dec  8 10:00 step7_step_c2_pilot_degraded_coord_out8p0s_s101_spawn.log
+-rw-r--r-- 1 root root     2 Dec  8 10:00 step7_step_c2_pilot_degraded_coord_out8p0s_s101_spawn.pid
+-rw-r--r-- 1 root root    98 Dec  8 10:00 step7_step_c2_pilot_degraded_coord_out8p0s_s101_truth.log
+-rw-r--r-- 1 root root     3 Dec  8 10:00 step7_step_c2_pilot_degraded_coord_out8p0s_s101_truth.pid
+-rw-r--r-- 1 root root   619 Dec  8 09:58 step7_step_c2_pilot_hold_coord_out0p0s_s101_spawn.log
+-rw-r--r-- 1 root root     2 Dec  8 09:57 step7_step_c2_pilot_hold_coord_out0p0s_s101_spawn.pid
+-rw-r--r-- 1 root root    98 Dec  8 09:57 step7_step_c2_pilot_hold_coord_out0p0s_s101_truth.log
+-rw-r--r-- 1 root root     3 Dec  8 09:57 step7_step_c2_pilot_hold_coord_out0p0s_s101_truth.pid
+-rw-r--r-- 1 root root   619 Dec  8 10:03 step7_step_c2_pilot_hold_offb_drop0p95_s101_spawn.log
+-rw-r--r-- 1 root root     2 Dec  8 10:02 step7_step_c2_pilot_hold_offb_drop0p95_s101_spawn.pid
+-rw-r--r-- 1 root root    98 Dec  8 10:02 step7_step_c2_pilot_hold_offb_drop0p95_s101_truth.log
+-rw-r--r-- 1 root root     3 Dec  8 10:02 step7_step_c2_pilot_hold_offb_drop0p95_s101_truth.pid
+-rw-r--r-- 1 root root   619 Dec  8 11:18 step7_step_c3_degraded_coord_out0p0s_s101_spawn.log
+-rw-r--r-- 1 root root     2 Dec  8 11:17 step7_step_c3_degraded_coord_out0p0s_s101_spawn.pid
+-rw-r--r-- 1 root root    98 Dec  8 11:17 step7_step_c3_degraded_coord_out0p0s_s101_truth.log
+-rw-r--r-- 1 root root     3 Dec  8 11:17 step7_step_c3_degraded_coord_out0p0s_s101_truth.pid
+-rw-r--r-- 1 root root   619 Dec  8 11:20 step7_step_c3_degraded_coord_out0p0s_s202_spawn.log
+-rw-r--r-- 1 root root     2 Dec  8 11:19 step7_step_c3_degraded_coord_out0p0s_s202_spawn.pid
+-rw-r--r-- 1 root root    98 Dec  8 11:19 step7_step_c3_degraded_coord_out0p0s_s202_truth.log
+-rw-r--r-- 1 root root     3 Dec  8 11:19 step7_step_c3_degraded_coord_out0p0s_s202_truth.pid
+-rw-r--r-- 1 root root   619 Dec  8 11:22 step7_step_c3_degraded_coord_out0p0s_s303_spawn.log
+-rw-r--r-- 1 root root     2 Dec  8 11:21 step7_step_c3_degraded_coord_out0p0s_s303_spawn.pid
+-rw-r--r-- 1 root root    98 Dec  8 11:22 step7_step_c3_degraded_coord_out0p0s_s303_truth.log
+-rw-r--r-- 1 root root     3 Dec  8 11:22 step7_step_c3_degraded_coord_out0p0s_s303_truth.pid
+-rw-r--r-- 1 root root   619 Dec  8 11:25 step7_step_c3_degraded_coord_out0p0s_s404_spawn.log
+-rw-r--r-- 1 root root     2 Dec  8 11:24 step7_step_c3_degraded_coord_out0p0s_s404_spawn.pid
+-rw-r--r-- 1 root root    98 Dec  8 11:24 step7_step_c3_degraded_coord_out0p0s_s404_truth.log
+-rw-r--r-- 1 root root     3 Dec  8 11:24 step7_step_c3_degraded_coord_out0p0s_s404_truth.pid
+-rw-r--r-- 1 root root   619 Dec  8 11:27 step7_step_c3_degraded_coord_out0p0s_s505_spawn.log
+-rw-r--r-- 1 root root     2 Dec  8 11:26 step7_step_c3_degraded_coord_out0p0s_s505_spawn.pid
+-rw-r--r-- 1 root root    98 Dec  8 11:26 step7_step_c3_degraded_coord_out0p0s_s505_truth.log
+-rw-r--r-- 1 root root     3 Dec  8 11:26 step7_step_c3_degraded_coord_out0p0s_s505_truth.pid
+-rw-r--r-- 1 root root   619 Dec  8 11:29 step7_step_c3_degraded_coord_out2p0s_s101_spawn.log
+-rw-r--r-- 1 root root     2 Dec  8 11:28 step7_step_c3_degraded_coord_out2p0s_s101_spawn.pid
+-rw-r--r-- 1 root root    98 Dec  8 11:28 step7_step_c3_degraded_coord_out2p0s_s101_truth.log
+-rw-r--r-- 1 root root     3 Dec  8 11:28 step7_step_c3_degraded_coord_out2p0s_s101_truth.pid
+-rw-r--r-- 1 root root   619 Dec  8 11:31 step7_step_c3_degraded_coord_out2p0s_s202_spawn.log
+-rw-r--r-- 1 root root     2 Dec  8 11:31 step7_step_c3_degraded_coord_out2p0s_s202_spawn.pid
+-rw-r--r-- 1 root root    98 Dec  8 11:31 step7_step_c3_degraded_coord_out2p0s_s202_truth.log
+-rw-r--r-- 1 root root     3 Dec  8 11:31 step7_step_c3_degraded_coord_out2p0s_s202_truth.pid
+-rw-r--r-- 1 root root   619 Dec  8 10:07 step7_step_c3_hold_coord_out0p0s_s101_spawn.log
+-rw-r--r-- 1 root root     2 Dec  8 10:07 step7_step_c3_hold_coord_out0p0s_s101_spawn.pid
+-rw-r--r-- 1 root root    98 Dec  8 10:07 step7_step_c3_hold_coord_out0p0s_s101_truth.log
+-rw-r--r-- 1 root root     3 Dec  8 10:07 step7_step_c3_hold_coord_out0p0s_s101_truth.pid
+-rw-r--r-- 1 root root   619 Dec  8 10:10 step7_step_c3_hold_coord_out0p0s_s202_spawn.log
+-rw-r--r-- 1 root root     2 Dec  8 10:09 step7_step_c3_hold_coord_out0p0s_s202_spawn.pid
+-rw-r--r-- 1 root root    98 Dec  8 10:09 step7_step_c3_hold_coord_out0p0s_s202_truth.log
+-rw-r--r-- 1 root root     3 Dec  8 10:09 step7_step_c3_hold_coord_out0p0s_s202_truth.pid
+-rw-r--r-- 1 root root   619 Dec  8 10:12 step7_step_c3_hold_coord_out0p0s_s303_spawn.log
+-rw-r--r-- 1 root root     2 Dec  8 10:11 step7_step_c3_hold_coord_out0p0s_s303_spawn.pid
+-rw-r--r-- 1 root root    98 Dec  8 10:11 step7_step_c3_hold_coord_out0p0s_s303_truth.log
+-rw-r--r-- 1 root root     3 Dec  8 10:11 step7_step_c3_hold_coord_out0p0s_s303_truth.pid
+-rw-r--r-- 1 root root   619 Dec  8 10:14 step7_step_c3_hold_coord_out0p0s_s404_spawn.log
+-rw-r--r-- 1 root root     2 Dec  8 10:13 step7_step_c3_hold_coord_out0p0s_s404_spawn.pid
+-rw-r--r-- 1 root root    98 Dec  8 10:13 step7_step_c3_hold_coord_out0p0s_s404_truth.log
+-rw-r--r-- 1 root root     3 Dec  8 10:13 step7_step_c3_hold_coord_out0p0s_s404_truth.pid
+-rw-r--r-- 1 root root   619 Dec  8 10:16 step7_step_c3_hold_coord_out0p0s_s505_spawn.log
+-rw-r--r-- 1 root root     2 Dec  8 10:16 step7_step_c3_hold_coord_out0p0s_s505_spawn.pid
+-rw-r--r-- 1 root root    98 Dec  8 10:16 step7_step_c3_hold_coord_out0p0s_s505_truth.log
+-rw-r--r-- 1 root root     3 Dec  8 10:16 step7_step_c3_hold_coord_out0p0s_s505_truth.pid
+-rw-r--r-- 1 root root   619 Dec  8 10:55 step7_step_c3_hold_coord_out12p0s_s101_spawn.log
+-rw-r--r-- 1 root root     2 Dec  8 10:54 step7_step_c3_hold_coord_out12p0s_s101_spawn.pid
+-rw-r--r-- 1 root root    98 Dec  8 10:54 step7_step_c3_hold_coord_out12p0s_s101_truth.log
+-rw-r--r-- 1 root root     3 Dec  8 10:54 step7_step_c3_hold_coord_out12p0s_s101_truth.pid
+-rw-r--r-- 1 root root   619 Dec  8 10:57 step7_step_c3_hold_coord_out12p0s_s202_spawn.log
+-rw-r--r-- 1 root root     2 Dec  8 10:56 step7_step_c3_hold_coord_out12p0s_s202_spawn.pid
+-rw-r--r-- 1 root root    98 Dec  8 10:56 step7_step_c3_hold_coord_out12p0s_s202_truth.log
+-rw-r--r-- 1 root root     3 Dec  8 10:56 step7_step_c3_hold_coord_out12p0s_s202_truth.pid
+-rw-r--r-- 1 root root   619 Dec  8 11:00 step7_step_c3_hold_coord_out12p0s_s303_spawn.log
+-rw-r--r-- 1 root root     2 Dec  8 10:59 step7_step_c3_hold_coord_out12p0s_s303_spawn.pid
+-rw-r--r-- 1 root root    98 Dec  8 10:59 step7_step_c3_hold_coord_out12p0s_s303_truth.log
+-rw-r--r-- 1 root root     3 Dec  8 10:59 step7_step_c3_hold_coord_out12p0s_s303_truth.pid
+-rw-r--r-- 1 root root   619 Dec  8 11:02 step7_step_c3_hold_coord_out12p0s_s404_spawn.log
+-rw-r--r-- 1 root root     2 Dec  8 11:01 step7_step_c3_hold_coord_out12p0s_s404_spawn.pid
+-rw-r--r-- 1 root root    98 Dec  8 11:01 step7_step_c3_hold_coord_out12p0s_s404_truth.log
+-rw-r--r-- 1 root root     3 Dec  8 11:01 step7_step_c3_hold_coord_out12p0s_s404_truth.pid
+-rw-r--r-- 1 root root   619 Dec  8 11:05 step7_step_c3_hold_coord_out12p0s_s505_spawn.log
+-rw-r--r-- 1 root root     2 Dec  8 11:04 step7_step_c3_hold_coord_out12p0s_s505_spawn.pid
+-rw-r--r-- 1 root root    98 Dec  8 11:04 step7_step_c3_hold_coord_out12p0s_s505_truth.log
+-rw-r--r-- 1 root root     3 Dec  8 11:04 step7_step_c3_hold_coord_out12p0s_s505_truth.pid
+-rw-r--r-- 1 root root   619 Dec  8 10:19 step7_step_c3_hold_coord_out2p0s_s101_spawn.log
+-rw-r--r-- 1 root root     2 Dec  8 10:18 step7_step_c3_hold_coord_out2p0s_s101_spawn.pid
+-rw-r--r-- 1 root root    98 Dec  8 10:18 step7_step_c3_hold_coord_out2p0s_s101_truth.log
+-rw-r--r-- 1 root root     3 Dec  8 10:18 step7_step_c3_hold_coord_out2p0s_s101_truth.pid
+-rw-r--r-- 1 root root   619 Dec  8 10:21 step7_step_c3_hold_coord_out2p0s_s202_spawn.log
+-rw-r--r-- 1 root root     2 Dec  8 10:20 step7_step_c3_hold_coord_out2p0s_s202_spawn.pid
+-rw-r--r-- 1 root root    98 Dec  8 10:20 step7_step_c3_hold_coord_out2p0s_s202_truth.log
+-rw-r--r-- 1 root root     3 Dec  8 10:20 step7_step_c3_hold_coord_out2p0s_s202_truth.pid
+-rw-r--r-- 1 root root   619 Dec  8 10:23 step7_step_c3_hold_coord_out2p0s_s303_spawn.log
+-rw-r--r-- 1 root root     2 Dec  8 10:23 step7_step_c3_hold_coord_out2p0s_s303_spawn.pid
+-rw-r--r-- 1 root root    98 Dec  8 10:23 step7_step_c3_hold_coord_out2p0s_s303_truth.log
+-rw-r--r-- 1 root root     3 Dec  8 10:23 step7_step_c3_hold_coord_out2p0s_s303_truth.pid
+-rw-r--r-- 1 root root   619 Dec  8 10:26 step7_step_c3_hold_coord_out2p0s_s404_spawn.log
+-rw-r--r-- 1 root root     2 Dec  8 10:25 step7_step_c3_hold_coord_out2p0s_s404_spawn.pid
+-rw-r--r-- 1 root root    98 Dec  8 10:25 step7_step_c3_hold_coord_out2p0s_s404_truth.log
+-rw-r--r-- 1 root root     3 Dec  8 10:25 step7_step_c3_hold_coord_out2p0s_s404_truth.pid
+-rw-r--r-- 1 root root   619 Dec  8 10:28 step7_step_c3_hold_coord_out2p0s_s505_spawn.log
+-rw-r--r-- 1 root root     2 Dec  8 10:27 step7_step_c3_hold_coord_out2p0s_s505_spawn.pid
+-rw-r--r-- 1 root root    98 Dec  8 10:27 step7_step_c3_hold_coord_out2p0s_s505_truth.log
+-rw-r--r-- 1 root root     3 Dec  8 10:27 step7_step_c3_hold_coord_out2p0s_s505_truth.pid
+-rw-r--r-- 1 root root   619 Dec  8 10:30 step7_step_c3_hold_coord_out4p0s_s101_spawn.log
+-rw-r--r-- 1 root root     2 Dec  8 10:30 step7_step_c3_hold_coord_out4p0s_s101_spawn.pid
+-rw-r--r-- 1 root root    98 Dec  8 10:30 step7_step_c3_hold_coord_out4p0s_s101_truth.log
+-rw-r--r-- 1 root root     3 Dec  8 10:30 step7_step_c3_hold_coord_out4p0s_s101_truth.pid
+-rw-r--r-- 1 root root   619 Dec  8 10:33 step7_step_c3_hold_coord_out4p0s_s202_spawn.log
+-rw-r--r-- 1 root root     2 Dec  8 10:32 step7_step_c3_hold_coord_out4p0s_s202_spawn.pid
+-rw-r--r-- 1 root root    98 Dec  8 10:32 step7_step_c3_hold_coord_out4p0s_s202_truth.log
+-rw-r--r-- 1 root root     3 Dec  8 10:32 step7_step_c3_hold_coord_out4p0s_s202_truth.pid
+-rw-r--r-- 1 root root   619 Dec  8 10:35 step7_step_c3_hold_coord_out4p0s_s303_spawn.log
+-rw-r--r-- 1 root root     2 Dec  8 10:35 step7_step_c3_hold_coord_out4p0s_s303_spawn.pid
+-rw-r--r-- 1 root root    98 Dec  8 10:35 step7_step_c3_hold_coord_out4p0s_s303_truth.log
+-rw-r--r-- 1 root root     3 Dec  8 10:35 step7_step_c3_hold_coord_out4p0s_s303_truth.pid
+-rw-r--r-- 1 root root   619 Dec  8 10:38 step7_step_c3_hold_coord_out4p0s_s404_spawn.log
+-rw-r--r-- 1 root root     2 Dec  8 10:37 step7_step_c3_hold_coord_out4p0s_s404_spawn.pid
+-rw-r--r-- 1 root root    98 Dec  8 10:37 step7_step_c3_hold_coord_out4p0s_s404_truth.log
+-rw-r--r-- 1 root root     3 Dec  8 10:37 step7_step_c3_hold_coord_out4p0s_s404_truth.pid
+-rw-r--r-- 1 root root   619 Dec  8 10:40 step7_step_c3_hold_coord_out4p0s_s505_spawn.log
+-rw-r--r-- 1 root root     2 Dec  8 10:39 step7_step_c3_hold_coord_out4p0s_s505_spawn.pid
+-rw-r--r-- 1 root root    98 Dec  8 10:39 step7_step_c3_hold_coord_out4p0s_s505_truth.log
+-rw-r--r-- 1 root root     3 Dec  8 10:39 step7_step_c3_hold_coord_out4p0s_s505_truth.pid
+-rw-r--r-- 1 root root   619 Dec  8 10:42 step7_step_c3_hold_coord_out8p0s_s101_spawn.log
+-rw-r--r-- 1 root root     2 Dec  8 10:42 step7_step_c3_hold_coord_out8p0s_s101_spawn.pid
+-rw-r--r-- 1 root root    98 Dec  8 10:42 step7_step_c3_hold_coord_out8p0s_s101_truth.log
+-rw-r--r-- 1 root root     3 Dec  8 10:42 step7_step_c3_hold_coord_out8p0s_s101_truth.pid
+-rw-r--r-- 1 root root   619 Dec  8 10:45 step7_step_c3_hold_coord_out8p0s_s202_spawn.log
+-rw-r--r-- 1 root root     2 Dec  8 10:44 step7_step_c3_hold_coord_out8p0s_s202_spawn.pid
+-rw-r--r-- 1 root root    98 Dec  8 10:44 step7_step_c3_hold_coord_out8p0s_s202_truth.log
+-rw-r--r-- 1 root root     3 Dec  8 10:44 step7_step_c3_hold_coord_out8p0s_s202_truth.pid
+-rw-r--r-- 1 root root   619 Dec  8 10:47 step7_step_c3_hold_coord_out8p0s_s303_spawn.log
+-rw-r--r-- 1 root root     2 Dec  8 10:47 step7_step_c3_hold_coord_out8p0s_s303_spawn.pid
+-rw-r--r-- 1 root root    98 Dec  8 10:47 step7_step_c3_hold_coord_out8p0s_s303_truth.log
+-rw-r--r-- 1 root root     3 Dec  8 10:47 step7_step_c3_hold_coord_out8p0s_s303_truth.pid
+-rw-r--r-- 1 root root   619 Dec  8 10:50 step7_step_c3_hold_coord_out8p0s_s404_spawn.log
+-rw-r--r-- 1 root root     2 Dec  8 10:49 step7_step_c3_hold_coord_out8p0s_s404_spawn.pid
+-rw-r--r-- 1 root root    98 Dec  8 10:49 step7_step_c3_hold_coord_out8p0s_s404_truth.log
+-rw-r--r-- 1 root root     3 Dec  8 10:49 step7_step_c3_hold_coord_out8p0s_s404_truth.pid
+-rw-r--r-- 1 root root   619 Dec  8 10:52 step7_step_c3_hold_coord_out8p0s_s505_spawn.log
+-rw-r--r-- 1 root root     2 Dec  8 10:51 step7_step_c3_hold_coord_out8p0s_s505_spawn.pid
+-rw-r--r-- 1 root root    98 Dec  8 10:51 step7_step_c3_hold_coord_out8p0s_s505_truth.log
+-rw-r--r-- 1 root root     3 Dec  8 10:51 step7_step_c3_hold_coord_out8p0s_s505_truth.pid
+--- ros2_nodes ps ---
+  PID  PPID COMMAND
+    1     0 docker-init
+    6     1 sleep
+   22     0 bash
+   30    22 ps
+--- ros2_nodes /tmp ---
+total 688
+drwxrwxrwt 1 root root 12288 Dec  8 11:33 .
+drwxr-xr-x 1 root root  4096 Dec  7 09:43 ..
+-rw-r--r-- 1 root root   458 Dec  7 09:46 part1_step1_params.yaml
+-rw-r--r-- 1 root root   459 Dec  7 10:16 part1_step2_params.yaml
+-rw-r--r-- 1 root root   461 Dec  7 10:25 part1_step3_params.yaml
+-rw-r--r-- 1 root root   915 Dec  8 09:39 step7_n10_params.yaml
+-rw-r--r-- 1 root root  1549 Dec  8 09:40 step7_n10_swarm_grid.log
+-rw-r--r-- 1 root root     3 Dec  8 09:39 step7_n10_swarm_grid.pid
+-rw-r--r-- 1 root root    92 Dec  8 09:30 step7_n1_params.yaml
+-rw-r--r-- 1 root root   595 Dec  8 09:30 step7_n1_swarm_grid.log
+-rw-r--r-- 1 root root     3 Dec  8 09:30 step7_n1_swarm_grid.pid
+-rw-r--r-- 1 root root   183 Dec  8 09:33 step7_n2_params.yaml
+-rw-r--r-- 1 root root   684 Dec  8 09:33 step7_n2_swarm_grid.log
+-rw-r--r-- 1 root root     3 Dec  8 09:33 step7_n2_swarm_grid.pid
+-rw-r--r-- 1 root root   459 Dec  8 09:35 step7_n5_params.yaml
+-rw-r--r-- 1 root root   948 Dec  8 09:35 step7_n5_swarm_grid.log
+-rw-r--r-- 1 root root     3 Dec  8 09:35 step7_n5_swarm_grid.pid
+-rw-r--r-- 1 root root  1379 Dec  7 09:46 step7_p1s1_swarm_grid.log
+-rw-r--r-- 1 root root     3 Dec  7 09:46 step7_p1s1_swarm_grid.pid
+-rw-r--r-- 1 root root  1350 Dec  7 10:17 step7_p1s2_swarm_grid.log
+-rw-r--r-- 1 root root     3 Dec  7 10:16 step7_p1s2_swarm_grid.pid
+-rw-r--r-- 1 root root 91082 Dec  7 10:26 step7_p1s3_swarm_grid.log
+-rw-r--r-- 1 root root     3 Dec  7 10:25 step7_p1s3_swarm_grid.pid
+-rw-r--r-- 1 root root  4935 Dec  8 10:01 step7_step_c2_pilot_degraded_coord_out8p0s_s101_grid.log
+-rw-r--r-- 1 root root     3 Dec  8 10:00 step7_step_c2_pilot_degraded_coord_out8p0s_s101_grid.pid
+-rw-r--r-- 1 root root  1327 Dec  8 09:59 step7_step_c2_pilot_hold_coord_out0p0s_s101_grid.log
+-rw-r--r-- 1 root root     3 Dec  8 09:58 step7_step_c2_pilot_hold_coord_out0p0s_s101_grid.pid
+-rw-r--r-- 1 root root  1356 Dec  8 10:03 step7_step_c2_pilot_hold_offb_drop0p95_s101_grid.log
+-rw-r--r-- 1 root root     3 Dec  8 10:03 step7_step_c2_pilot_hold_offb_drop0p95_s101_grid.pid
+-rw-r--r-- 1 root root  1184 Dec  8 11:18 step7_step_c3_degraded_coord_out0p0s_s101_grid.log
+-rw-r--r-- 1 root root     3 Dec  8 11:18 step7_step_c3_degraded_coord_out0p0s_s101_grid.pid
+-rw-r--r-- 1 root root  1184 Dec  8 11:21 step7_step_c3_degraded_coord_out0p0s_s202_grid.log
+-rw-r--r-- 1 root root     3 Dec  8 11:20 step7_step_c3_degraded_coord_out0p0s_s202_grid.pid
+-rw-r--r-- 1 root root  1184 Dec  8 11:23 step7_step_c3_degraded_coord_out0p0s_s303_grid.log
+-rw-r--r-- 1 root root     3 Dec  8 11:22 step7_step_c3_degraded_coord_out0p0s_s303_grid.pid
+-rw-r--r-- 1 root root  1184 Dec  8 11:25 step7_step_c3_degraded_coord_out0p0s_s404_grid.log
+-rw-r--r-- 1 root root     3 Dec  8 11:25 step7_step_c3_degraded_coord_out0p0s_s404_grid.pid
+-rw-r--r-- 1 root root  1184 Dec  8 11:28 step7_step_c3_degraded_coord_out0p0s_s505_grid.log
+-rw-r--r-- 1 root root     3 Dec  8 11:27 step7_step_c3_degraded_coord_out0p0s_s505_grid.pid
+-rw-r--r-- 1 root root  5368 Dec  8 11:30 step7_step_c3_degraded_coord_out2p0s_s101_grid.log
+-rw-r--r-- 1 root root     3 Dec  8 11:29 step7_step_c3_degraded_coord_out2p0s_s101_grid.pid
+-rw-r--r-- 1 root root  4951 Dec  8 11:32 step7_step_c3_degraded_coord_out2p0s_s202_grid.log
+-rw-r--r-- 1 root root     3 Dec  8 11:32 step7_step_c3_degraded_coord_out2p0s_s202_grid.pid
+-rw-r--r-- 1 root root  1327 Dec  8 10:08 step7_step_c3_hold_coord_out0p0s_s101_grid.log
+-rw-r--r-- 1 root root     3 Dec  8 10:07 step7_step_c3_hold_coord_out0p0s_s101_grid.pid
+-rw-r--r-- 1 root root  1327 Dec  8 10:10 step7_step_c3_hold_coord_out0p0s_s202_grid.log
+-rw-r--r-- 1 root root     3 Dec  8 10:10 step7_step_c3_hold_coord_out0p0s_s202_grid.pid
+-rw-r--r-- 1 root root  1184 Dec  8 10:13 step7_step_c3_hold_coord_out0p0s_s303_grid.log
+-rw-r--r-- 1 root root     3 Dec  8 10:12 step7_step_c3_hold_coord_out0p0s_s303_grid.pid
+-rw-r--r-- 1 root root  1184 Dec  8 10:15 step7_step_c3_hold_coord_out0p0s_s404_grid.log
+-rw-r--r-- 1 root root     3 Dec  8 10:14 step7_step_c3_hold_coord_out0p0s_s404_grid.pid
+-rw-r--r-- 1 root root  1184 Dec  8 10:17 step7_step_c3_hold_coord_out0p0s_s505_grid.log
+-rw-r--r-- 1 root root     3 Dec  8 10:17 step7_step_c3_hold_coord_out0p0s_s505_grid.pid
+-rw-r--r-- 1 root root  6563 Dec  8 10:56 step7_step_c3_hold_coord_out12p0s_s101_grid.log
+-rw-r--r-- 1 root root     3 Dec  8 10:55 step7_step_c3_hold_coord_out12p0s_s101_grid.pid
+-rw-r--r-- 1 root root  5588 Dec  8 10:58 step7_step_c3_hold_coord_out12p0s_s202_grid.log
+-rw-r--r-- 1 root root     3 Dec  8 10:57 step7_step_c3_hold_coord_out12p0s_s202_grid.pid
+-rw-r--r-- 1 root root  7161 Dec  8 11:01 step7_step_c3_hold_coord_out12p0s_s303_grid.log
+-rw-r--r-- 1 root root     3 Dec  8 11:00 step7_step_c3_hold_coord_out12p0s_s303_grid.pid
+-rw-r--r-- 1 root root  4450 Dec  8 11:03 step7_step_c3_hold_coord_out12p0s_s404_grid.log
+-rw-r--r-- 1 root root     3 Dec  8 11:02 step7_step_c3_hold_coord_out12p0s_s404_grid.pid
+-rw-r--r-- 1 root root  8024 Dec  8 11:06 step7_step_c3_hold_coord_out12p0s_s505_grid.log
+-rw-r--r-- 1 root root     3 Dec  8 11:05 step7_step_c3_hold_coord_out12p0s_s505_grid.pid
+-rw-r--r-- 1 root root  6323 Dec  8 10:20 step7_step_c3_hold_coord_out2p0s_s101_grid.log
+-rw-r--r-- 1 root root     3 Dec  8 10:19 step7_step_c3_hold_coord_out2p0s_s101_grid.pid
+-rw-r--r-- 1 root root  3892 Dec  8 10:22 step7_step_c3_hold_coord_out2p0s_s202_grid.log
+-rw-r--r-- 1 root root     3 Dec  8 10:21 step7_step_c3_hold_coord_out2p0s_s202_grid.pid
+-rw-r--r-- 1 root root  3177 Dec  8 10:24 step7_step_c3_hold_coord_out2p0s_s303_grid.log
+-rw-r--r-- 1 root root     3 Dec  8 10:24 step7_step_c3_hold_coord_out2p0s_s303_grid.pid
+-rw-r--r-- 1 root root  2462 Dec  8 10:27 step7_step_c3_hold_coord_out2p0s_s404_grid.log
+-rw-r--r-- 1 root root     3 Dec  8 10:26 step7_step_c3_hold_coord_out2p0s_s404_grid.pid
+-rw-r--r-- 1 root root  2891 Dec  8 10:29 step7_step_c3_hold_coord_out2p0s_s505_grid.log
+-rw-r--r-- 1 root root     3 Dec  8 10:28 step7_step_c3_hold_coord_out2p0s_s505_grid.pid
+-rw-r--r-- 1 root root  6875 Dec  8 10:31 step7_step_c3_hold_coord_out4p0s_s101_grid.log
+-rw-r--r-- 1 root root     3 Dec  8 10:31 step7_step_c3_hold_coord_out4p0s_s101_grid.pid
+-rw-r--r-- 1 root root  4149 Dec  8 10:34 step7_step_c3_hold_coord_out4p0s_s202_grid.log
+-rw-r--r-- 1 root root     3 Dec  8 10:33 step7_step_c3_hold_coord_out4p0s_s202_grid.pid
+-rw-r--r-- 1 root root  5950 Dec  8 10:36 step7_step_c3_hold_coord_out4p0s_s303_grid.log
+-rw-r--r-- 1 root root     3 Dec  8 10:35 step7_step_c3_hold_coord_out4p0s_s303_grid.pid
+-rw-r--r-- 1 root root  5880 Dec  8 10:38 step7_step_c3_hold_coord_out4p0s_s404_grid.log
+-rw-r--r-- 1 root root     3 Dec  8 10:38 step7_step_c3_hold_coord_out4p0s_s404_grid.pid
+-rw-r--r-- 1 root root  6161 Dec  8 10:41 step7_step_c3_hold_coord_out4p0s_s505_grid.log
+-rw-r--r-- 1 root root     3 Dec  8 10:40 step7_step_c3_hold_coord_out4p0s_s505_grid.pid
+-rw-r--r-- 1 root root  5589 Dec  8 10:43 step7_step_c3_hold_coord_out8p0s_s101_grid.log
+-rw-r--r-- 1 root root     3 Dec  8 10:42 step7_step_c3_hold_coord_out8p0s_s101_grid.pid
+-rw-r--r-- 1 root root  5710 Dec  8 10:46 step7_step_c3_hold_coord_out8p0s_s202_grid.log
+-rw-r--r-- 1 root root     3 Dec  8 10:45 step7_step_c3_hold_coord_out8p0s_s202_grid.pid
+-rw-r--r-- 1 root root 10912 Dec  8 10:48 step7_step_c3_hold_coord_out8p0s_s303_grid.log
+-rw-r--r-- 1 root root     3 Dec  8 10:47 step7_step_c3_hold_coord_out8p0s_s303_grid.pid
+-rw-r--r-- 1 root root  4592 Dec  8 10:51 step7_step_c3_hold_coord_out8p0s_s404_grid.log
+-rw-r--r-- 1 root root     3 Dec  8 10:50 step7_step_c3_hold_coord_out8p0s_s404_grid.pid
+-rw-r--r-- 1 root root  6092 Dec  8 10:53 step7_step_c3_hold_coord_out8p0s_s505_grid.log
+-rw-r--r-- 1 root root     3 Dec  8 10:52 step7_step_c3_hold_coord_out8p0s_s505_grid.pid
+-rw-r--r-- 1 root root   458 Dec  8 10:00 step_c2_pilot_degraded_coord_out8p0s_s101_params.yaml
+-rw-r--r-- 1 root root   459 Dec  8 09:58 step_c2_pilot_hold_coord_out0p0s_s101_params.yaml
+-rw-r--r-- 1 root root   459 Dec  8 10:03 step_c2_pilot_hold_offb_drop0p95_s101_params.yaml
+-rw-r--r-- 1 root root   457 Dec  8 11:18 step_c3_degraded_coord_out0p0s_s101_params.yaml
+-rw-r--r-- 1 root root   461 Dec  8 11:20 step_c3_degraded_coord_out0p0s_s202_params.yaml
+-rw-r--r-- 1 root root   460 Dec  8 11:22 step_c3_degraded_coord_out0p0s_s303_params.yaml
+-rw-r--r-- 1 root root   461 Dec  8 11:25 step_c3_degraded_coord_out0p0s_s404_params.yaml
+-rw-r--r-- 1 root root   459 Dec  8 11:27 step_c3_degraded_coord_out0p0s_s505_params.yaml
+-rw-r--r-- 1 root root   459 Dec  8 11:29 step_c3_degraded_coord_out2p0s_s101_params.yaml
+-rw-r--r-- 1 root root   458 Dec  8 11:31 step_c3_degraded_coord_out2p0s_s202_params.yaml
+-rw-r--r-- 1 root root   458 Dec  8 10:07 step_c3_hold_coord_out0p0s_s101_params.yaml
+-rw-r--r-- 1 root root   458 Dec  8 10:10 step_c3_hold_coord_out0p0s_s202_params.yaml
+-rw-r--r-- 1 root root   459 Dec  8 10:12 step_c3_hold_coord_out0p0s_s303_params.yaml
+-rw-r--r-- 1 root root   459 Dec  8 10:14 step_c3_hold_coord_out0p0s_s404_params.yaml
+-rw-r--r-- 1 root root   458 Dec  8 10:16 step_c3_hold_coord_out0p0s_s505_params.yaml
+-rw-r--r-- 1 root root   460 Dec  8 10:55 step_c3_hold_coord_out12p0s_s101_params.yaml
+-rw-r--r-- 1 root root   460 Dec  8 10:57 step_c3_hold_coord_out12p0s_s202_params.yaml
+-rw-r--r-- 1 root root   458 Dec  8 11:00 step_c3_hold_coord_out12p0s_s303_params.yaml
+-rw-r--r-- 1 root root   459 Dec  8 11:02 step_c3_hold_coord_out12p0s_s404_params.yaml
+-rw-r--r-- 1 root root   459 Dec  8 11:05 step_c3_hold_coord_out12p0s_s505_params.yaml
+-rw-r--r-- 1 root root   459 Dec  8 10:19 step_c3_hold_coord_out2p0s_s101_params.yaml
+-rw-r--r-- 1 root root   458 Dec  8 10:21 step_c3_hold_coord_out2p0s_s202_params.yaml
+-rw-r--r-- 1 root root   457 Dec  8 10:24 step_c3_hold_coord_out2p0s_s303_params.yaml
+-rw-r--r-- 1 root root   459 Dec  8 10:26 step_c3_hold_coord_out2p0s_s404_params.yaml
+-rw-r--r-- 1 root root   459 Dec  8 10:28 step_c3_hold_coord_out2p0s_s505_params.yaml
+-rw-r--r-- 1 root root   459 Dec  8 10:31 step_c3_hold_coord_out4p0s_s101_params.yaml
+-rw-r--r-- 1 root root   459 Dec  8 10:33 step_c3_hold_coord_out4p0s_s202_params.yaml
+-rw-r--r-- 1 root root   459 Dec  8 10:35 step_c3_hold_coord_out4p0s_s303_params.yaml
+-rw-r--r-- 1 root root   459 Dec  8 10:38 step_c3_hold_coord_out4p0s_s404_params.yaml
+-rw-r--r-- 1 root root   460 Dec  8 10:40 step_c3_hold_coord_out4p0s_s505_params.yaml
+-rw-r--r-- 1 root root   459 Dec  8 10:42 step_c3_hold_coord_out8p0s_s101_params.yaml
+-rw-r--r-- 1 root root   457 Dec  8 10:45 step_c3_hold_coord_out8p0s_s202_params.yaml
+-rw-r--r-- 1 root root   458 Dec  8 10:47 step_c3_hold_coord_out8p0s_s303_params.yaml
+-rw-r--r-- 1 root root   459 Dec  8 10:50 step_c3_hold_coord_out8p0s_s404_params.yaml
+-rw-r--r-- 1 root root   457 Dec  8 10:52 step_c3_hold_coord_out8p0s_s505_params.yaml
+=== clean_sim: OK ===
+
+>>> [ros2_nodes] source /opt/ros/humble/setup.bash && source /ros2_ws/install/setup.bash && python3 /swarmnet/scripts/fleet_hover_control.py calibrate --n-drones 5 --output /tmp/step_c3_degraded_coord_out2p0s_s303_params.yaml --port 17000 --settle 2.0 --timeout 240
+{
+  "calibrated_file": "/tmp/step_c3_degraded_coord_out2p0s_s303_params.yaml",
+  "vehicles": {
+    "1": {
+      "gt_world_enu": [
+        -2.0,
+        -1.0,
+        -0.013000186828092702
+      ],
+      "mavros_local": [
+        -0.02676236256957054,
+        -0.012592365965247154,
+        0.08815683424472809
+      ],
+      "local_origin_world_enu": [
+        -1.9732376374304295,
+        -0.9874076340347528,
+        -0.10115702107282079
+      ]
+    },
+    "2": {
+      "gt_world_enu": [
+        6.751572183492301e-19,
+        -1.0,
+        -0.013000186828092702
+      ],
+      "mavros_local": [
+        -0.019115788862109184,
+        -0.017400436103343964,
+        0.00987476110458374
+      ],
+      "local_origin_world_enu": [
+        0.019115788862109184,
+        -0.982599563896656,
+        -0.022874947932676443
+      ]
+    },
+    "3": {
+      "gt_world_enu": [
+        2.0,
+        -1.0,
+        -0.013000186828092702
+      ],
+      "mavros_local": [
+        -0.04603204131126404,
+        -0.0026590535417199135,
+        -0.04341992735862732
+      ],
+      "local_origin_world_enu": [
+        2.046032041311264,
+        -0.9973409464582801,
+        0.030419740530534617
+      ]
+    },
+    "4": {
+      "gt_world_enu": [
+        -1.0,
+        1.0,
+        -0.01300018682808457
+      ],
+      "mavros_local": [
+        -0.024383723735809326,
+        0.02993715927004814,
+        -0.06163465976715088
+      ],
+      "local_origin_world_enu": [
+        -0.9756162762641907,
+        0.9700628407299519,
+        0.04863447293906631
+      ]
+    },
+    "5": {
+      "gt_world_enu": [
+        1.0,
+        1.0,
+        -0.01412955547725947
+      ],
+      "mavros_local": [
+        -0.027091672644019127,
+        0.04035037010908127,
+        0.008779451251029968
+      ],
+      "local_origin_world_enu": [
+        1.0270916726440191,
+        0.9596496298909187,
+        -0.02290900672828944
+      ]
+    }
+  }
+}
+
+>>> [ros2_nodes] source /opt/ros/humble/setup.bash && source /ros2_ws/install/setup.bash && python3 /swarmnet/scripts/fleet_hover_control.py takeoff --n-drones 5 --tolerance 0.50 --hold-stable-s 2.0 --timeout 240 --stagger-altitude 1.5
+[takeoff-wait] ready_vehicles=0/5 ready_services=1/5
+[cmd] drone 1 OFFBOARD -> True
+[cmd] drone 1 ARM -> True
+[takeoff] d1:mode=AUTO.LOITER armed=False alt=0.00m err=2.498m, d2:mode=AUTO.LOITER armed=False alt=-0.05m err=2.550m, d3:mode=AUTO.LOITER armed=False alt=-0.02m err=2.521m, d4:mode=AUTO.LOITER armed=False alt=0.02m err=2.482m, d5:mode=AUTO.LOITER armed=False alt=-0.01m err=2.508m
+[takeoff] d1:mode=OFFBOARD armed=True alt=0.01m err=2.486m, d2:mode=AUTO.LOITER armed=False alt=-0.05m err=2.549m, d3:mode=AUTO.LOITER armed=False alt=-0.02m err=2.520m, d4:mode=AUTO.LOITER armed=False alt=0.03m err=2.471m, d5:mode=AUTO.LOITER armed=False alt=-0.03m err=2.527m
+[takeoff] d1:mode=OFFBOARD armed=True alt=0.78m err=1.719m, d2:mode=AUTO.LOITER armed=False alt=-0.03m err=2.529m, d3:mode=AUTO.LOITER armed=False alt=-0.03m err=2.526m, d4:mode=AUTO.LOITER armed=False alt=0.02m err=2.477m, d5:mode=AUTO.LOITER armed=False alt=-0.03m err=2.527m
+[stagger] drone 1 (OFFBOARD, alt=1.53m) -> unlocking drone 2
+[cmd] drone 2 OFFBOARD -> True
+[cmd] drone 2 ARM -> True
+[takeoff] d1:mode=OFFBOARD armed=True alt=1.95m err=0.548m, d2:mode=OFFBOARD armed=True alt=-0.04m err=2.535m, d3:mode=AUTO.LOITER armed=False alt=-0.04m err=2.536m, d4:mode=AUTO.LOITER armed=False alt=0.01m err=2.494m, d5:mode=AUTO.LOITER armed=False alt=-0.03m err=2.529m
+[takeoff] d1:mode=OFFBOARD armed=True alt=2.29m err=0.209m, d2:mode=OFFBOARD armed=True alt=-0.05m err=2.545m, d3:mode=AUTO.LOITER armed=False alt=-0.04m err=2.540m, d4:mode=AUTO.LOITER armed=False alt=0.02m err=2.484m, d5:mode=AUTO.LOITER armed=False alt=-0.01m err=2.515m
+[stagger] drone 2 (OFFBOARD, alt=1.54m) -> unlocking drone 3
+[takeoff] d1:mode=OFFBOARD armed=True alt=2.43m err=0.079m, d2:mode=OFFBOARD armed=True alt=1.54m err=0.963m, d3:mode=AUTO.LOITER armed=False alt=-0.04m err=2.540m, d4:mode=AUTO.LOITER armed=False alt=0.02m err=2.482m, d5:mode=AUTO.LOITER armed=False alt=-0.04m err=2.539m
+[cmd] drone 3 OFFBOARD -> True
+[cmd] drone 3 ARM -> True
+[takeoff] d1:mode=OFFBOARD armed=True alt=2.47m err=0.029m, d2:mode=OFFBOARD armed=True alt=2.15m err=0.354m, d3:mode=OFFBOARD armed=True alt=-0.04m err=2.538m, d4:mode=AUTO.LOITER armed=False alt=0.01m err=2.490m, d5:mode=AUTO.LOITER armed=False alt=-0.06m err=2.562m
+[takeoff] d1:mode=OFFBOARD armed=True alt=2.49m err=0.027m, d2:mode=OFFBOARD armed=True alt=2.38m err=0.127m, d3:mode=OFFBOARD armed=True alt=0.51m err=1.991m, d4:mode=AUTO.LOITER armed=False alt=0.01m err=2.487m, d5:mode=AUTO.LOITER armed=False alt=-0.04m err=2.544m
+[stagger] drone 3 (OFFBOARD, alt=1.51m) -> unlocking drone 4
+[cmd] drone 4 OFFBOARD -> True
+[cmd] drone 4 ARM -> True
+[takeoff] d1:mode=OFFBOARD armed=True alt=2.49m err=0.020m, d2:mode=OFFBOARD armed=True alt=2.44m err=0.061m, d3:mode=OFFBOARD armed=True alt=1.90m err=0.599m, d4:mode=OFFBOARD armed=True alt=0.01m err=2.494m, d5:mode=AUTO.LOITER armed=False alt=-0.05m err=2.550m
+[takeoff] d1:mode=OFFBOARD armed=True alt=2.50m err=0.005m, d2:mode=OFFBOARD armed=True alt=2.48m err=0.044m, d3:mode=OFFBOARD armed=True alt=2.27m err=0.230m, d4:mode=OFFBOARD armed=True alt=-0.01m err=2.511m, d5:mode=AUTO.LOITER armed=False alt=-0.05m err=2.551m
+[takeoff] d1:mode=OFFBOARD armed=True alt=2.50m err=0.005m, d2:mode=OFFBOARD armed=True alt=2.49m err=0.035m, d3:mode=OFFBOARD armed=True alt=2.42m err=0.088m, d4:mode=OFFBOARD armed=True alt=1.48m err=1.023m, d5:mode=AUTO.LOITER armed=False alt=-0.03m err=2.531m
+[stagger] drone 4 (OFFBOARD, alt=1.53m) -> unlocking drone 5
+[stagger] all 5 drones unlocked for arming
+[cmd] drone 5 OFFBOARD -> True
+[cmd] drone 5 ARM -> True
+[takeoff] d1:mode=OFFBOARD armed=True alt=2.49m err=0.017m, d2:mode=OFFBOARD armed=True alt=2.50m err=0.024m, d3:mode=OFFBOARD armed=True alt=2.46m err=0.046m, d4:mode=OFFBOARD armed=True alt=2.09m err=0.410m, d5:mode=OFFBOARD armed=True alt=-0.02m err=2.520m
+[takeoff] d1:mode=OFFBOARD armed=True alt=2.50m err=0.016m, d2:mode=OFFBOARD armed=True alt=2.51m err=0.013m, d3:mode=OFFBOARD armed=True alt=2.48m err=0.023m, d4:mode=OFFBOARD armed=True alt=2.36m err=0.138m, d5:mode=OFFBOARD armed=True alt=0.16m err=2.339m
+[takeoff] d1:mode=OFFBOARD armed=True alt=2.51m err=0.019m, d2:mode=OFFBOARD armed=True alt=2.50m err=0.016m, d3:mode=OFFBOARD armed=True alt=2.50m err=0.007m, d4:mode=OFFBOARD armed=True alt=2.45m err=0.051m, d5:mode=OFFBOARD armed=True alt=1.85m err=0.653m
+[takeoff] d1:mode=OFFBOARD armed=True alt=2.51m err=0.016m, d2:mode=OFFBOARD armed=True alt=2.50m err=0.011m, d3:mode=OFFBOARD armed=True alt=2.49m err=0.024m, d4:mode=OFFBOARD armed=True alt=2.47m err=0.029m, d5:mode=OFFBOARD armed=True alt=2.25m err=0.249m
+BATTERY_MONITOR {"1": {"count": 64, "last_age_s": 0.238, "max_gap_s": 0.606, "frozen_gt_5s": false, "last_pct": 0.54}, "2": {"count": 64, "last_age_s": 0.358, "max_gap_s": 0.603, "frozen_gt_5s": false, "last_pct": 0.63}, "3": {"count": 65, "last_age_s": 0.015, "max_gap_s": 0.59, "frozen_gt_5s": false, "last_pct": 0.71}, "4": {"count": 65, "last_age_s": 0.103, "max_gap_s": 0.604, "frozen_gt_5s": false, "last_pct": 0.8}, "5": {"count": 65, "last_age_s": 0.278, "max_gap_s": 0.908, "frozen_gt_5s": false, "last_pct": 0.88}}
+HOVER_READY n_drones=5 stable_s=2.0
+
+>>> [ros2_nodes] source /opt/ros/humble/setup.bash && source /ros2_ws/install/setup.bash && python3 /swarmnet/scripts/step_c_driver.py --n-drones 5 --behavior-mode degraded_safe_loiter --link coordination --outage-s 2.0 --drop-rate 1.0 --n-faulted 2 --seed 303 --pre-hold-s 5.0 --recovery-horizon-s 25.0 --output /evidence/step_c3_degraded_coord_out2p0s_s303_events.json
+[step_c_driver] grid converged max_err=0.046m
+[step_c_driver] fault_start link=coordination mode=degraded_safe_loiter seed=303 outage=2.0s drop_rate=1.00 faulted=[1, 2]
+[step_c_driver] DONE faulted=[1, 2] degraded_entries=2 offboard_drops=0 coord_dn_drops=8 safety_delta=0
+{
+  "csv_path": "/evidence/step_c3_degraded_coord_out2p0s_s303_metrics.csv",
+  "summary": {
+    "sample_count": 1825,
+    "tick_count": 365,
+    "n_drones": 5,
+    "duration_wall_s": 36.39846348762512,
+    "duration_sim_s": 36.367999999999995,
+    "real_time_factor": 0.9991630556703174,
+    "mean_gz_rtf": 0.9829727515167062,
+    "min_separation_m": 1.639920237535503,
+    "stale_samples": 0,
+    "battery_invalid_samples": 0,
+    "battery_freeze_samples": 0,
+    "battery_freeze_drones": [],
+    "truth_error": {
+      "count": 1825,
+      "rms_m": 0.3738734009540782,
+      "p95_m": 1.1454813283705334,
+      "max_m": 1.6907010335487924
+    },
+    "est_error": {
+      "count": 1825,
+      "rms_m": 0.37108847838552056,
+      "p95_m": 1.1275911215161059,
+      "max_m": 1.7034895042914413
+    },
+    "estimator_error": {
+      "count": 1825,
+      "rms_m": 0.04647138106686648,
+      "p95_m": 0.06870195320746264,
+      "max_m": 0.15653049247632675
+    },
+    "per_drone": {
+      "1": {
+        "truth_error": {
+          "count": 365,
+          "rms_m": 0.5378888234985629,
+          "p95_m": 1.521146494625592,
+          "max_m": 1.6907010335487924
+        },
+        "est_error": {
+          "count": 365,
+          "rms_m": 0.532736459952335,
+          "p95_m": 1.511787246592196,
+          "max_m": 1.6933525549321629
+        },
+        "estimator_error": {
+          "count": 365,
+          "rms_m": 0.04727099923921197,
+          "p95_m": 0.06360275677894056,
+          "max_m": 0.12603958821962039
+        },
+        "stale_samples": 0,
+        "battery_invalid_samples": 0,
+        "battery_freeze_samples": 0
+      },
+      "2": {
+        "truth_error": {
+          "count": 365,
+          "rms_m": 0.5323298410768337,
+          "p95_m": 1.5098504786450575,
+          "max_m": 1.6831894413813961
+        },
+        "est_error": {
+          "count": 365,
+          "rms_m": 0.5344796157495322,
+          "p95_m": 1.534791199115769,
+          "max_m": 1.7034895042914413
+        },
+        "estimator_error": {
+          "count": 365,
+          "rms_m": 0.03704797089538499,
+          "p95_m": 0.050984565200612494,
+          "max_m": 0.15653049247632675
+        },
+        "stale_samples": 0,
+        "battery_invalid_samples": 0,
+        "battery_freeze_samples": 0
+      },
+      "3": {
+        "truth_error": {
+          "count": 365,
+          "rms_m": 0.2602782935936716,
+          "p95_m": 0.28159032838146913,
+          "max_m": 1.6283625224391043
+        },
+        "est_error": {
+          "count": 365,
+          "rms_m": 0.25032422675903754,
+          "p95_m": 0.23369210749873232,
+          "max_m": 1.5805206439404011
+        },
+        "estimator_error": {
+          "count": 365,
+          "rms_m": 0.045626159854926844,
+          "p95_m": 0.06578257923675009,
+          "max_m": 0.07080771834827154
+        },
+        "stale_samples": 0,
+        "battery_invalid_samples": 0,
+        "battery_freeze_samples": 0
+      },
+      "4": {
+        "truth_error": {
+          "count": 365,
+          "rms_m": 0.13542918100097978,
+          "p95_m": 0.13708404100549001,
+          "max_m": 0.7982983053656855
+        },
+        "est_error": {
+          "count": 365,
+          "rms_m": 0.12775409928247927,
+          "p95_m": 0.12486218707192351,
+          "max_m": 0.7726580683366555
+        },
+        "estimator_error": {
+          "count": 365,
+          "rms_m": 0.04322284971098552,
+          "p95_m": 0.06468039855038696,
+          "max_m": 0.07618322476805846
+        },
+        "stale_samples": 0,
+        "battery_invalid_samples": 0,
+        "battery_freeze_samples": 0
+      },
+      "5": {
+        "truth_error": {
+          "count": 365,
+          "rms_m": 0.20030302138674555,
+          "p95_m": 0.1945799212578443,
+          "max_m": 1.2253743644647817
+        },
+        "est_error": {
+          "count": 365,
+          "rms_m": 0.2001833413451373,
+          "p95_m": 0.1783330933750905,
+          "max_m": 1.2220666766543735
+        },
+        "estimator_error": {
+          "count": 365,
+          "rms_m": 0.056928776330823584,
+          "p95_m": 0.07191065073988553,
+          "max_m": 0.08600783390326563
+        },
+        "stale_samples": 0,
+        "battery_invalid_samples": 0,
+        "battery_freeze_samples": 0
+      }
+    }
+  }
+}
+
+>>> [ros2_nodes] source /opt/ros/humble/setup.bash && source /ros2_ws/install/setup.bash && python3 /swarmnet/scripts/fleet_hover_control.py land --n-drones 5 --ignore-disconnected --timeout 120
+[cmd] drone 1 AUTO.LAND -> True
+[cmd] drone 2 AUTO.LAND -> True
+[cmd] drone 3 AUTO.LAND -> True
+[cmd] drone 4 AUTO.LAND -> True
+[cmd] drone 5 AUTO.LAND -> True
+LANDED_DISARMED active=5/5
+[step_c_sweep] step_c3_degraded_coord_out2p0s_s303 -> passed=True reasons=[] min_sep=1.6399 rec_t=4.092 uptime=100.0
+
+
+
+
+==================== STEP C TRIAL: step_c3_degraded_coord_out2p0s_s404 ====================
+=== clean_sim: ensuring compose services are up ===
+ Container swarmnet_ros2  Running
+ Container swarmnet_px4  Running
+ Container swarmnet_px4  Waiting
+ Container swarmnet_ros2  Waiting
+ Container swarmnet_px4  Healthy
+ Container swarmnet_ros2  Healthy
+=== clean_sim: stopping running sim and ROS2 processes ===
+=== clean_sim: restarting containers ===
+ Container swarmnet_px4  Restarting
+ Container swarmnet_ros2  Restarting
+ Container swarmnet_ros2  Started
+ Container swarmnet_px4  Started
+ Container swarmnet_ros2  Running
+ Container swarmnet_px4  Running
+ Container swarmnet_px4  Waiting
+ Container swarmnet_ros2  Waiting
+ Container swarmnet_px4  Healthy
+ Container swarmnet_ros2  Healthy
+=== clean_sim: verifying clean process tables and /tmp ===
+--- px4_sitl ps ---
+  PID  PPID COMMAND
+    1     0 docker-init
+    7     1 sleep
+   15     0 bash
+   27    15 ps
+--- px4_sitl /tmp ---
+total 716
+drwxrwxrwt 1 root root 20480 Dec  8 11:35 .
+drwxr-xr-x 1 root root  4096 Dec  7 07:36 ..
+-rw-r--r-- 1 root root  1112 Dec  8 09:39 step7_n10_drone_spawn.log
+-rw-r--r-- 1 root root     2 Dec  8 09:37 step7_n10_drone_spawn.pid
+-rw-r--r-- 1 root root    98 Dec  8 09:37 step7_n10_truth_streamer.log
+-rw-r--r-- 1 root root     3 Dec  8 09:37 step7_n10_truth_streamer.pid
+-rw-r--r-- 1 root root   227 Dec  8 09:29 step7_n1_drone_spawn.log
+-rw-r--r-- 1 root root     2 Dec  8 09:29 step7_n1_drone_spawn.pid
+-rw-r--r-- 1 root root    98 Dec  8 09:29 step7_n1_truth_streamer.log
+-rw-r--r-- 1 root root     3 Dec  8 09:29 step7_n1_truth_streamer.pid
+-rw-r--r-- 1 root root   325 Dec  8 09:33 step7_n2_drone_spawn.log
+-rw-r--r-- 1 root root     2 Dec  8 09:32 step7_n2_drone_spawn.pid
+-rw-r--r-- 1 root root    98 Dec  8 09:32 step7_n2_truth_streamer.log
+-rw-r--r-- 1 root root     3 Dec  8 09:32 step7_n2_truth_streamer.pid
+-rw-r--r-- 1 root root   619 Dec  8 09:35 step7_n5_drone_spawn.log
+-rw-r--r-- 1 root root     2 Dec  8 09:34 step7_n5_drone_spawn.pid
+-rw-r--r-- 1 root root    98 Dec  8 09:34 step7_n5_truth_streamer.log
+-rw-r--r-- 1 root root     3 Dec  8 09:34 step7_n5_truth_streamer.pid
+-rw-r--r-- 1 root root   619 Dec  7 09:46 step7_p1s1_drone_spawn.log
+-rw-r--r-- 1 root root     2 Dec  7 09:45 step7_p1s1_drone_spawn.pid
+-rw-r--r-- 1 root root    98 Dec  7 09:45 step7_p1s1_truth_streamer.log
+-rw-r--r-- 1 root root     3 Dec  7 09:45 step7_p1s1_truth_streamer.pid
+-rw-r--r-- 1 root root   689 Dec  7 10:17 step7_p1s2_drone_spawn.log
+-rw-r--r-- 1 root root     3 Dec  7 10:16 step7_p1s2_drone_spawn.pid
+-rw-r--r-- 1 root root    98 Dec  7 10:16 step7_p1s2_truth_streamer.log
+-rw-r--r-- 1 root root     3 Dec  7 10:16 step7_p1s2_truth_streamer.pid
+-rw-r--r-- 1 root root   619 Dec  7 10:25 step7_p1s3_drone_spawn.log
+-rw-r--r-- 1 root root     2 Dec  7 10:24 step7_p1s3_drone_spawn.pid
+-rw-r--r-- 1 root root    98 Dec  7 10:24 step7_p1s3_truth_streamer.log
+-rw-r--r-- 1 root root     3 Dec  7 10:24 step7_p1s3_truth_streamer.pid
+-rw-r--r-- 1 root root   619 Dec  8 10:00 step7_step_c2_pilot_degraded_coord_out8p0s_s101_spawn.log
+-rw-r--r-- 1 root root     2 Dec  8 10:00 step7_step_c2_pilot_degraded_coord_out8p0s_s101_spawn.pid
+-rw-r--r-- 1 root root    98 Dec  8 10:00 step7_step_c2_pilot_degraded_coord_out8p0s_s101_truth.log
+-rw-r--r-- 1 root root     3 Dec  8 10:00 step7_step_c2_pilot_degraded_coord_out8p0s_s101_truth.pid
+-rw-r--r-- 1 root root   619 Dec  8 09:58 step7_step_c2_pilot_hold_coord_out0p0s_s101_spawn.log
+-rw-r--r-- 1 root root     2 Dec  8 09:57 step7_step_c2_pilot_hold_coord_out0p0s_s101_spawn.pid
+-rw-r--r-- 1 root root    98 Dec  8 09:57 step7_step_c2_pilot_hold_coord_out0p0s_s101_truth.log
+-rw-r--r-- 1 root root     3 Dec  8 09:57 step7_step_c2_pilot_hold_coord_out0p0s_s101_truth.pid
+-rw-r--r-- 1 root root   619 Dec  8 10:03 step7_step_c2_pilot_hold_offb_drop0p95_s101_spawn.log
+-rw-r--r-- 1 root root     2 Dec  8 10:02 step7_step_c2_pilot_hold_offb_drop0p95_s101_spawn.pid
+-rw-r--r-- 1 root root    98 Dec  8 10:02 step7_step_c2_pilot_hold_offb_drop0p95_s101_truth.log
+-rw-r--r-- 1 root root     3 Dec  8 10:02 step7_step_c2_pilot_hold_offb_drop0p95_s101_truth.pid
+-rw-r--r-- 1 root root   619 Dec  8 11:18 step7_step_c3_degraded_coord_out0p0s_s101_spawn.log
+-rw-r--r-- 1 root root     2 Dec  8 11:17 step7_step_c3_degraded_coord_out0p0s_s101_spawn.pid
+-rw-r--r-- 1 root root    98 Dec  8 11:17 step7_step_c3_degraded_coord_out0p0s_s101_truth.log
+-rw-r--r-- 1 root root     3 Dec  8 11:17 step7_step_c3_degraded_coord_out0p0s_s101_truth.pid
+-rw-r--r-- 1 root root   619 Dec  8 11:20 step7_step_c3_degraded_coord_out0p0s_s202_spawn.log
+-rw-r--r-- 1 root root     2 Dec  8 11:19 step7_step_c3_degraded_coord_out0p0s_s202_spawn.pid
+-rw-r--r-- 1 root root    98 Dec  8 11:19 step7_step_c3_degraded_coord_out0p0s_s202_truth.log
+-rw-r--r-- 1 root root     3 Dec  8 11:19 step7_step_c3_degraded_coord_out0p0s_s202_truth.pid
+-rw-r--r-- 1 root root   619 Dec  8 11:22 step7_step_c3_degraded_coord_out0p0s_s303_spawn.log
+-rw-r--r-- 1 root root     2 Dec  8 11:21 step7_step_c3_degraded_coord_out0p0s_s303_spawn.pid
+-rw-r--r-- 1 root root    98 Dec  8 11:22 step7_step_c3_degraded_coord_out0p0s_s303_truth.log
+-rw-r--r-- 1 root root     3 Dec  8 11:22 step7_step_c3_degraded_coord_out0p0s_s303_truth.pid
+-rw-r--r-- 1 root root   619 Dec  8 11:25 step7_step_c3_degraded_coord_out0p0s_s404_spawn.log
+-rw-r--r-- 1 root root     2 Dec  8 11:24 step7_step_c3_degraded_coord_out0p0s_s404_spawn.pid
+-rw-r--r-- 1 root root    98 Dec  8 11:24 step7_step_c3_degraded_coord_out0p0s_s404_truth.log
+-rw-r--r-- 1 root root     3 Dec  8 11:24 step7_step_c3_degraded_coord_out0p0s_s404_truth.pid
+-rw-r--r-- 1 root root   619 Dec  8 11:27 step7_step_c3_degraded_coord_out0p0s_s505_spawn.log
+-rw-r--r-- 1 root root     2 Dec  8 11:26 step7_step_c3_degraded_coord_out0p0s_s505_spawn.pid
+-rw-r--r-- 1 root root    98 Dec  8 11:26 step7_step_c3_degraded_coord_out0p0s_s505_truth.log
+-rw-r--r-- 1 root root     3 Dec  8 11:26 step7_step_c3_degraded_coord_out0p0s_s505_truth.pid
+-rw-r--r-- 1 root root   619 Dec  8 11:29 step7_step_c3_degraded_coord_out2p0s_s101_spawn.log
+-rw-r--r-- 1 root root     2 Dec  8 11:28 step7_step_c3_degraded_coord_out2p0s_s101_spawn.pid
+-rw-r--r-- 1 root root    98 Dec  8 11:28 step7_step_c3_degraded_coord_out2p0s_s101_truth.log
+-rw-r--r-- 1 root root     3 Dec  8 11:28 step7_step_c3_degraded_coord_out2p0s_s101_truth.pid
+-rw-r--r-- 1 root root   619 Dec  8 11:31 step7_step_c3_degraded_coord_out2p0s_s202_spawn.log
+-rw-r--r-- 1 root root     2 Dec  8 11:31 step7_step_c3_degraded_coord_out2p0s_s202_spawn.pid
+-rw-r--r-- 1 root root    98 Dec  8 11:31 step7_step_c3_degraded_coord_out2p0s_s202_truth.log
+-rw-r--r-- 1 root root     3 Dec  8 11:31 step7_step_c3_degraded_coord_out2p0s_s202_truth.pid
+-rw-r--r-- 1 root root   619 Dec  8 11:34 step7_step_c3_degraded_coord_out2p0s_s303_spawn.log
+-rw-r--r-- 1 root root     2 Dec  8 11:33 step7_step_c3_degraded_coord_out2p0s_s303_spawn.pid
+-rw-r--r-- 1 root root    98 Dec  8 11:33 step7_step_c3_degraded_coord_out2p0s_s303_truth.log
+-rw-r--r-- 1 root root     3 Dec  8 11:33 step7_step_c3_degraded_coord_out2p0s_s303_truth.pid
+-rw-r--r-- 1 root root   619 Dec  8 10:07 step7_step_c3_hold_coord_out0p0s_s101_spawn.log
+-rw-r--r-- 1 root root     2 Dec  8 10:07 step7_step_c3_hold_coord_out0p0s_s101_spawn.pid
+-rw-r--r-- 1 root root    98 Dec  8 10:07 step7_step_c3_hold_coord_out0p0s_s101_truth.log
+-rw-r--r-- 1 root root     3 Dec  8 10:07 step7_step_c3_hold_coord_out0p0s_s101_truth.pid
+-rw-r--r-- 1 root root   619 Dec  8 10:10 step7_step_c3_hold_coord_out0p0s_s202_spawn.log
+-rw-r--r-- 1 root root     2 Dec  8 10:09 step7_step_c3_hold_coord_out0p0s_s202_spawn.pid
+-rw-r--r-- 1 root root    98 Dec  8 10:09 step7_step_c3_hold_coord_out0p0s_s202_truth.log
+-rw-r--r-- 1 root root     3 Dec  8 10:09 step7_step_c3_hold_coord_out0p0s_s202_truth.pid
+-rw-r--r-- 1 root root   619 Dec  8 10:12 step7_step_c3_hold_coord_out0p0s_s303_spawn.log
+-rw-r--r-- 1 root root     2 Dec  8 10:11 step7_step_c3_hold_coord_out0p0s_s303_spawn.pid
+-rw-r--r-- 1 root root    98 Dec  8 10:11 step7_step_c3_hold_coord_out0p0s_s303_truth.log
+-rw-r--r-- 1 root root     3 Dec  8 10:11 step7_step_c3_hold_coord_out0p0s_s303_truth.pid
+-rw-r--r-- 1 root root   619 Dec  8 10:14 step7_step_c3_hold_coord_out0p0s_s404_spawn.log
+-rw-r--r-- 1 root root     2 Dec  8 10:13 step7_step_c3_hold_coord_out0p0s_s404_spawn.pid
+-rw-r--r-- 1 root root    98 Dec  8 10:13 step7_step_c3_hold_coord_out0p0s_s404_truth.log
+-rw-r--r-- 1 root root     3 Dec  8 10:13 step7_step_c3_hold_coord_out0p0s_s404_truth.pid
+-rw-r--r-- 1 root root   619 Dec  8 10:16 step7_step_c3_hold_coord_out0p0s_s505_spawn.log
+-rw-r--r-- 1 root root     2 Dec  8 10:16 step7_step_c3_hold_coord_out0p0s_s505_spawn.pid
+-rw-r--r-- 1 root root    98 Dec  8 10:16 step7_step_c3_hold_coord_out0p0s_s505_truth.log
+-rw-r--r-- 1 root root     3 Dec  8 10:16 step7_step_c3_hold_coord_out0p0s_s505_truth.pid
+-rw-r--r-- 1 root root   619 Dec  8 10:55 step7_step_c3_hold_coord_out12p0s_s101_spawn.log
+-rw-r--r-- 1 root root     2 Dec  8 10:54 step7_step_c3_hold_coord_out12p0s_s101_spawn.pid
+-rw-r--r-- 1 root root    98 Dec  8 10:54 step7_step_c3_hold_coord_out12p0s_s101_truth.log
+-rw-r--r-- 1 root root     3 Dec  8 10:54 step7_step_c3_hold_coord_out12p0s_s101_truth.pid
+-rw-r--r-- 1 root root   619 Dec  8 10:57 step7_step_c3_hold_coord_out12p0s_s202_spawn.log
+-rw-r--r-- 1 root root     2 Dec  8 10:56 step7_step_c3_hold_coord_out12p0s_s202_spawn.pid
+-rw-r--r-- 1 root root    98 Dec  8 10:56 step7_step_c3_hold_coord_out12p0s_s202_truth.log
+-rw-r--r-- 1 root root     3 Dec  8 10:56 step7_step_c3_hold_coord_out12p0s_s202_truth.pid
+-rw-r--r-- 1 root root   619 Dec  8 11:00 step7_step_c3_hold_coord_out12p0s_s303_spawn.log
+-rw-r--r-- 1 root root     2 Dec  8 10:59 step7_step_c3_hold_coord_out12p0s_s303_spawn.pid
+-rw-r--r-- 1 root root    98 Dec  8 10:59 step7_step_c3_hold_coord_out12p0s_s303_truth.log
+-rw-r--r-- 1 root root     3 Dec  8 10:59 step7_step_c3_hold_coord_out12p0s_s303_truth.pid
+-rw-r--r-- 1 root root   619 Dec  8 11:02 step7_step_c3_hold_coord_out12p0s_s404_spawn.log
+-rw-r--r-- 1 root root     2 Dec  8 11:01 step7_step_c3_hold_coord_out12p0s_s404_spawn.pid
+-rw-r--r-- 1 root root    98 Dec  8 11:01 step7_step_c3_hold_coord_out12p0s_s404_truth.log
+-rw-r--r-- 1 root root     3 Dec  8 11:01 step7_step_c3_hold_coord_out12p0s_s404_truth.pid
+-rw-r--r-- 1 root root   619 Dec  8 11:05 step7_step_c3_hold_coord_out12p0s_s505_spawn.log
+-rw-r--r-- 1 root root     2 Dec  8 11:04 step7_step_c3_hold_coord_out12p0s_s505_spawn.pid
+-rw-r--r-- 1 root root    98 Dec  8 11:04 step7_step_c3_hold_coord_out12p0s_s505_truth.log
+-rw-r--r-- 1 root root     3 Dec  8 11:04 step7_step_c3_hold_coord_out12p0s_s505_truth.pid
+-rw-r--r-- 1 root root   619 Dec  8 10:19 step7_step_c3_hold_coord_out2p0s_s101_spawn.log
+-rw-r--r-- 1 root root     2 Dec  8 10:18 step7_step_c3_hold_coord_out2p0s_s101_spawn.pid
+-rw-r--r-- 1 root root    98 Dec  8 10:18 step7_step_c3_hold_coord_out2p0s_s101_truth.log
+-rw-r--r-- 1 root root     3 Dec  8 10:18 step7_step_c3_hold_coord_out2p0s_s101_truth.pid
+-rw-r--r-- 1 root root   619 Dec  8 10:21 step7_step_c3_hold_coord_out2p0s_s202_spawn.log
+-rw-r--r-- 1 root root     2 Dec  8 10:20 step7_step_c3_hold_coord_out2p0s_s202_spawn.pid
+-rw-r--r-- 1 root root    98 Dec  8 10:20 step7_step_c3_hold_coord_out2p0s_s202_truth.log
+-rw-r--r-- 1 root root     3 Dec  8 10:20 step7_step_c3_hold_coord_out2p0s_s202_truth.pid
+-rw-r--r-- 1 root root   619 Dec  8 10:23 step7_step_c3_hold_coord_out2p0s_s303_spawn.log
+-rw-r--r-- 1 root root     2 Dec  8 10:23 step7_step_c3_hold_coord_out2p0s_s303_spawn.pid
+-rw-r--r-- 1 root root    98 Dec  8 10:23 step7_step_c3_hold_coord_out2p0s_s303_truth.log
+-rw-r--r-- 1 root root     3 Dec  8 10:23 step7_step_c3_hold_coord_out2p0s_s303_truth.pid
+-rw-r--r-- 1 root root   619 Dec  8 10:26 step7_step_c3_hold_coord_out2p0s_s404_spawn.log
+-rw-r--r-- 1 root root     2 Dec  8 10:25 step7_step_c3_hold_coord_out2p0s_s404_spawn.pid
+-rw-r--r-- 1 root root    98 Dec  8 10:25 step7_step_c3_hold_coord_out2p0s_s404_truth.log
+-rw-r--r-- 1 root root     3 Dec  8 10:25 step7_step_c3_hold_coord_out2p0s_s404_truth.pid
+-rw-r--r-- 1 root root   619 Dec  8 10:28 step7_step_c3_hold_coord_out2p0s_s505_spawn.log
+-rw-r--r-- 1 root root     2 Dec  8 10:27 step7_step_c3_hold_coord_out2p0s_s505_spawn.pid
+-rw-r--r-- 1 root root    98 Dec  8 10:27 step7_step_c3_hold_coord_out2p0s_s505_truth.log
+-rw-r--r-- 1 root root     3 Dec  8 10:27 step7_step_c3_hold_coord_out2p0s_s505_truth.pid
+-rw-r--r-- 1 root root   619 Dec  8 10:30 step7_step_c3_hold_coord_out4p0s_s101_spawn.log
+-rw-r--r-- 1 root root     2 Dec  8 10:30 step7_step_c3_hold_coord_out4p0s_s101_spawn.pid
+-rw-r--r-- 1 root root    98 Dec  8 10:30 step7_step_c3_hold_coord_out4p0s_s101_truth.log
+-rw-r--r-- 1 root root     3 Dec  8 10:30 step7_step_c3_hold_coord_out4p0s_s101_truth.pid
+-rw-r--r-- 1 root root   619 Dec  8 10:33 step7_step_c3_hold_coord_out4p0s_s202_spawn.log
+-rw-r--r-- 1 root root     2 Dec  8 10:32 step7_step_c3_hold_coord_out4p0s_s202_spawn.pid
+-rw-r--r-- 1 root root    98 Dec  8 10:32 step7_step_c3_hold_coord_out4p0s_s202_truth.log
+-rw-r--r-- 1 root root     3 Dec  8 10:32 step7_step_c3_hold_coord_out4p0s_s202_truth.pid
+-rw-r--r-- 1 root root   619 Dec  8 10:35 step7_step_c3_hold_coord_out4p0s_s303_spawn.log
+-rw-r--r-- 1 root root     2 Dec  8 10:35 step7_step_c3_hold_coord_out4p0s_s303_spawn.pid
+-rw-r--r-- 1 root root    98 Dec  8 10:35 step7_step_c3_hold_coord_out4p0s_s303_truth.log
+-rw-r--r-- 1 root root     3 Dec  8 10:35 step7_step_c3_hold_coord_out4p0s_s303_truth.pid
+-rw-r--r-- 1 root root   619 Dec  8 10:38 step7_step_c3_hold_coord_out4p0s_s404_spawn.log
+-rw-r--r-- 1 root root     2 Dec  8 10:37 step7_step_c3_hold_coord_out4p0s_s404_spawn.pid
+-rw-r--r-- 1 root root    98 Dec  8 10:37 step7_step_c3_hold_coord_out4p0s_s404_truth.log
+-rw-r--r-- 1 root root     3 Dec  8 10:37 step7_step_c3_hold_coord_out4p0s_s404_truth.pid
+-rw-r--r-- 1 root root   619 Dec  8 10:40 step7_step_c3_hold_coord_out4p0s_s505_spawn.log
+-rw-r--r-- 1 root root     2 Dec  8 10:39 step7_step_c3_hold_coord_out4p0s_s505_spawn.pid
+-rw-r--r-- 1 root root    98 Dec  8 10:39 step7_step_c3_hold_coord_out4p0s_s505_truth.log
+-rw-r--r-- 1 root root     3 Dec  8 10:39 step7_step_c3_hold_coord_out4p0s_s505_truth.pid
+-rw-r--r-- 1 root root   619 Dec  8 10:42 step7_step_c3_hold_coord_out8p0s_s101_spawn.log
+-rw-r--r-- 1 root root     2 Dec  8 10:42 step7_step_c3_hold_coord_out8p0s_s101_spawn.pid
+-rw-r--r-- 1 root root    98 Dec  8 10:42 step7_step_c3_hold_coord_out8p0s_s101_truth.log
+-rw-r--r-- 1 root root     3 Dec  8 10:42 step7_step_c3_hold_coord_out8p0s_s101_truth.pid
+-rw-r--r-- 1 root root   619 Dec  8 10:45 step7_step_c3_hold_coord_out8p0s_s202_spawn.log
+-rw-r--r-- 1 root root     2 Dec  8 10:44 step7_step_c3_hold_coord_out8p0s_s202_spawn.pid
+-rw-r--r-- 1 root root    98 Dec  8 10:44 step7_step_c3_hold_coord_out8p0s_s202_truth.log
+-rw-r--r-- 1 root root     3 Dec  8 10:44 step7_step_c3_hold_coord_out8p0s_s202_truth.pid
+-rw-r--r-- 1 root root   619 Dec  8 10:47 step7_step_c3_hold_coord_out8p0s_s303_spawn.log
+-rw-r--r-- 1 root root     2 Dec  8 10:47 step7_step_c3_hold_coord_out8p0s_s303_spawn.pid
+-rw-r--r-- 1 root root    98 Dec  8 10:47 step7_step_c3_hold_coord_out8p0s_s303_truth.log
+-rw-r--r-- 1 root root     3 Dec  8 10:47 step7_step_c3_hold_coord_out8p0s_s303_truth.pid
+-rw-r--r-- 1 root root   619 Dec  8 10:50 step7_step_c3_hold_coord_out8p0s_s404_spawn.log
+-rw-r--r-- 1 root root     2 Dec  8 10:49 step7_step_c3_hold_coord_out8p0s_s404_spawn.pid
+-rw-r--r-- 1 root root    98 Dec  8 10:49 step7_step_c3_hold_coord_out8p0s_s404_truth.log
+-rw-r--r-- 1 root root     3 Dec  8 10:49 step7_step_c3_hold_coord_out8p0s_s404_truth.pid
+-rw-r--r-- 1 root root   619 Dec  8 10:52 step7_step_c3_hold_coord_out8p0s_s505_spawn.log
+-rw-r--r-- 1 root root     2 Dec  8 10:51 step7_step_c3_hold_coord_out8p0s_s505_spawn.pid
+-rw-r--r-- 1 root root    98 Dec  8 10:51 step7_step_c3_hold_coord_out8p0s_s505_truth.log
+-rw-r--r-- 1 root root     3 Dec  8 10:51 step7_step_c3_hold_coord_out8p0s_s505_truth.pid
+--- ros2_nodes ps ---
+  PID  PPID COMMAND
+    1     0 docker-init
+    7     1 sleep
+   23     0 bash
+   31    23 ps
+--- ros2_nodes /tmp ---
+total 700
+drwxrwxrwt 1 root root 12288 Dec  8 11:35 .
+drwxr-xr-x 1 root root  4096 Dec  7 09:43 ..
+-rw-r--r-- 1 root root   458 Dec  7 09:46 part1_step1_params.yaml
+-rw-r--r-- 1 root root   459 Dec  7 10:16 part1_step2_params.yaml
+-rw-r--r-- 1 root root   461 Dec  7 10:25 part1_step3_params.yaml
+-rw-r--r-- 1 root root   915 Dec  8 09:39 step7_n10_params.yaml
+-rw-r--r-- 1 root root  1549 Dec  8 09:40 step7_n10_swarm_grid.log
+-rw-r--r-- 1 root root     3 Dec  8 09:39 step7_n10_swarm_grid.pid
+-rw-r--r-- 1 root root    92 Dec  8 09:30 step7_n1_params.yaml
+-rw-r--r-- 1 root root   595 Dec  8 09:30 step7_n1_swarm_grid.log
+-rw-r--r-- 1 root root     3 Dec  8 09:30 step7_n1_swarm_grid.pid
+-rw-r--r-- 1 root root   183 Dec  8 09:33 step7_n2_params.yaml
+-rw-r--r-- 1 root root   684 Dec  8 09:33 step7_n2_swarm_grid.log
+-rw-r--r-- 1 root root     3 Dec  8 09:33 step7_n2_swarm_grid.pid
+-rw-r--r-- 1 root root   459 Dec  8 09:35 step7_n5_params.yaml
+-rw-r--r-- 1 root root   948 Dec  8 09:35 step7_n5_swarm_grid.log
+-rw-r--r-- 1 root root     3 Dec  8 09:35 step7_n5_swarm_grid.pid
+-rw-r--r-- 1 root root  1379 Dec  7 09:46 step7_p1s1_swarm_grid.log
+-rw-r--r-- 1 root root     3 Dec  7 09:46 step7_p1s1_swarm_grid.pid
+-rw-r--r-- 1 root root  1350 Dec  7 10:17 step7_p1s2_swarm_grid.log
+-rw-r--r-- 1 root root     3 Dec  7 10:16 step7_p1s2_swarm_grid.pid
+-rw-r--r-- 1 root root 91082 Dec  7 10:26 step7_p1s3_swarm_grid.log
+-rw-r--r-- 1 root root     3 Dec  7 10:25 step7_p1s3_swarm_grid.pid
+-rw-r--r-- 1 root root  4935 Dec  8 10:01 step7_step_c2_pilot_degraded_coord_out8p0s_s101_grid.log
+-rw-r--r-- 1 root root     3 Dec  8 10:00 step7_step_c2_pilot_degraded_coord_out8p0s_s101_grid.pid
+-rw-r--r-- 1 root root  1327 Dec  8 09:59 step7_step_c2_pilot_hold_coord_out0p0s_s101_grid.log
+-rw-r--r-- 1 root root     3 Dec  8 09:58 step7_step_c2_pilot_hold_coord_out0p0s_s101_grid.pid
+-rw-r--r-- 1 root root  1356 Dec  8 10:03 step7_step_c2_pilot_hold_offb_drop0p95_s101_grid.log
+-rw-r--r-- 1 root root     3 Dec  8 10:03 step7_step_c2_pilot_hold_offb_drop0p95_s101_grid.pid
+-rw-r--r-- 1 root root  1184 Dec  8 11:18 step7_step_c3_degraded_coord_out0p0s_s101_grid.log
+-rw-r--r-- 1 root root     3 Dec  8 11:18 step7_step_c3_degraded_coord_out0p0s_s101_grid.pid
+-rw-r--r-- 1 root root  1184 Dec  8 11:21 step7_step_c3_degraded_coord_out0p0s_s202_grid.log
+-rw-r--r-- 1 root root     3 Dec  8 11:20 step7_step_c3_degraded_coord_out0p0s_s202_grid.pid
+-rw-r--r-- 1 root root  1184 Dec  8 11:23 step7_step_c3_degraded_coord_out0p0s_s303_grid.log
+-rw-r--r-- 1 root root     3 Dec  8 11:22 step7_step_c3_degraded_coord_out0p0s_s303_grid.pid
+-rw-r--r-- 1 root root  1184 Dec  8 11:25 step7_step_c3_degraded_coord_out0p0s_s404_grid.log
+-rw-r--r-- 1 root root     3 Dec  8 11:25 step7_step_c3_degraded_coord_out0p0s_s404_grid.pid
+-rw-r--r-- 1 root root  1184 Dec  8 11:28 step7_step_c3_degraded_coord_out0p0s_s505_grid.log
+-rw-r--r-- 1 root root     3 Dec  8 11:27 step7_step_c3_degraded_coord_out0p0s_s505_grid.pid
+-rw-r--r-- 1 root root  5368 Dec  8 11:30 step7_step_c3_degraded_coord_out2p0s_s101_grid.log
+-rw-r--r-- 1 root root     3 Dec  8 11:29 step7_step_c3_degraded_coord_out2p0s_s101_grid.pid
+-rw-r--r-- 1 root root  4951 Dec  8 11:32 step7_step_c3_degraded_coord_out2p0s_s202_grid.log
+-rw-r--r-- 1 root root     3 Dec  8 11:32 step7_step_c3_degraded_coord_out2p0s_s202_grid.pid
+-rw-r--r-- 1 root root  2634 Dec  8 11:35 step7_step_c3_degraded_coord_out2p0s_s303_grid.log
+-rw-r--r-- 1 root root     3 Dec  8 11:34 step7_step_c3_degraded_coord_out2p0s_s303_grid.pid
+-rw-r--r-- 1 root root  1327 Dec  8 10:08 step7_step_c3_hold_coord_out0p0s_s101_grid.log
+-rw-r--r-- 1 root root     3 Dec  8 10:07 step7_step_c3_hold_coord_out0p0s_s101_grid.pid
+-rw-r--r-- 1 root root  1327 Dec  8 10:10 step7_step_c3_hold_coord_out0p0s_s202_grid.log
+-rw-r--r-- 1 root root     3 Dec  8 10:10 step7_step_c3_hold_coord_out0p0s_s202_grid.pid
+-rw-r--r-- 1 root root  1184 Dec  8 10:13 step7_step_c3_hold_coord_out0p0s_s303_grid.log
+-rw-r--r-- 1 root root     3 Dec  8 10:12 step7_step_c3_hold_coord_out0p0s_s303_grid.pid
+-rw-r--r-- 1 root root  1184 Dec  8 10:15 step7_step_c3_hold_coord_out0p0s_s404_grid.log
+-rw-r--r-- 1 root root     3 Dec  8 10:14 step7_step_c3_hold_coord_out0p0s_s404_grid.pid
+-rw-r--r-- 1 root root  1184 Dec  8 10:17 step7_step_c3_hold_coord_out0p0s_s505_grid.log
+-rw-r--r-- 1 root root     3 Dec  8 10:17 step7_step_c3_hold_coord_out0p0s_s505_grid.pid
+-rw-r--r-- 1 root root  6563 Dec  8 10:56 step7_step_c3_hold_coord_out12p0s_s101_grid.log
+-rw-r--r-- 1 root root     3 Dec  8 10:55 step7_step_c3_hold_coord_out12p0s_s101_grid.pid
+-rw-r--r-- 1 root root  5588 Dec  8 10:58 step7_step_c3_hold_coord_out12p0s_s202_grid.log
+-rw-r--r-- 1 root root     3 Dec  8 10:57 step7_step_c3_hold_coord_out12p0s_s202_grid.pid
+-rw-r--r-- 1 root root  7161 Dec  8 11:01 step7_step_c3_hold_coord_out12p0s_s303_grid.log
+-rw-r--r-- 1 root root     3 Dec  8 11:00 step7_step_c3_hold_coord_out12p0s_s303_grid.pid
+-rw-r--r-- 1 root root  4450 Dec  8 11:03 step7_step_c3_hold_coord_out12p0s_s404_grid.log
+-rw-r--r-- 1 root root     3 Dec  8 11:02 step7_step_c3_hold_coord_out12p0s_s404_grid.pid
+-rw-r--r-- 1 root root  8024 Dec  8 11:06 step7_step_c3_hold_coord_out12p0s_s505_grid.log
+-rw-r--r-- 1 root root     3 Dec  8 11:05 step7_step_c3_hold_coord_out12p0s_s505_grid.pid
+-rw-r--r-- 1 root root  6323 Dec  8 10:20 step7_step_c3_hold_coord_out2p0s_s101_grid.log
+-rw-r--r-- 1 root root     3 Dec  8 10:19 step7_step_c3_hold_coord_out2p0s_s101_grid.pid
+-rw-r--r-- 1 root root  3892 Dec  8 10:22 step7_step_c3_hold_coord_out2p0s_s202_grid.log
+-rw-r--r-- 1 root root     3 Dec  8 10:21 step7_step_c3_hold_coord_out2p0s_s202_grid.pid
+-rw-r--r-- 1 root root  3177 Dec  8 10:24 step7_step_c3_hold_coord_out2p0s_s303_grid.log
+-rw-r--r-- 1 root root     3 Dec  8 10:24 step7_step_c3_hold_coord_out2p0s_s303_grid.pid
+-rw-r--r-- 1 root root  2462 Dec  8 10:27 step7_step_c3_hold_coord_out2p0s_s404_grid.log
+-rw-r--r-- 1 root root     3 Dec  8 10:26 step7_step_c3_hold_coord_out2p0s_s404_grid.pid
+-rw-r--r-- 1 root root  2891 Dec  8 10:29 step7_step_c3_hold_coord_out2p0s_s505_grid.log
+-rw-r--r-- 1 root root     3 Dec  8 10:28 step7_step_c3_hold_coord_out2p0s_s505_grid.pid
+-rw-r--r-- 1 root root  6875 Dec  8 10:31 step7_step_c3_hold_coord_out4p0s_s101_grid.log
+-rw-r--r-- 1 root root     3 Dec  8 10:31 step7_step_c3_hold_coord_out4p0s_s101_grid.pid
+-rw-r--r-- 1 root root  4149 Dec  8 10:34 step7_step_c3_hold_coord_out4p0s_s202_grid.log
+-rw-r--r-- 1 root root     3 Dec  8 10:33 step7_step_c3_hold_coord_out4p0s_s202_grid.pid
+-rw-r--r-- 1 root root  5950 Dec  8 10:36 step7_step_c3_hold_coord_out4p0s_s303_grid.log
+-rw-r--r-- 1 root root     3 Dec  8 10:35 step7_step_c3_hold_coord_out4p0s_s303_grid.pid
+-rw-r--r-- 1 root root  5880 Dec  8 10:38 step7_step_c3_hold_coord_out4p0s_s404_grid.log
+-rw-r--r-- 1 root root     3 Dec  8 10:38 step7_step_c3_hold_coord_out4p0s_s404_grid.pid
+-rw-r--r-- 1 root root  6161 Dec  8 10:41 step7_step_c3_hold_coord_out4p0s_s505_grid.log
+-rw-r--r-- 1 root root     3 Dec  8 10:40 step7_step_c3_hold_coord_out4p0s_s505_grid.pid
+-rw-r--r-- 1 root root  5589 Dec  8 10:43 step7_step_c3_hold_coord_out8p0s_s101_grid.log
+-rw-r--r-- 1 root root     3 Dec  8 10:42 step7_step_c3_hold_coord_out8p0s_s101_grid.pid
+-rw-r--r-- 1 root root  5710 Dec  8 10:46 step7_step_c3_hold_coord_out8p0s_s202_grid.log
+-rw-r--r-- 1 root root     3 Dec  8 10:45 step7_step_c3_hold_coord_out8p0s_s202_grid.pid
+-rw-r--r-- 1 root root 10912 Dec  8 10:48 step7_step_c3_hold_coord_out8p0s_s303_grid.log
+-rw-r--r-- 1 root root     3 Dec  8 10:47 step7_step_c3_hold_coord_out8p0s_s303_grid.pid
+-rw-r--r-- 1 root root  4592 Dec  8 10:51 step7_step_c3_hold_coord_out8p0s_s404_grid.log
+-rw-r--r-- 1 root root     3 Dec  8 10:50 step7_step_c3_hold_coord_out8p0s_s404_grid.pid
+-rw-r--r-- 1 root root  6092 Dec  8 10:53 step7_step_c3_hold_coord_out8p0s_s505_grid.log
+-rw-r--r-- 1 root root     3 Dec  8 10:52 step7_step_c3_hold_coord_out8p0s_s505_grid.pid
+-rw-r--r-- 1 root root   458 Dec  8 10:00 step_c2_pilot_degraded_coord_out8p0s_s101_params.yaml
+-rw-r--r-- 1 root root   459 Dec  8 09:58 step_c2_pilot_hold_coord_out0p0s_s101_params.yaml
+-rw-r--r-- 1 root root   459 Dec  8 10:03 step_c2_pilot_hold_offb_drop0p95_s101_params.yaml
+-rw-r--r-- 1 root root   457 Dec  8 11:18 step_c3_degraded_coord_out0p0s_s101_params.yaml
+-rw-r--r-- 1 root root   461 Dec  8 11:20 step_c3_degraded_coord_out0p0s_s202_params.yaml
+-rw-r--r-- 1 root root   460 Dec  8 11:22 step_c3_degraded_coord_out0p0s_s303_params.yaml
+-rw-r--r-- 1 root root   461 Dec  8 11:25 step_c3_degraded_coord_out0p0s_s404_params.yaml
+-rw-r--r-- 1 root root   459 Dec  8 11:27 step_c3_degraded_coord_out0p0s_s505_params.yaml
+-rw-r--r-- 1 root root   459 Dec  8 11:29 step_c3_degraded_coord_out2p0s_s101_params.yaml
+-rw-r--r-- 1 root root   458 Dec  8 11:31 step_c3_degraded_coord_out2p0s_s202_params.yaml
+-rw-r--r-- 1 root root   458 Dec  8 11:34 step_c3_degraded_coord_out2p0s_s303_params.yaml
+-rw-r--r-- 1 root root   458 Dec  8 10:07 step_c3_hold_coord_out0p0s_s101_params.yaml
+-rw-r--r-- 1 root root   458 Dec  8 10:10 step_c3_hold_coord_out0p0s_s202_params.yaml
+-rw-r--r-- 1 root root   459 Dec  8 10:12 step_c3_hold_coord_out0p0s_s303_params.yaml
+-rw-r--r-- 1 root root   459 Dec  8 10:14 step_c3_hold_coord_out0p0s_s404_params.yaml
+-rw-r--r-- 1 root root   458 Dec  8 10:16 step_c3_hold_coord_out0p0s_s505_params.yaml
+-rw-r--r-- 1 root root   460 Dec  8 10:55 step_c3_hold_coord_out12p0s_s101_params.yaml
+-rw-r--r-- 1 root root   460 Dec  8 10:57 step_c3_hold_coord_out12p0s_s202_params.yaml
+-rw-r--r-- 1 root root   458 Dec  8 11:00 step_c3_hold_coord_out12p0s_s303_params.yaml
+-rw-r--r-- 1 root root   459 Dec  8 11:02 step_c3_hold_coord_out12p0s_s404_params.yaml
+-rw-r--r-- 1 root root   459 Dec  8 11:05 step_c3_hold_coord_out12p0s_s505_params.yaml
+-rw-r--r-- 1 root root   459 Dec  8 10:19 step_c3_hold_coord_out2p0s_s101_params.yaml
+-rw-r--r-- 1 root root   458 Dec  8 10:21 step_c3_hold_coord_out2p0s_s202_params.yaml
+-rw-r--r-- 1 root root   457 Dec  8 10:24 step_c3_hold_coord_out2p0s_s303_params.yaml
+-rw-r--r-- 1 root root   459 Dec  8 10:26 step_c3_hold_coord_out2p0s_s404_params.yaml
+-rw-r--r-- 1 root root   459 Dec  8 10:28 step_c3_hold_coord_out2p0s_s505_params.yaml
+-rw-r--r-- 1 root root   459 Dec  8 10:31 step_c3_hold_coord_out4p0s_s101_params.yaml
+-rw-r--r-- 1 root root   459 Dec  8 10:33 step_c3_hold_coord_out4p0s_s202_params.yaml
+-rw-r--r-- 1 root root   459 Dec  8 10:35 step_c3_hold_coord_out4p0s_s303_params.yaml
+-rw-r--r-- 1 root root   459 Dec  8 10:38 step_c3_hold_coord_out4p0s_s404_params.yaml
+-rw-r--r-- 1 root root   460 Dec  8 10:40 step_c3_hold_coord_out4p0s_s505_params.yaml
+-rw-r--r-- 1 root root   459 Dec  8 10:42 step_c3_hold_coord_out8p0s_s101_params.yaml
+-rw-r--r-- 1 root root   457 Dec  8 10:45 step_c3_hold_coord_out8p0s_s202_params.yaml
+-rw-r--r-- 1 root root   458 Dec  8 10:47 step_c3_hold_coord_out8p0s_s303_params.yaml
+-rw-r--r-- 1 root root   459 Dec  8 10:50 step_c3_hold_coord_out8p0s_s404_params.yaml
+-rw-r--r-- 1 root root   457 Dec  8 10:52 step_c3_hold_coord_out8p0s_s505_params.yaml
+=== clean_sim: OK ===
+
+>>> [ros2_nodes] source /opt/ros/humble/setup.bash && source /ros2_ws/install/setup.bash && python3 /swarmnet/scripts/fleet_hover_control.py calibrate --n-drones 5 --output /tmp/step_c3_degraded_coord_out2p0s_s404_params.yaml --port 17000 --settle 2.0 --timeout 240
+{
+  "calibrated_file": "/tmp/step_c3_degraded_coord_out2p0s_s404_params.yaml",
+  "vehicles": {
+    "1": {
+      "gt_world_enu": [
+        -2.0,
+        -1.0,
+        -0.013000186828092702
+      ],
+      "mavros_local": [
+        0.02145586907863617,
+        0.004798229783773422,
+        -0.049914389848709106
+      ],
+      "local_origin_world_enu": [
+        -2.021455869078636,
+        -1.0047982297837734,
+        0.036914203020616404
+      ]
+    },
+    "2": {
+      "gt_world_enu": [
+        6.751572183492301e-19,
+        -1.0,
+        -0.013000186828092702
+      ],
+      "mavros_local": [
+        -0.030208386480808258,
+        -0.02207607962191105,
+        0.003395184874534607
+      ],
+      "local_origin_world_enu": [
+        0.030208386480808258,
+        -0.977923920378089,
+        -0.01639537170262731
+      ]
+    },
+    "3": {
+      "gt_world_enu": [
+        2.0,
+        -1.0,
+        -0.013000186828092702
+      ],
+      "mavros_local": [
+        -0.0164467953145504,
+        -0.037665579468011856,
+        -0.0616271048784256
+      ],
+      "local_origin_world_enu": [
+        2.0164467953145504,
+        -0.9623344205319881,
+        0.048626918050332896
+      ]
+    },
+    "4": {
+      "gt_world_enu": [
+        -1.0,
+        1.0,
+        -0.01300018682808457
+      ],
+      "mavros_local": [
+        -0.03507015109062195,
+        0.010579774156212807,
+        -0.010179698467254639
+      ],
+      "local_origin_world_enu": [
+        -0.964929848909378,
+        0.9894202258437872,
+        -0.0028204883608299314
+      ]
+    },
+    "5": {
+      "gt_world_enu": [
+        1.0,
+        1.0,
+        -0.014837421801394801
+      ],
+      "mavros_local": [
+        0.014123878441751003,
+        -0.02279154397547245,
+        0.012476950883865356
+      ],
+      "local_origin_world_enu": [
+        0.985876121558249,
+        1.0227915439754725,
+        -0.027314372685260158
+      ]
+    }
+  }
+}
+
+>>> [ros2_nodes] source /opt/ros/humble/setup.bash && source /ros2_ws/install/setup.bash && python3 /swarmnet/scripts/fleet_hover_control.py takeoff --n-drones 5 --tolerance 0.50 --hold-stable-s 2.0 --timeout 240 --stagger-altitude 1.5
+[takeoff-wait] ready_vehicles=0/5 ready_services=2/5
+[cmd] drone 1 OFFBOARD -> True
+[cmd] drone 1 ARM -> True
+[takeoff] d1:mode=AUTO.LOITER armed=False alt=-0.04m err=2.536m, d2:mode=AUTO.LOITER armed=False alt=-0.02m err=2.517m, d3:mode=AUTO.LOITER armed=False alt=-0.01m err=2.514m, d4:mode=AUTO.LOITER armed=False alt=-0.02m err=2.516m, d5:mode=AUTO.LOITER armed=False alt=-0.06m err=2.560m
+[takeoff] d1:mode=OFFBOARD armed=True alt=-0.03m err=2.533m, d2:mode=AUTO.LOITER armed=False alt=-0.02m err=2.516m, d3:mode=AUTO.LOITER armed=False alt=-0.02m err=2.521m, d4:mode=AUTO.LOITER armed=False alt=-0.01m err=2.510m, d5:mode=AUTO.LOITER armed=False alt=-0.04m err=2.538m
+[takeoff] d1:mode=OFFBOARD armed=True alt=0.86m err=1.637m, d2:mode=AUTO.LOITER armed=False alt=-0.01m err=2.510m, d3:mode=AUTO.LOITER armed=False alt=-0.03m err=2.527m, d4:mode=AUTO.LOITER armed=False alt=-0.01m err=2.509m, d5:mode=AUTO.LOITER armed=False alt=-0.03m err=2.533m
+[stagger] drone 1 (OFFBOARD, alt=1.54m) -> unlocking drone 2
+[cmd] drone 2 OFFBOARD -> True
+[cmd] drone 2 ARM -> True
+[takeoff] d1:mode=OFFBOARD armed=True alt=1.97m err=0.533m, d2:mode=OFFBOARD armed=True alt=-0.02m err=2.519m, d3:mode=AUTO.LOITER armed=False alt=-0.02m err=2.525m, d4:mode=AUTO.LOITER armed=False alt=0.00m err=2.496m, d5:mode=AUTO.LOITER armed=False alt=-0.05m err=2.549m
+[takeoff] d1:mode=OFFBOARD armed=True alt=2.31m err=0.194m, d2:mode=OFFBOARD armed=True alt=-0.04m err=2.537m, d3:mode=AUTO.LOITER armed=False alt=-0.02m err=2.519m, d4:mode=AUTO.LOITER armed=False alt=0.02m err=2.482m, d5:mode=AUTO.LOITER armed=False alt=-0.07m err=2.568m
+[stagger] drone 2 (OFFBOARD, alt=1.51m) -> unlocking drone 3
+[takeoff] d1:mode=OFFBOARD armed=True alt=2.44m err=0.064m, d2:mode=OFFBOARD armed=True alt=1.56m err=0.939m, d3:mode=AUTO.LOITER armed=False alt=-0.01m err=2.507m, d4:mode=AUTO.LOITER armed=False alt=0.02m err=2.484m, d5:mode=AUTO.LOITER armed=False alt=-0.09m err=2.589m
+[cmd] drone 3 OFFBOARD -> True
+[cmd] drone 3 ARM -> True
