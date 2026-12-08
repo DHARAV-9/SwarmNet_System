@@ -26,7 +26,6 @@
 ### 2.1 Steady Hover & Formation Transitions (`grid -> v -> circle` at `N=5`)
 
 | Scenario / Phase | `N` | Duration (s) | RTF | `truth_error` RMS (m) | `p95` (m) | `max` (m) | `min_separation_m` (m) | Stale Samples | Evidence |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
 | **60 s Calm Hover (`N=2`, Step 6)** | 2 | 59.90 | 1.0001 | 0.0496 | 0.0728 | 0.1136 | 1.8880 | 0 | [`step6_n2_hover_summary.json`](../swarmnet_v2/logs/evidence/step6_n2_hover_summary.json) |
 | **60 s Calm Hover (`N=5`, Step D)** | 5 | 59.90 | 0.9987 | 0.0397 | 0.0634 | 0.1685 | 1.9029 | 0 | [`step_d_n5_summary.json`](../swarmnet_v2/logs/evidence/step_d_n5_summary.json) |
 | **Transitions Overall (`grid -> v -> circle`)** | 5 | 39.90 | 0.9990 | 0.2767 | 0.4737 | 1.9220 | 1.5917 | 0 | [`part1_step1_n5_summary.json`](../swarmnet_v2/logs/evidence/part1_step1_n5_summary.json) |
