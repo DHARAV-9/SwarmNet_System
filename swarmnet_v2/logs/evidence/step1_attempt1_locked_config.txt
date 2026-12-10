@@ -1,0 +1,122 @@
+UTC: 2026-12-10T07:30:57.439984+00:00
+CWD: /Users/dharavbhatt/swaram_net/swarmnet_v2
+COMMAND: docker compose --env-file /Users/dharavbhatt/swaram_net/swarmnet_v2/.env.lock config
+
+name: swarmnet-v2
+services:
+  px4_sitl:
+    cpus: 6.5
+    command:
+      - sleep
+      - infinity
+    container_name: swarmnet_px4
+    environment:
+      HEADLESS: "1"
+      PX4_DIR: /opt/PX4-Autopilot
+      PYTHONPATH: /swarmnet/master
+      QGC_HOST: host.docker.internal
+      QGC_PORT: "14550"
+    extra_hosts:
+      - host.docker.internal=host-gateway
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - test -x /opt/PX4-Autopilot/build/px4_sitl_default/bin/px4 && getent hosts host.docker.internal
+      timeout: 5s
+      interval: 10s
+      retries: 3
+    image: sha256:1e9b6a35f484b39783cc3ec633dd7a6ce8eb1aa9542e6c00e76e372474deb9c2
+    init: true
+    mem_limit: "2147483648"
+    networks:
+      swarm_net: null
+    platform: linux/arm64
+    pull_policy: never
+    volumes:
+      - type: bind
+        source: /Users/dharavbhatt/swaram_net/swarmnet_v2/px4_config
+        target: /px4_config
+        read_only: true
+        bind:
+          create_host_path: true
+      - type: bind
+        source: /Users/dharavbhatt/swaram_net/swarmnet_v2/swarmnet_ros2/swarmnet_master
+        target: /swarmnet/master
+        read_only: true
+        bind:
+          create_host_path: true
+      - type: bind
+        source: /Users/dharavbhatt/swaram_net/swarmnet_v2/scripts
+        target: /swarmnet/scripts
+        read_only: true
+        bind:
+          create_host_path: true
+      - type: bind
+        source: /Users/dharavbhatt/swaram_net/swarmnet_v2/logs/evidence
+        target: /evidence
+        bind:
+          create_host_path: true
+      - type: bind
+        source: /Users/dharavbhatt/swaram_net/swarmnet_v2/logs/px4
+        target: /var/log/swarmnet/px4
+        bind:
+          create_host_path: true
+    working_dir: /opt/PX4-Autopilot
+  ros2_nodes:
+    cpus: 3
+    command:
+      - sleep
+      - infinity
+    container_name: swarmnet_ros2
+    environment:
+      CYCLONEDDS_URI: file:///ros2_ws/src/swarmnet/config/cyclone_config.xml
+      RMW_IMPLEMENTATION: rmw_cyclonedds_cpp
+      ROS_DOMAIN_ID: "0"
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - . /opt/ros/humble/setup.sh && python3 -c 'import rclpy'
+      timeout: 5s
+      interval: 10s
+      retries: 3
+    image: sha256:0b73cf12c1433d1cabd6e0d12745c43378d5040ba15021d00cb289f5dc7fd53d
+    init: true
+    mem_limit: "3221225472"
+    networks:
+      swarm_net: null
+    platform: linux/arm64
+    pull_policy: never
+    volumes:
+      - type: bind
+        source: /Users/dharavbhatt/swaram_net/swarmnet_v2/swarmnet_ros2
+        target: /ros2_ws/src/swarmnet
+        bind:
+          create_host_path: true
+      - type: bind
+        source: /Users/dharavbhatt/swaram_net/swarmnet_v2/logs/ros2
+        target: /ros2_ws/logs
+        bind:
+          create_host_path: true
+      - type: bind
+        source: /Users/dharavbhatt/swaram_net/swarmnet_v2/config
+        target: /ros2_ws/src/swarmnet/config
+        read_only: true
+        bind:
+          create_host_path: true
+      - type: bind
+        source: /Users/dharavbhatt/swaram_net/swarmnet_v2/scripts
+        target: /swarmnet/scripts
+        read_only: true
+        bind:
+          create_host_path: true
+      - type: bind
+        source: /Users/dharavbhatt/swaram_net/swarmnet_v2/logs/evidence
+        target: /evidence
+        bind:
+          create_host_path: true
+networks:
+  swarm_net:
+    name: swarmnet-v2_swarm_net
+    driver: bridge
+
+EXIT_STATUS: 0

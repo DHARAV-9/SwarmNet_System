@@ -1,0 +1,9 @@
+UTC: 2026-12-10T07:31:08.632758+00:00
+CWD: /Users/dharavbhatt/swaram_net/swarmnet_v2
+COMMAND: docker compose --env-file /Users/dharavbhatt/swaram_net/swarmnet_v2/.env.lock ps
+
+NAME            IMAGE                                                                     COMMAND                  SERVICE      CREATED          STATUS                    PORTS
+swarmnet_px4    sha256:1e9b6a35f484b39783cc3ec633dd7a6ce8eb1aa9542e6c00e76e372474deb9c2   "sleep infinity"         px4_sitl     11 seconds ago   Up 10 seconds (healthy)   
+swarmnet_ros2   sha256:0b73cf12c1433d1cabd6e0d12745c43378d5040ba15021d00cb289f5dc7fd53d   "/ros_entrypoint.sh …"   ros2_nodes   11 seconds ago   Up 10 seconds (healthy)   
+
+EXIT_STATUS: 0

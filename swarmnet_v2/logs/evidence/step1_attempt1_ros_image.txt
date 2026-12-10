@@ -1,0 +1,96 @@
+UTC: 2026-12-10T07:30:57.389676+00:00
+CWD: /Users/dharavbhatt/swaram_net/swarmnet_v2
+COMMAND: docker image inspect swarmnet/ros2-nodes:humble-arm64
+
+[
+    {
+        "Id": "sha256:0b73cf12c1433d1cabd6e0d12745c43378d5040ba15021d00cb289f5dc7fd53d",
+        "RepoTags": [
+            "swarmnet/ros2-nodes:humble-arm64"
+        ],
+        "RepoDigests": [
+            "swarmnet/ros2-nodes@sha256:0b73cf12c1433d1cabd6e0d12745c43378d5040ba15021d00cb289f5dc7fd53d"
+        ],
+        "Parent": "",
+        "Comment": "buildkit.dockerfile.v0",
+        "Created": "2026-12-07T09:41:56.870768339Z",
+        "DockerVersion": "",
+        "Author": "",
+        "Config": {
+            "Hostname": "",
+            "Domainname": "",
+            "User": "",
+            "AttachStdin": false,
+            "AttachStdout": false,
+            "AttachStderr": false,
+            "Tty": false,
+            "OpenStdin": false,
+            "StdinOnce": false,
+            "Env": [
+                "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
+                "LANG=C.UTF-8",
+                "LC_ALL=C.UTF-8",
+                "ROS_DISTRO=humble"
+            ],
+            "Cmd": [
+                "bash"
+            ],
+            "Image": "",
+            "Volumes": null,
+            "WorkingDir": "/ros2_ws",
+            "Entrypoint": [
+                "/ros_entrypoint.sh"
+            ],
+            "OnBuild": null,
+            "Labels": {
+                "com.docker.compose.project": "swarmnet-v2",
+                "com.docker.compose.service": "ros2_nodes",
+                "com.docker.compose.version": "2.35.1",
+                "org.opencontainers.image.version": "22.04"
+            },
+            "Shell": [
+                "/bin/bash",
+                "-c"
+            ]
+        },
+        "Architecture": "arm64",
+        "Os": "linux",
+        "Size": 637925555,
+        "GraphDriver": {
+            "Data": null,
+            "Name": "overlayfs"
+        },
+        "RootFS": {
+            "Type": "layers",
+            "Layers": [
+                "sha256:28453be5ba7182cf839572413996637dd1ffa0fe02db825a6098dd22cf128352",
+                "sha256:67954a7c57434ea5ef215d406b53355ce5883aca2b975b2600f87cb848850b95",
+                "sha256:cc55872d442e697507f49943e8c8cd91cbccea249632cd659d56439d712f2137",
+                "sha256:cc2f3d112596f49f6ebe598b52e031840dab675168a3dc3dacfa13ed6fbd3506",
+                "sha256:4c007712b9645cc9dd5f1bd6a6a2b634d5b80c5d34b9bb5ab65dde1b0c9deb12",
+                "sha256:0f392e41af3b900cd6b5963e136ede592b24bd617a049a854e818e5bdbf8d256",
+                "sha256:50d6bdef19e4534ef4541e3a1c2610a030f00848eb1508c03f31ba510c6566f2",
+                "sha256:671fe482499907d257feb145413a5bfd03ecc0a1db8c343470cb94993baf91f8",
+                "sha256:392d885ec6bfe60acc560a6fbd4409b15ac06e724db7e78e24ebde5ad2369ffc",
+                "sha256:5f081ced599919187f30cfb88b96cba038eef1b1c238836295d50ac780521207",
+                "sha256:3b80aef615e54d662acfc728ac578b3d4542245b192cff9a68cf40f24358e158",
+                "sha256:96c6ade3af0439ef89ba9dc45a96be31e865353e1995a0b6b1f1a3db9b695702",
+                "sha256:5f70bf18a086007016e948b04aed3b82103a36bea41755b6cddfaf10ace3c6ef",
+                "sha256:6ffa4847e5d81ec4c27dbe517882e6ca2e906988866f5b5b4d301c508836573a",
+                "sha256:039f63c4ca894fe7532308013201823552c416fd8c50180549aec58f436ab3a2",
+                "sha256:e9af1170235d93e04c96bf197e469ca0d6209c64f8b9ba78045ea78948d81b90",
+                "sha256:b141963dce9df239608b1650083c0eaf43ab4031fce8e85d9989a5f8c45dbca5"
+            ]
+        },
+        "Metadata": {
+            "LastTagTime": "2026-12-10T07:30:57.129767053Z"
+        },
+        "Descriptor": {
+            "mediaType": "application/vnd.oci.image.index.v1+json",
+            "digest": "sha256:0b73cf12c1433d1cabd6e0d12745c43378d5040ba15021d00cb289f5dc7fd53d",
+            "size": 856
+        }
+    }
+]
+
+EXIT_STATUS: 0
