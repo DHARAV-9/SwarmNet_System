@@ -1,0 +1,367 @@
+{
+  "n": 10,
+  "physically_hovered": 10,
+  "healthy_pose_comms_streams": 10,
+  "healthy_all_subsystems_streams": 8,
+  "px4_battery_unhealthy_count": 2,
+  "px4_failsafe_count": 2,
+  "timings_s": {
+    "boot_and_calibrate_s": 118.649,
+    "takeoff_s": 82.877,
+    "total_run_s": 277.437
+  },
+  "gt_hover_by_drone": {
+    "1": {
+      "samples": 600,
+      "mean_gt_z_m": 2.587,
+      "min_gt_z_m": 2.546,
+      "hovered_near_target": true
+    },
+    "2": {
+      "samples": 600,
+      "mean_gt_z_m": 2.563,
+      "min_gt_z_m": 2.516,
+      "hovered_near_target": true
+    },
+    "3": {
+      "samples": 600,
+      "mean_gt_z_m": 2.51,
+      "min_gt_z_m": 2.424,
+      "hovered_near_target": true
+    },
+    "4": {
+      "samples": 600,
+      "mean_gt_z_m": 2.514,
+      "min_gt_z_m": 2.48,
+      "hovered_near_target": true
+    },
+    "5": {
+      "samples": 600,
+      "mean_gt_z_m": 2.529,
+      "min_gt_z_m": 2.475,
+      "hovered_near_target": true
+    },
+    "6": {
+      "samples": 600,
+      "mean_gt_z_m": 2.487,
+      "min_gt_z_m": 2.365,
+      "hovered_near_target": true
+    },
+    "7": {
+      "samples": 600,
+      "mean_gt_z_m": 2.502,
+      "min_gt_z_m": 2.418,
+      "hovered_near_target": true
+    },
+    "8": {
+      "samples": 600,
+      "mean_gt_z_m": 2.53,
+      "min_gt_z_m": 2.429,
+      "hovered_near_target": true
+    },
+    "9": {
+      "samples": 600,
+      "mean_gt_z_m": 2.498,
+      "min_gt_z_m": 2.442,
+      "hovered_near_target": true
+    },
+    "10": {
+      "samples": 600,
+      "mean_gt_z_m": 2.508,
+      "min_gt_z_m": 2.324,
+      "hovered_near_target": true
+    }
+  },
+  "flight": {
+    "sample_count": 6000,
+    "tick_count": 600,
+    "n_drones": 10,
+    "duration_wall_s": 59.8996000289917,
+    "duration_sim_s": 59.636000000000024,
+    "real_time_factor": 0.9955993023515334,
+    "mean_gz_rtf": 0.9813107360363356,
+    "min_separation_m": 1.9014955482360174,
+    "stale_samples": 2,
+    "battery_invalid_samples": 1202,
+    "battery_freeze_samples": 1200,
+    "battery_freeze_drones": [
+      2,
+      3
+    ],
+    "truth_error": {
+      "count": 6000,
+      "rms_m": 0.06398380313284546,
+      "p95_m": 0.10493767630339727,
+      "max_m": 0.17896010492015224
+    },
+    "est_error": {
+      "count": 5998,
+      "rms_m": 0.024115304210660854,
+      "p95_m": 0.0386486682691667,
+      "max_m": 0.0754706672572234
+    },
+    "estimator_error": {
+      "count": 5998,
+      "rms_m": 0.05278654563561005,
+      "p95_m": 0.08815294739607422,
+      "max_m": 0.13033193205153035
+    },
+    "per_drone": {
+      "1": {
+        "truth_error": {
+          "count": 600,
+          "rms_m": 0.09989684202985112,
+          "p95_m": 0.12725018762371867,
+          "max_m": 0.14055318086704566
+        },
+        "est_error": {
+          "count": 600,
+          "rms_m": 0.024628715089541807,
+          "p95_m": 0.03605459943035569,
+          "max_m": 0.03868410746415622
+        },
+        "estimator_error": {
+          "count": 600,
+          "rms_m": 0.0831104218588231,
+          "p95_m": 0.10462556762666324,
+          "max_m": 0.12347492267263664
+        },
+        "stale_samples": 0,
+        "battery_invalid_samples": 0,
+        "battery_freeze_samples": 0
+      },
+      "2": {
+        "truth_error": {
+          "count": 600,
+          "rms_m": 0.07883824285937553,
+          "p95_m": 0.1077070375250247,
+          "max_m": 0.13923858145519546
+        },
+        "est_error": {
+          "count": 600,
+          "rms_m": 0.022485354479709174,
+          "p95_m": 0.03722748298599837,
+          "max_m": 0.04761820564159999
+        },
+        "estimator_error": {
+          "count": 600,
+          "rms_m": 0.07107640004987577,
+          "p95_m": 0.10890189700446694,
+          "max_m": 0.13033193205153035
+        },
+        "stale_samples": 0,
+        "battery_invalid_samples": 600,
+        "battery_freeze_samples": 600
+      },
+      "3": {
+        "truth_error": {
+          "count": 600,
+          "rms_m": 0.057963993163750616,
+          "p95_m": 0.08551836358529534,
+          "max_m": 0.10152147851924499
+        },
+        "est_error": {
+          "count": 600,
+          "rms_m": 0.023478349831210235,
+          "p95_m": 0.03948251327546529,
+          "max_m": 0.06195401962805549
+        },
+        "estimator_error": {
+          "count": 600,
+          "rms_m": 0.0493023869239024,
+          "p95_m": 0.07410667799505886,
+          "max_m": 0.0799424235775078
+        },
+        "stale_samples": 0,
+        "battery_invalid_samples": 600,
+        "battery_freeze_samples": 600
+      },
+      "4": {
+        "truth_error": {
+          "count": 600,
+          "rms_m": 0.0442601838652484,
+          "p95_m": 0.07140477268386852,
+          "max_m": 0.07636449472036622
+        },
+        "est_error": {
+          "count": 600,
+          "rms_m": 0.02142692075985383,
+          "p95_m": 0.037228758792534726,
+          "max_m": 0.04675324714054152
+        },
+        "estimator_error": {
+          "count": 600,
+          "rms_m": 0.03360804236021402,
+          "p95_m": 0.05017599260863738,
+          "max_m": 0.05816547130289162
+        },
+        "stale_samples": 0,
+        "battery_invalid_samples": 0,
+        "battery_freeze_samples": 0
+      },
+      "5": {
+        "truth_error": {
+          "count": 600,
+          "rms_m": 0.051993725330775085,
+          "p95_m": 0.08133926657290885,
+          "max_m": 0.08922927084641728
+        },
+        "est_error": {
+          "count": 600,
+          "rms_m": 0.023891272069233655,
+          "p95_m": 0.03537308331544784,
+          "max_m": 0.0418827016367577
+        },
+        "estimator_error": {
+          "count": 600,
+          "rms_m": 0.039568155397068955,
+          "p95_m": 0.06290940723821159,
+          "max_m": 0.07182434352294959
+        },
+        "stale_samples": 0,
+        "battery_invalid_samples": 0,
+        "battery_freeze_samples": 0
+      },
+      "6": {
+        "truth_error": {
+          "count": 600,
+          "rms_m": 0.05765407804644994,
+          "p95_m": 0.09012785111842232,
+          "max_m": 0.13709793065893558
+        },
+        "est_error": {
+          "count": 599,
+          "rms_m": 0.02434650526301731,
+          "p95_m": 0.04188560191028936,
+          "max_m": 0.05091761615868079
+        },
+        "estimator_error": {
+          "count": 599,
+          "rms_m": 0.05375331343387654,
+          "p95_m": 0.07948786957182401,
+          "max_m": 0.0926078344041158
+        },
+        "stale_samples": 1,
+        "battery_invalid_samples": 1,
+        "battery_freeze_samples": 0
+      },
+      "7": {
+        "truth_error": {
+          "count": 600,
+          "rms_m": 0.051267195453609256,
+          "p95_m": 0.07174191427997005,
+          "max_m": 0.08456004243130476
+        },
+        "est_error": {
+          "count": 600,
+          "rms_m": 0.02360307546956028,
+          "p95_m": 0.03841290286875687,
+          "max_m": 0.05544241355456905
+        },
+        "estimator_error": {
+          "count": 600,
+          "rms_m": 0.04268247202355786,
+          "p95_m": 0.05853598143344697,
+          "max_m": 0.06369572468578352
+        },
+        "stale_samples": 0,
+        "battery_invalid_samples": 0,
+        "battery_freeze_samples": 0
+      },
+      "8": {
+        "truth_error": {
+          "count": 600,
+          "rms_m": 0.0625958696858346,
+          "p95_m": 0.09300425436109663,
+          "max_m": 0.10563141373803572
+        },
+        "est_error": {
+          "count": 600,
+          "rms_m": 0.02606682210719266,
+          "p95_m": 0.04047160230825055,
+          "max_m": 0.0510214996244426
+        },
+        "estimator_error": {
+          "count": 600,
+          "rms_m": 0.04785857669294611,
+          "p95_m": 0.07293333251506091,
+          "max_m": 0.07929820490287642
+        },
+        "stale_samples": 0,
+        "battery_invalid_samples": 0,
+        "battery_freeze_samples": 0
+      },
+      "9": {
+        "truth_error": {
+          "count": 600,
+          "rms_m": 0.04324659664485106,
+          "p95_m": 0.07493684058617765,
+          "max_m": 0.09030873528031093
+        },
+        "est_error": {
+          "count": 600,
+          "rms_m": 0.022009258571121255,
+          "p95_m": 0.03644732848787116,
+          "max_m": 0.05014830126911737
+        },
+        "estimator_error": {
+          "count": 600,
+          "rms_m": 0.032061554360671714,
+          "p95_m": 0.05530045032939276,
+          "max_m": 0.06553618108368883
+        },
+        "stale_samples": 0,
+        "battery_invalid_samples": 0,
+        "battery_freeze_samples": 0
+      },
+      "10": {
+        "truth_error": {
+          "count": 600,
+          "rms_m": 0.07057944550319269,
+          "p95_m": 0.15443026447431252,
+          "max_m": 0.17896010492015224
+        },
+        "est_error": {
+          "count": 599,
+          "rms_m": 0.028439915282961338,
+          "p95_m": 0.06300549014128738,
+          "max_m": 0.0754706672572234
+        },
+        "estimator_error": {
+          "count": 599,
+          "rms_m": 0.052437047642416426,
+          "p95_m": 0.09392104850154522,
+          "max_m": 0.11773985976510248
+        },
+        "stale_samples": 1,
+        "battery_invalid_samples": 1,
+        "battery_freeze_samples": 0
+      }
+    }
+  },
+  "resources": {
+    "ticks": 30,
+    "peak_total_ram_gib": 2.6077421866357327,
+    "mean_total_ram_gib": 2.6043277334421875,
+    "peak_total_cpu_pct": 703.64,
+    "mean_total_cpu_pct": 678.2969999999999,
+    "containers": {
+      "swarmnet_px4": {
+        "samples": 30,
+        "cpu_mean_pct": 376.40966666666657,
+        "cpu_peak_pct": 388.11,
+        "mem_mean_mib": 368.73666623433434,
+        "mem_peak_mib": 369.5,
+        "mem_limit_gib": 2.0
+      },
+      "swarmnet_ros2": {
+        "samples": 30,
+        "cpu_mean_pct": 301.8873333333333,
+        "cpu_peak_pct": 323.51,
+        "mem_mean_mib": 2298.0949328104657,
+        "mem_peak_mib": 2300.92799949646,
+        "mem_limit_gib": 3.0
+      }
+    }
+  }
+}
