@@ -1,0 +1,47 @@
+UTC: 2026-12-10T06:53:34.637798+00:00
+CWD: /Users/dharavbhatt/swaram_net
+COMMAND: /Users/dharavbhatt/swaram_net/venv/bin/python /Users/dharavbhatt/swaram_net/swarmnet_v2/scripts/step7_scale_run.py --n 2 --grid-width 5 --spacing 2.0 --altitude 2.5 --duration 60 --budget-gb 7.65 --startup-timeout 300 --takeoff-timeout 300 --stagger-altitude 1.5 --allow-partial --post-stagger-timeout 45.0 --prefix step_d_v_r1_n2 --combined-output /Users/dharavbhatt/swaram_net/swarmnet_v2/logs/evidence/step_d_v_r1_n2_combined.json
+
+
+>>> [ros2_nodes] source /opt/ros/humble/setup.bash && source /ros2_ws/install/setup.bash && python3 /swarmnet/scripts/fleet_hover_control.py calibrate --n-drones 2 --output /tmp/step7_n2_params.yaml --port 17000 --settle 2.0 --timeout 300.0
+{
+  "calibrated_file": "/tmp/step7_n2_params.yaml",
+  "vehicles": {
+    "1": {
+      "gt_world_enu": [
+        -1.0,
+        9.662934333840418e-18,
+        -0.013000186828092702
+      ],
+      "mavros_local": [
+        -0.009805750101804733,
+        0.05535129830241203,
+        -0.021452605724334717
+      ],
+      "local_origin_world_enu": [
+        -0.9901942498981953,
+        -0.055351298302412026,
+        0.008452418896242014
+      ]
+    },
+    "2": {
+      "gt_world_enu": [
+        1.0,
+        3.761182456700045e-18,
+        -0.015181356851539651
+      ],
+      "mavros_local": [
+        0.007696604356169701,
+        0.01335190236568451,
+        0.02070578932762146
+      ],
+      "local_origin_world_enu": [
+        0.9923033956438303,
+        -0.013351902365684506,
+        -0.03588714617916111
+      ]
+    }
+  }
+}
+
+>>> [ros2_nodes] source /opt/ros/humble/setup.bash && source /ros2_ws/install/setup.bash && python3 /swarmnet/scripts/fleet_hover_control.py takeoff --n-drones 2 --tolerance 0.55 --hold-stable-s 2.0 --timeout 300.0 --stagger-altitude 1.5 --post-stagger-timeout 45.0 --allow-partial

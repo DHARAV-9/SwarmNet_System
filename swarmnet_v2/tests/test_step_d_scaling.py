@@ -174,3 +174,31 @@ def test_run_single_scale_point_reuses_existing_artifacts(tmp_path: Path, monkey
     assert rec["n"] == 1
     assert rec["all_telemetry_healthy"] is True
     assert rec["steady_stale_samples"] == 0
+
+
+def test_summarize_repeated_sweep_computes_variance_across_n_repeats(tmp_path: Path) -> None:
+    records = []
+    for rep, rtf_delta in enumerate((0.0, 0.002, -0.002), start=1):
+        for n, freezes, ram in [(5, [], 1.05 + rep * 0.01), (10, [7] if rep != 2 else [], 2.64 + rep * 0.02)]:
+            csv_path = tmp_path / f"r{rep}_n{n}.csv"
+            _write_metrics_csv(csv_path, [{"elapsed_wall_s": "2.0", "drone_id": "1", "alive": "True", "comms_healthy": "True"}])
+            log_path = tmp_path / f"r{rep}_n{n}.txt"
+            log_path.write_text("Preflight Fail: Battery unhealthy\n" if freezes else "HOVER_READY\n", encoding="utf-8")
+            rec = sweep.build_point_record(
+                n=n,
+                clean_rc=0,
+                run_rc=0,
+                combined=_sample_combined(n, rtf=0.99 + rtf_delta, ram_gib=ram, battery_freezes=freezes),
+                metrics_csv=csv_path,
+                run_log=log_path,
+            )
+            records.append(rec)
+
+    summary = sweep.summarize_repeated_sweep(records)
+    assert summary["largest_n_all_telemetry_healthy_all_repeats"] == 5
+    assert summary["largest_n_pose_comms_healthy_all_repeats"] == 10
+    assert summary["what_broke_next"]["n"] == 10
+    n10 = [entry for entry in summary["per_n"] if entry["n"] == 10][0]
+    assert n10["repeats"] == 3
+    assert n10["all_telemetry_healthy_count"] == 1
+    assert n10["stats"]["peak_total_ram_gib"]["std"] > 0.0

@@ -14,6 +14,10 @@ import subprocess
 import sys
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(REPO_ROOT / "swarmnet_ros2" / "swarmnet_metrics"))
+
+from swarmnet_metrics.step_c_eval import summarize_scalar_series
+
 EVIDENCE_DIR = REPO_ROOT / "logs" / "evidence"
 CLEAN_SIM_SCRIPT = REPO_ROOT / "scripts" / "clean_sim.sh"
 CAPTURE_SCRIPT = REPO_ROOT / "scripts" / "capture_evidence.py"
@@ -296,10 +300,98 @@ def run_single_scale_point(
     )
 
 
+SCALING_METRICS = (
+    "real_time_factor",
+    "mean_gz_rtf",
+    "peak_total_ram_gib",
+    "mean_total_ram_gib",
+    "px4_mem_peak_mib",
+    "ros2_mem_peak_mib",
+    "peak_total_cpu_pct",
+    "mean_total_cpu_pct",
+    "px4_cpu_mean_pct",
+    "ros2_cpu_mean_pct",
+    "ros2_cpu_peak_pct",
+    "startup_failure_count",
+    "stale_samples_raw",
+    "steady_stale_samples",
+    "battery_freeze_samples",
+    "truth_error_rms_m",
+    "truth_error_p95_m",
+    "truth_error_max_m",
+    "min_separation_m",
+    "px4_battery_unhealthy_lines",
+)
+
+
+def summarize_repeated_sweep(records: list[dict]) -> dict:
+    """Aggregate repeated Step D runs by fleet size N with mean, std, min, max, and p95."""
+    by_n: dict[int, list[dict]] = {}
+    for rec in records:
+        by_n.setdefault(int(rec["n"]), []).append(rec)
+
+    per_n: list[dict] = []
+    largest_all_healthy_all_repeats = 0
+    largest_pose_comms_all_repeats = 0
+    what_broke_next = None
+
+    for n, items in sorted(by_n.items()):
+        stats = {metric: summarize_scalar_series(item.get(metric) for item in items) for metric in SCALING_METRICS}
+        stats["boot_and_calibrate_s"] = summarize_scalar_series(
+            item.get("timings_s", {}).get("boot_and_calibrate_s") for item in items
+        )
+        stats["takeoff_s"] = summarize_scalar_series(
+            item.get("timings_s", {}).get("takeoff_s") for item in items
+        )
+        all_healthy_cnt = sum(1 for item in items if item.get("all_telemetry_healthy"))
+        pose_ok_cnt = sum(1 for item in items if item.get("pose_comms_all_healthy"))
+        startup_fail_cnt = sum(1 for item in items if item.get("startup_failed"))
+        freeze_sets = [list(item.get("battery_freeze_drones", [])) for item in items]
+
+        if all_healthy_cnt == len(items):
+            largest_all_healthy_all_repeats = n
+        elif what_broke_next is None:
+            what_broke_next = {
+                "n": n,
+                "all_telemetry_healthy_runs": f"{all_healthy_cnt}/{len(items)}",
+                "battery_freeze_drones_per_repeat": freeze_sets,
+                "battery_freeze_samples": stats["battery_freeze_samples"],
+                "ros2_cpu_mean_pct": stats["ros2_cpu_mean_pct"],
+                "ros2_cpu_peak_pct": stats["ros2_cpu_peak_pct"],
+                "peak_total_ram_gib": stats["peak_total_ram_gib"],
+                "real_time_factor": stats["real_time_factor"],
+            }
+        if pose_ok_cnt == len(items):
+            largest_pose_comms_all_repeats = n
+
+        per_n.append(
+            {
+                "n": n,
+                "repeats": len(items),
+                "all_telemetry_healthy_count": all_healthy_cnt,
+                "all_telemetry_healthy_rate": round(all_healthy_cnt / len(items), 4),
+                "pose_comms_all_healthy_count": pose_ok_cnt,
+                "startup_failed_runs": startup_fail_cnt,
+                "battery_freeze_drones_per_repeat": freeze_sets,
+                "stats": stats,
+            }
+        )
+
+    return {
+        "counts_tested": sorted(by_n),
+        "largest_n_all_telemetry_healthy_all_repeats": largest_all_healthy_all_repeats,
+        "largest_n_pose_comms_healthy_all_repeats": largest_pose_comms_all_repeats,
+        "what_broke_next": what_broke_next,
+        "per_n": per_n,
+        "runs": records,
+    }
+
+
 def main() -> int:
     """Execute the Step D scaling sweep and persist a consolidated JSON summary."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--counts", type=int, nargs="+", default=list(DEFAULT_COUNTS))
+    parser.add_argument("--repeats", type=int, default=1)
     parser.add_argument("--duration", type=float, default=60.0)
     parser.add_argument("--budget-gb", type=float, default=7.65)
     parser.add_argument("--prefix", default="step_d")
@@ -312,24 +404,39 @@ def main() -> int:
     args = parser.parse_args()
 
     records: list[dict] = []
-    for n in args.counts:
-        record = run_single_scale_point(
-            n,
-            duration=args.duration,
-            budget_gb=args.budget_gb,
-            prefix=args.prefix,
-            skip_existing=args.skip_existing,
-        )
-        records.append(record)
-        if record["startup_failed"]:
-            print(f"[step_d] N={n} hit startup/run failure; stopping sweep.", flush=True)
-            break
+    if args.repeats <= 1:
+        for n in args.counts:
+            record = run_single_scale_point(
+                n,
+                duration=args.duration,
+                budget_gb=args.budget_gb,
+                prefix=args.prefix,
+                skip_existing=args.skip_existing,
+            )
+            records.append(record)
+            if record["startup_failed"]:
+                print(f"[step_d] N={n} hit startup/run failure; stopping sweep.", flush=True)
+                break
+        summary = summarize_sweep(records)
+    else:
+        for rep in range(1, args.repeats + 1):
+            rep_prefix = f"{args.prefix}_r{rep}"
+            for n in args.counts:
+                record = run_single_scale_point(
+                    n,
+                    duration=args.duration,
+                    budget_gb=args.budget_gb,
+                    prefix=rep_prefix,
+                    skip_existing=args.skip_existing,
+                )
+                record["repeat"] = rep
+                records.append(record)
+        summary = summarize_repeated_sweep(records)
 
-    summary = summarize_sweep(records)
     args.summary_output.parent.mkdir(parents=True, exist_ok=True)
     args.summary_output.write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
     print("\n=== STEP D SCALING SUMMARY ===", flush=True)
-    print(json.dumps(summary, indent=2), flush=True)
+    print(json.dumps({k: v for k, v in summary.items() if k != "runs"}, indent=2), flush=True)
     return 0
 
 
