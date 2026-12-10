@@ -1,0 +1,6 @@
+UTC: 2026-12-10T06:58:20.404695+00:00
+CWD: /Users/dharavbhatt/swaram_net
+COMMAND: /Users/dharavbhatt/swaram_net/venv/bin/python /Users/dharavbhatt/swaram_net/swarmnet_v2/scripts/step7_scale_run.py --n 10 --grid-width 5 --spacing 2.0 --altitude 2.5 --duration 60 --budget-gb 7.65 --startup-timeout 300 --takeoff-timeout 300 --stagger-altitude 1.5 --allow-partial --post-stagger-timeout 45.0 --prefix step_d_v_r1_n10 --combined-output /Users/dharavbhatt/swaram_net/swarmnet_v2/logs/evidence/step_d_v_r1_n10_combined.json
+
+
+>>> [ros2_nodes] source /opt/ros/humble/setup.bash && source /ros2_ws/install/setup.bash && python3 /swarmnet/scripts/fleet_hover_control.py calibrate --n-drones 10 --output /tmp/step7_n10_params.yaml --port 17000 --settle 2.0 --timeout 300.0
