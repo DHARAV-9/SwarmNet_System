@@ -1,0 +1,364 @@
+{
+  "n": 10,
+  "physically_hovered": 10,
+  "healthy_pose_comms_streams": 10,
+  "healthy_all_subsystems_streams": 10,
+  "px4_battery_unhealthy_count": 0,
+  "px4_failsafe_count": 0,
+  "timings_s": {
+    "boot_and_calibrate_s": 123.614,
+    "takeoff_s": 77.414,
+    "total_run_s": 277.806
+  },
+  "gt_hover_by_drone": {
+    "1": {
+      "samples": 599,
+      "mean_gt_z_m": 2.516,
+      "min_gt_z_m": 2.446,
+      "hovered_near_target": true
+    },
+    "2": {
+      "samples": 599,
+      "mean_gt_z_m": 2.458,
+      "min_gt_z_m": 2.377,
+      "hovered_near_target": true
+    },
+    "3": {
+      "samples": 599,
+      "mean_gt_z_m": 2.491,
+      "min_gt_z_m": 2.414,
+      "hovered_near_target": true
+    },
+    "4": {
+      "samples": 599,
+      "mean_gt_z_m": 2.479,
+      "min_gt_z_m": 2.439,
+      "hovered_near_target": true
+    },
+    "5": {
+      "samples": 599,
+      "mean_gt_z_m": 2.469,
+      "min_gt_z_m": 2.341,
+      "hovered_near_target": true
+    },
+    "6": {
+      "samples": 599,
+      "mean_gt_z_m": 2.523,
+      "min_gt_z_m": 2.476,
+      "hovered_near_target": true
+    },
+    "7": {
+      "samples": 599,
+      "mean_gt_z_m": 2.518,
+      "min_gt_z_m": 2.433,
+      "hovered_near_target": true
+    },
+    "8": {
+      "samples": 599,
+      "mean_gt_z_m": 2.47,
+      "min_gt_z_m": 2.437,
+      "hovered_near_target": true
+    },
+    "9": {
+      "samples": 599,
+      "mean_gt_z_m": 2.49,
+      "min_gt_z_m": 2.46,
+      "hovered_near_target": true
+    },
+    "10": {
+      "samples": 599,
+      "mean_gt_z_m": 2.453,
+      "min_gt_z_m": 2.356,
+      "hovered_near_target": true
+    }
+  },
+  "flight": {
+    "sample_count": 5990,
+    "tick_count": 599,
+    "n_drones": 10,
+    "duration_wall_s": 59.80014443397522,
+    "duration_sim_s": 59.50399999999999,
+    "real_time_factor": 0.9950477639012695,
+    "mean_gz_rtf": 0.9744548827267391,
+    "min_separation_m": 1.8941525091869864,
+    "stale_samples": 1,
+    "battery_invalid_samples": 1,
+    "battery_freeze_samples": 0,
+    "battery_freeze_drones": [],
+    "truth_error": {
+      "count": 5980,
+      "rms_m": 0.05309497185143831,
+      "p95_m": 0.08260597076794218,
+      "max_m": 0.15880422515241793
+    },
+    "est_error": {
+      "count": 5980,
+      "rms_m": 0.02317825074982169,
+      "p95_m": 0.03791839982868483,
+      "max_m": 0.08187887127422079
+    },
+    "estimator_error": {
+      "count": 5989,
+      "rms_m": 0.04642566232130244,
+      "p95_m": 0.07083691182373991,
+      "max_m": 0.11276111796742835
+    },
+    "per_drone": {
+      "1": {
+        "truth_error": {
+          "count": 598,
+          "rms_m": 0.0461323270265473,
+          "p95_m": 0.07443360822171491,
+          "max_m": 0.08401146499906759
+        },
+        "est_error": {
+          "count": 598,
+          "rms_m": 0.020647350121221746,
+          "p95_m": 0.03442240695720348,
+          "max_m": 0.04264194110521885
+        },
+        "estimator_error": {
+          "count": 599,
+          "rms_m": 0.03843910897883047,
+          "p95_m": 0.06008123627332204,
+          "max_m": 0.0644567298672829
+        },
+        "stale_samples": 0,
+        "battery_invalid_samples": 0,
+        "battery_freeze_samples": 0
+      },
+      "2": {
+        "truth_error": {
+          "count": 598,
+          "rms_m": 0.059275604398416955,
+          "p95_m": 0.10007622482624562,
+          "max_m": 0.1249086211657442
+        },
+        "est_error": {
+          "count": 598,
+          "rms_m": 0.023017905947643108,
+          "p95_m": 0.034413858220375015,
+          "max_m": 0.0495054973287388
+        },
+        "estimator_error": {
+          "count": 599,
+          "rms_m": 0.05322429962276222,
+          "p95_m": 0.08199330410803672,
+          "max_m": 0.10792309804449898
+        },
+        "stale_samples": 0,
+        "battery_invalid_samples": 0,
+        "battery_freeze_samples": 0
+      },
+      "3": {
+        "truth_error": {
+          "count": 598,
+          "rms_m": 0.048517694005746646,
+          "p95_m": 0.07554766053516956,
+          "max_m": 0.08941310888864208
+        },
+        "est_error": {
+          "count": 598,
+          "rms_m": 0.02421747265115471,
+          "p95_m": 0.0378847849025086,
+          "max_m": 0.05209182564423693
+        },
+        "estimator_error": {
+          "count": 599,
+          "rms_m": 0.03832117006859258,
+          "p95_m": 0.05878256526162665,
+          "max_m": 0.08286038788273639
+        },
+        "stale_samples": 0,
+        "battery_invalid_samples": 0,
+        "battery_freeze_samples": 0
+      },
+      "4": {
+        "truth_error": {
+          "count": 598,
+          "rms_m": 0.04937517541873169,
+          "p95_m": 0.07571194597741156,
+          "max_m": 0.08519423840444262
+        },
+        "est_error": {
+          "count": 598,
+          "rms_m": 0.023872548549102375,
+          "p95_m": 0.03657697828407833,
+          "max_m": 0.04561155657334286
+        },
+        "estimator_error": {
+          "count": 598,
+          "rms_m": 0.04439699059960913,
+          "p95_m": 0.06401325624726663,
+          "max_m": 0.0806693001140242
+        },
+        "stale_samples": 1,
+        "battery_invalid_samples": 1,
+        "battery_freeze_samples": 0
+      },
+      "5": {
+        "truth_error": {
+          "count": 598,
+          "rms_m": 0.05903408933764366,
+          "p95_m": 0.13004743793120535,
+          "max_m": 0.15880422515241793
+        },
+        "est_error": {
+          "count": 598,
+          "rms_m": 0.024964060611122413,
+          "p95_m": 0.043615241014763856,
+          "max_m": 0.0567649443101397
+        },
+        "estimator_error": {
+          "count": 599,
+          "rms_m": 0.049906752064967856,
+          "p95_m": 0.09939844929700453,
+          "max_m": 0.11276111796742835
+        },
+        "stale_samples": 0,
+        "battery_invalid_samples": 0,
+        "battery_freeze_samples": 0
+      },
+      "6": {
+        "truth_error": {
+          "count": 598,
+          "rms_m": 0.054293044515373416,
+          "p95_m": 0.07934835399075212,
+          "max_m": 0.09193395351453679
+        },
+        "est_error": {
+          "count": 598,
+          "rms_m": 0.02282882542504965,
+          "p95_m": 0.03759248649443479,
+          "max_m": 0.04749492894333084
+        },
+        "estimator_error": {
+          "count": 599,
+          "rms_m": 0.04545871515708246,
+          "p95_m": 0.0642594343746805,
+          "max_m": 0.06974576895439004
+        },
+        "stale_samples": 0,
+        "battery_invalid_samples": 0,
+        "battery_freeze_samples": 0
+      },
+      "7": {
+        "truth_error": {
+          "count": 598,
+          "rms_m": 0.051455881707000446,
+          "p95_m": 0.07843892925428769,
+          "max_m": 0.09083644041735736
+        },
+        "est_error": {
+          "count": 598,
+          "rms_m": 0.02225495947715128,
+          "p95_m": 0.03539949990462157,
+          "max_m": 0.04522425309596352
+        },
+        "estimator_error": {
+          "count": 599,
+          "rms_m": 0.04026056599729015,
+          "p95_m": 0.06442079913149096,
+          "max_m": 0.07264731916389915
+        },
+        "stale_samples": 0,
+        "battery_invalid_samples": 0,
+        "battery_freeze_samples": 0
+      },
+      "8": {
+        "truth_error": {
+          "count": 598,
+          "rms_m": 0.04605664042913643,
+          "p95_m": 0.06670647276893665,
+          "max_m": 0.07502750907807657
+        },
+        "est_error": {
+          "count": 598,
+          "rms_m": 0.02349925091655904,
+          "p95_m": 0.03856051894174669,
+          "max_m": 0.04443997433145384
+        },
+        "estimator_error": {
+          "count": 599,
+          "rms_m": 0.050137441641321966,
+          "p95_m": 0.07023223950810699,
+          "max_m": 0.07405560766394391
+        },
+        "stale_samples": 0,
+        "battery_invalid_samples": 0,
+        "battery_freeze_samples": 0
+      },
+      "9": {
+        "truth_error": {
+          "count": 598,
+          "rms_m": 0.0486680867564429,
+          "p95_m": 0.07478750394184479,
+          "max_m": 0.09345222452922518
+        },
+        "est_error": {
+          "count": 598,
+          "rms_m": 0.020314300689127835,
+          "p95_m": 0.03315716084490027,
+          "max_m": 0.051744885672833425
+        },
+        "estimator_error": {
+          "count": 599,
+          "rms_m": 0.04202997657196366,
+          "p95_m": 0.06529667707134652,
+          "max_m": 0.07665122042398367
+        },
+        "stale_samples": 0,
+        "battery_invalid_samples": 0,
+        "battery_freeze_samples": 0
+      },
+      "10": {
+        "truth_error": {
+          "count": 598,
+          "rms_m": 0.06470574905704377,
+          "p95_m": 0.08824995124226309,
+          "max_m": 0.14402834747982965
+        },
+        "est_error": {
+          "count": 598,
+          "rms_m": 0.025598106203272797,
+          "p95_m": 0.04358177235124989,
+          "max_m": 0.08187887127422079
+        },
+        "estimator_error": {
+          "count": 599,
+          "rms_m": 0.05783375969845046,
+          "p95_m": 0.07676109030152196,
+          "max_m": 0.08835524766635955
+        },
+        "stale_samples": 0,
+        "battery_invalid_samples": 0,
+        "battery_freeze_samples": 0
+      }
+    }
+  },
+  "resources": {
+    "ticks": 30,
+    "peak_total_ram_gib": 2.6334492173045874,
+    "mean_total_ram_gib": 2.6313406242678563,
+    "peak_total_cpu_pct": 704.05,
+    "mean_total_cpu_pct": 679.0763333333337,
+    "containers": {
+      "swarmnet_px4": {
+        "samples": 30,
+        "cpu_mean_pct": 377.5079999999999,
+        "cpu_peak_pct": 389.72,
+        "mem_mean_mib": 368.6133329709371,
+        "mem_peak_mib": 369.5,
+        "mem_limit_gib": 2.0
+      },
+      "swarmnet_ros2": {
+        "samples": 30,
+        "cpu_mean_pct": 301.5683333333333,
+        "cpu_peak_pct": 315.23,
+        "mem_mean_mib": 2325.8794662793475,
+        "mem_peak_mib": 2327.551999092102,
+        "mem_limit_gib": 3.0
+      }
+    }
+  }
+}
