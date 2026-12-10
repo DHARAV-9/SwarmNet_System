@@ -1,23 +1,24 @@
 # SwarmNet v2.0 — Results & Engineering Deliverable
 
-> **Measurement status:** Steps A, B, and D are backed by recorded simulation artifacts under [`swarmnet_v2/logs/evidence/`](../swarmnet_v2/logs/evidence/). Step C (`B) communication-loss resilience`) fault sweeps remain **unverified** pending user approval of [`EXPERIMENT_PLAN.md`](EXPERIMENT_PLAN.md).
+> **Measurement status:** All baseline formation (`Step B`), communication-loss resilience (`Step C`, `50` coordination + `30` offboard seeded trials), and repeated scaling runs (`Step D`, `3x` repeats each for `N = 1, 2, 5, 10`) are backed by saved telemetry and summary JSONs under [`swarmnet_v2/logs/evidence/`](../swarmnet_v2/logs/evidence/). Unverified items (`N > 10`, multi-machine flights, active ORCA collision avoidance) are labeled **unverified**.
 
 ---
 
 ## 1. Environment Table
 
 | Component | Measured / Pinned Value | Source |
+| --- | --- | --- |
 | **Host Hardware** | Apple M4, `16 GiB` RAM (`17,179,869,184` B) | `sysctl -n machdep.cpu.brand_string hw.memsize` |
 | **Host OS & Python** | macOS `27.2.1` (`26B131`), Python `3.11.14` (`./venv/bin/python`) | `sw_vers`, `./venv/bin/python --version` |
 | **Docker Engine / VM** | Docker `28.1.1`, `aarch64`, `10` CPUs, `7.65 GiB` (`8,218,034,176` B) VM RAM *(below `10 GiB` target)* | `docker info`, `docker --version` |
 | **Container Resource Caps** | `swarmnet_px4`: `2 GiB` RAM / `6.5` CPUs; `swarmnet_ros2`: `3 GiB` RAM / `3.0` CPUs | [`swarmnet_v2/docker-compose.yml`](../swarmnet_v2/docker-compose.yml) |
-| **Co-resident Containers** | `olvvi-expance-trracker_new-{postgres,redis,minio}-1` running idle (`~240 MiB` RAM, `~2.5%` CPU total) | `docker stats --no-stream` |
+| **Co-resident Containers** | `olvvi-expance-trracker_new-{postgres,redis,minio}-1` idle (`~240 MiB` RAM, `~2.5%` CPU) during initial Step D; `Exited (0)` during resumed Step C & `3x` Step D repeats | `docker ps -a`, `docker stats --no-stream` |
 | **PX4 SITL Image** | `swarmnet/px4-sitl:v1.16.0-arm64@sha256:904f450277bc59147303be7cc0ba0006adcc8c14ea20a4c7c5efe13caf0cfeff` | `docker images --digests`, `.env.lock` |
 | **ROS2 Nodes Image** | `swarmnet/ros2-nodes:humble-arm64@sha256:17b9b42a77b83155dcc7d6a335a5687a39fedca1061f72f48d1f014514624f7a` | `docker images --digests`, `.env.lock` |
 | **Pinned Base Images** | `ubuntu:22.04@sha256:a8fb2ba88181746111cbbe2969826d6546b71226785b196c93d2c3445a25000d`, `ros:humble-ros-base-jammy@sha256:48435c01f2876ff519a0d07edf8dd3ab29a8106c907965c64385a14c76470d6b` | `docker images --digests`, [`REPAIR_REPORT.md`](REPAIR_REPORT.md) |
 | **Autopilot & Physics** | PX4 Autopilot `v1.16.0` (`6ea3539157ca358c70a515878b77077af7d4611d`), Gazebo Harmonic `gz-sim8` `8.15.0` | `gz sim --versions`, `git -C /opt/PX4-Autopilot` |
 | **ROS2 & Solvers** | ROS2 Humble (`rmw_cyclonedds_cpp` `1.3.5-1jammy.20260907.211615`, `ros-humble-mavros` `2.16.0-1jammy.20260927.163040`), `scipy 1.8.0`, `numpy 1.21.5` | `dpkg-query`, container `python3` |
-| **Measured Baseline Commit** | `43aed7b6717bc4e5645ee2cf7f02a8c74ece1f25` (`d97539c` for ROS2/PX4 flight code + `EXPERIMENT_PLAN.md`; `ca609cc`/`43aed7b` added Step D scripts & `N=1,2,5` artifacts) | `git rev-parse HEAD` |
+| **Measured Commits** | `ebe06b5` (Step C.1 ROS2 fault injector & `degraded_safe_loiter`), `4ad78ac` (Step C.2 pilot), `b7d07d7` (Step C.3 80-run sweeps), `cdd567e` (`3x` Step D sweep) | `git log --oneline` |
 
 ---
 
@@ -26,8 +27,9 @@
 ### 2.1 Steady Hover & Formation Transitions (`grid -> v -> circle` at `N=5`)
 
 | Scenario / Phase | `N` | Duration (s) | RTF | `truth_error` RMS (m) | `p95` (m) | `max` (m) | `min_separation_m` (m) | Stale Samples | Evidence |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
 | **60 s Calm Hover (`N=2`, Step 6)** | 2 | 59.90 | 1.0001 | 0.0496 | 0.0728 | 0.1136 | 1.8880 | 0 | [`step6_n2_hover_summary.json`](../swarmnet_v2/logs/evidence/step6_n2_hover_summary.json) |
-| **60 s Calm Hover (`N=5`, Step D)** | 5 | 59.90 | 0.9987 | 0.0397 | 0.0634 | 0.1685 | 1.9029 | 0 | [`step_d_n5_summary.json`](../swarmnet_v2/logs/evidence/step_d_n5_summary.json) |
+| **60 s Calm Hover (`N=5`, Step D base)** | 5 | 59.90 | 0.9987 | 0.0397 | 0.0634 | 0.1685 | 1.9029 | 0 | [`step_d_n5_summary.json`](../swarmnet_v2/logs/evidence/step_d_n5_summary.json) |
 | **Transitions Overall (`grid -> v -> circle`)** | 5 | 39.90 | 0.9990 | 0.2767 | 0.4737 | 1.9220 | 1.5917 | 0 | [`part1_step1_n5_summary.json`](../swarmnet_v2/logs/evidence/part1_step1_n5_summary.json) |
 | ↳ `grid_hold` | 5 | 10.00 | — | 0.0503 | 0.0775 | 0.1115 | 1.8859 | 0 | [`part1_step1_n5_run.txt`](../swarmnet_v2/logs/evidence/part1_step1_n5_run.txt) |
 | ↳ `transition_to_v` *(Hungarian cost `5.584 m`)* | 5 | 3.60 | — | 0.6295 | 1.3238 | 1.9220 | 1.7944 | 0 | [`part1_step1_n5_run.txt`](../swarmnet_v2/logs/evidence/part1_step1_n5_run.txt) |
@@ -47,77 +49,142 @@
 
 ---
 
-## 3. Communication-Loss Fault Resilience (`Step C`) — *Unverified / Pending Plan Approval*
+## 3. Step C — Communication-Loss Fault Resilience (`N=5`, `n=5` Seeds `[101, 202, 303, 404, 505]`)
 
-Fault injector and `degraded_safe_loiter` implementation and `n=5` seeded sweeps (`seeds = [101, 202, 303, 404, 505]`) are **not yet implemented or run** pending user approval of [`EXPERIMENT_PLAN.md`](EXPERIMENT_PLAN.md).
+Protocol follows [`EXPERIMENT_PLAN.md`](EXPERIMENT_PLAN.md) (`grid_width=3`, `spacing_m=2.0`, `altitude_m=2.5`, `K=2` faulted drones selected deterministically from `seed`, `25.0 s` post-fault recovery horizon, `clean_sim.sh` reset before every trial).
 
-| Fault Sweep | Independent Variable | Behaviors Compared | Status (`mean ± std`, `p95`, pass rate) |
-| Coordination Outage (`K=2`) | `T_outage in {0, 2, 4, 8, 12} s` | `hold-last-command` vs `degraded_safe_loiter` | **Unverified** *(awaiting approval of [`EXPERIMENT_PLAN.md`](EXPERIMENT_PLAN.md))* |
-| Offboard `20 Hz` Drop (`8 s`) | `p_drop in {0, 0.5, 0.8, 0.9, 0.95, 1.0}` | `hold-last-command` vs `degraded_safe_loiter` | **Unverified** *(awaiting approval of [`EXPERIMENT_PLAN.md`](EXPERIMENT_PLAN.md))* |
+### 3.1 Coordination Outage Sweep (`T_outage` during `grid -> circle` Transition, 50 Runs)
 
-## 4. Scaling Experiment (`Step D`: `N = 1, 2, 5, 10`)
+Evidence: [`step_c3_coord_all_summary.json`](../swarmnet_v2/logs/evidence/step_c3_coord_all_summary.json), [`step_c3_coord_hold_run.txt`](../swarmnet_v2/logs/evidence/step_c3_coord_hold_run.txt), [`step_c3_coord_degraded_run.txt`](../swarmnet_v2/logs/evidence/step_c3_coord_degraded_run.txt). All stats reported as `mean ± std (p95)` across 5 seeds.
 
-Every run started from a full container/process reset via [`clean_sim.sh`](../swarmnet_v2/scripts/clean_sim.sh), staggered takeoff (`--stagger-altitude 1.5`), and a simultaneous `60 s` `metric_collector` (`10 Hz`) + `profile_resources.py` (`1 Hz`) capture. Source summary: [`step_d_scaling_summary.json`](../swarmnet_v2/logs/evidence/step_d_scaling_summary.json).
+| Behavior | `T_outage` (s) | Pass (`n=5`) | Recovery (`n=5`) | Min Separation (m) | `<1.20 m` Exp. (s) | Fault RMS Error (m) | Recovery RMS Error (m) | Recovery Time (s) | Offboard Uptime (%) | Failure Reasons |
+| --- | ---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | --- |
+| **`hold_last_command`** | **0.0** | **5/5** (`100%`) | 5/5 | `1.596 ± 0.121` (`1.727`) | `0.00 ± 0.00` | — | `0.239 ± 0.007` (`0.248`) | `1.778 ± 0.053` (`1.816`) | `100.0 ± 0.0` | — |
+| **`hold_last_command`** | **2.0** | **4/5** (`80%`) | 5/5 | `0.913 ± 0.180` (`1.063`) | `1.50 ± 0.49` | `0.982 ± 0.041` (`1.015`) | `0.193 ± 0.025` (`0.221`) | `2.035 ± 0.334` (`2.401`) | `100.0 ± 0.0` | `1x` `<0.70 m` breach (`min 0.680 m`) |
+| **`hold_last_command`** | **4.0** | **4/5** (`80%`) | 5/5 | `0.735 ± 0.262` (`0.929`) | `2.66 ± 0.68` | `0.987 ± 0.085` (`1.074`) | `0.263 ± 0.076` (`0.368`) | `2.838 ± 2.161` (`5.758`) | `100.0 ± 0.0` | `1x` `<0.70 m` breach (`min 0.292 m`) |
+| **`hold_last_command`** | **8.0** | **3/5** (`60%`) | 5/5 | `0.724 ± 0.281` (`0.957`) | `5.76 ± 0.96` | `2.176 ± 2.343` (`5.402`) | `0.602 ± 0.841` (`1.738`) | `4.092 ± 4.620` (`10.432`) | `100.0 ± 0.0` | `2x` `<0.70 m` breach (`min 0.404 m`, `s303` `26.41 m` knockback) |
+| **`hold_last_command`** | **12.0** | **2/5** (`40%`) | 5/5 | `0.655 ± 0.298` (`0.988`) | `10.22 ± 0.53` | `0.890 ± 0.258` (`1.197`) | `0.216 ± 0.040` (`0.256`) | `1.777 ± 0.235` (`2.049`) | `100.0 ± 0.0` | `3x` `<0.70 m` breach (`min 0.298 m`) |
+| **`degraded_safe_loiter`** | **0.0** | **5/5** (`100%`) | 5/5 | `1.677 ± 0.112` (`1.758`) | `0.00 ± 0.00` | — | `0.244 ± 0.003` (`0.247`) | `1.804 ± 0.087` (`1.883`) | `100.0 ± 0.0` | — |
+| **`degraded_safe_loiter`** | **2.0** | **3/5** (`60%`) | 5/5 | `1.163 ± 0.295` (`1.555`) | `0.70 ± 0.68` | `1.025 ± 0.014` (`1.041`) | `0.388 ± 0.043` (`0.425`) | `4.445 ± 0.387` (`4.873`) | `100.0 ± 0.0` | `2x` persistent `<1.20 m` (`1.3–1.4 s`, `min 0.896 m`) |
+| **`degraded_safe_loiter`** | **4.0** | **5/5** (`100%`) | 5/5 | `1.323 ± 0.239` (`1.643`) | `0.20 ± 0.35` | `1.160 ± 0.077` (`1.265`) | `0.395 ± 0.039` (`0.441`) | `4.069 ± 0.125` (`4.215`) | `100.0 ± 0.0` | — *(worst single seed `1.104 m`)* |
+| **`degraded_safe_loiter`** | **8.0** | **4/5** (`80%`) | 5/5 | `1.155 ± 0.194` (`1.322`) | `0.38 ± 0.46` | `1.183 ± 0.080` (`1.266`) | `0.446 ± 0.089` (`0.562`) | `4.170 ± 0.213` (`4.433`) | `100.0 ± 0.0` | `1x` persistent `<1.20 m` (`1.1 s`, `min 0.831 m`) |
+| **`degraded_safe_loiter`** | **12.0** | **5/5** (`100%`) | 5/5 | `1.125 ± 0.162` (`1.240`) | `0.40 ± 0.41` | `1.219 ± 0.103` (`1.356`) | `0.444 ± 0.093` (`0.563`) | `4.181 ± 0.186` (`4.398`) | `100.0 ± 0.0` | — *(worst single seed `0.846 m`)* |
 
-### 4.1 Scaling Measurements Table
+- **Coordination failure boundaries:** Both behaviors first dropped below `5/5` at **`T_outage = 2.0 s`**, but for **fundamentally different severity reasons**:
+  - `hold_last_command` degraded steadily from `4/5 -> 4/5 -> 3/5 -> 2/5` (`40%`) at `12.0 s`, suffering **`7` severe breaches `< 0.70 m`** (worst `0.292 m`, including a Gazebo `26.41 m` collision knockback on seed `303` at `8.0 s`) and `10.22 s` mean `< 1.20 m` exposure at `12.0 s`.
+  - `degraded_safe_loiter` recorded **`0 / 25` severe breaches `< 0.70 m`** (global worst separation across all 25 runs: `0.831 m`), cut `12.0 s` exposure `< 1.20 m` by **`96%`** (`10.22 s -> 0.40 s`), and raised `4–12 s` pass rates to **`14 / 15` (`93.3%`)**.
 
-| `N` | Wall / Sim (s) | RTF (`gz_rtf`) | Peak RAM (`px4` + `ros2`) | Mean / Peak Total CPU (`ros2` mean / peak) | Boot+Calib / Takeoff (s) | Startup Failures | Stale Telemetry (Raw / Steady `>=1 s`) | Battery Freezes (`px4` warn / failsafe) | Truth RMS (m) | Min Sep (m) | Status (`All` / `Pose+Comms`) |
+### 3.2 Offboard `20 Hz` Setpoint Drop-Rate Sweep (`8.0 s` Window, 30 Runs)
+
+Because pure `offboard` TX packet drops do not interrupt `/swarm/desired_formation` heartbeats (`desired_age_s <= 1.0 s < 1.5 s`), `degraded_safe_loiter` does not trigger (`degraded_entries == 0` identically to `hold_last_command`); therefore the 6-level × 5-seed boundary sweep was run once under `hold_last_command` ([`step_c3_offboard_summary.json`](../swarmnet_v2/logs/evidence/step_c3_offboard_summary.json), [`step_c3_offboard_hold_run.txt`](../swarmnet_v2/logs/evidence/step_c3_offboard_hold_run.txt), [`step_c3_offboard_hold_resume_run.txt`](../swarmnet_v2/logs/evidence/step_c3_offboard_hold_resume_run.txt)).
+
+| `p_drop` | Drops Observed | Pass (`n=5`) | Recovery (`n=5`) | Offboard Uptime (%) | Fault RMS Error (m) | Recovery RMS Error (m) | Recovery Time (s) | Min Separation (m) | Failure Reasons |
+| ---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | --- |
+| **0.00** | `0.0 ± 0.0` | **5/5** (`100%`) | 5/5 | `100.00 ± 0.00` (`100.0`) | `0.063 ± 0.008` (`0.073`) | `0.061 ± 0.014` (`0.077`) | `0.039 ± 0.025` (`0.071`) | `1.915 ± 0.023` | — |
+| **0.50** | `165.8 ± 9.0` | **5/5** (`100%`) | 5/5 | `100.00 ± 0.00` (`100.0`) | `0.051 ± 0.006` (`0.057`) | `0.055 ± 0.006` (`0.063`) | `0.035 ± 0.025` (`0.064`) | `1.919 ± 0.016` | — |
+| **0.80** | `264.2 ± 10.4` | **4/5** (`80%`) | 5/5 | `99.39 ± 1.36` (`100.0`) | `0.050 ± 0.010` (`0.063`) | `0.049 ± 0.005` (`0.055`) | `0.048 ± 0.033` (`0.087`) | `1.915 ± 0.017` | `1x` `OFFBOARD` loss (`uptime 96.97%`) |
+| **0.90** | `299.0 ± 6.9` | **0/5** (`0%`) | 5/5 | `95.09 ± 2.66` (`97.0`) | `0.211 ± 0.173` (`0.443`) | `0.067 ± 0.033` (`0.113`) | `0.484 ± 0.638` (`1.360`) | `1.927 ± 0.013` | `5x` `OFFBOARD` dropout (to `POSCTL`) |
+| **0.95** | `314.2 ± 4.3` | **0/5** (`0%`) | **4/5** (`80%`) | `71.82 ± 37.01` (`92.4`) | `0.652 ± 0.216` (`0.894`) | `0.372 ± 0.429` (`0.960`) | `2.206 ± 1.180` (`3.578`) *(n=4)* | `1.924 ± 0.023` | `5x` dropout, `1x` recovery timeout (`uptime 6.06%`) |
+| **1.00** | `332.0 ± 0.0` | **0/5** (`0%`) | **0/5** (`0%`) | `4.49 ± 0.39` (`4.9`) | `1.212 ± 0.001` (`1.214`) | `1.591 ± 0.001` (`1.592`) | *censored (`>25 s`)* | `1.933 ± 0.036` | `5x` `AUTO.LAND` failsafe (`0/5` recovery) |
+
+- **Empirical offboard failure boundary:** **`p_drop = 0.80`** (`4/5` pass; sharp collapse to **`0/5` pass at `p_drop >= 0.90`**, slightly below the hypothesized `0.90–0.95` threshold because `>= 10` consecutive drops within an `8 s` / `160`-tick Bernoulli stream triggers PX4 `COM_OF_LOSS_T ~0.5 s`).
+
+### 3.3 Negative Results & Failure Modes (Honest Assessment)
+
+1. **`degraded_safe_loiter` underperformed baseline on short `2.0 s` outages (`60%` vs `80%` pass, `2.2x` recovery delay):** When restoration occurs shortly after the `1.5 s` trigger, faulted drones climbed unnecessarily (`fault_truth_rms_m = 1.025 m`, `recovery_time_s = 4.445 ± 0.387 s` vs `2.035 ± 0.334 s`).
+2. **Vertical descent at pre-outage `locked_xy` causes transient `< 1.20 m` conflicts:** Holding pre-fault `grid` XY while descending from `4.0 m -> 2.5 m` (for `drones 2/4/5`, whose `grid` slots lie `0.78–1.08 m` horizontally from `circle` slots) caused `3` `DEGRADED_PERSISTENT_SEPARATION` (`1.1–1.4 s < 1.20 m`, min `0.831 m`) failures across `2.0 s` and `8.0 s` runs (`1` case on `8 s`, `2` on `2 s`). Moving laterally to target XY overhead at `z = 4.0 m` *before* descending would avoid this, and was left un-tuned to keep `EXPERIMENT_PLAN.md` fixed.
+3. **Unrecoverable PX4 failsafe landing at `p_drop >= 0.95`:** At `p_drop = 0.95` (`1/5` seeds, `6.06%` uptime) and `1.00` (`5/5` seeds, `4.49%` uptime), PX4 transitioned through `POSCTL` into `AUTO.LAND` failsafe and settled on the ground (`2.517 m` error), never auto-recovering `OFFBOARD` when `20 Hz` resumed.
+
+### 3.4 Fault Resilience Curves
+
+```mermaid
+xychart-beta
+    title "Coordination Outage Pass Rate vs Duration T_outage (%)"
+    x-axis [0, 2, 4, 8, 12]
+    y-axis "Pass Rate (%)" 0 --> 105
+    bar [100, 80, 80, 60, 40]
+    line [100, 60, 100, 80, 100]
+```
+*(Bars = `hold_last_command`, Line = `degraded_safe_loiter`)*
+
+```mermaid
+xychart-beta
+    title "Offboard Pass Rate & Uptime vs Bernoulli Drop Rate p_drop (%)"
+    x-axis ["0.0", "0.50", "0.80", "0.90", "0.95", "1.0"]
+    y-axis "Percentage (%)" 0 --> 105
+    bar [100, 100, 80, 0, 0, 0]
+    line [100, 100, 99.4, 95.1, 71.8, 4.5]
+```
+*(Bars = Pass Rate `%`, Line = Mean `offboard_uptime_pct` `%`)*
+
+---
+
+## 4. Step D — Repeated Fleet Scaling Experiment (`N = 1, 2, 5, 10`, `3x` Repeats Each)
+
+Every run started from [`clean_sim.sh`](../swarmnet_v2/scripts/clean_sim.sh) with `--stagger-altitude 1.5` and simultaneous `60 s` `metric_collector` (`10 Hz`) + `profile_resources.py` (`1 Hz`). Repeated (`n=3` per `N`, prefixes `step_d_v_r{1..3}`) summary: [`step_d_repeats_summary.json`](../swarmnet_v2/logs/evidence/step_d_repeats_summary.json), [`step_d_repeats_run.txt`](../swarmnet_v2/logs/evidence/step_d_repeats_run.txt). (Initial single-run Step D baseline remains in [`step_d_scaling_summary.json`](../swarmnet_v2/logs/evidence/step_d_scaling_summary.json).)
+
+### 4.1 Repeated Scaling Table (`n = 3` per `N`, `mean ± std (p95)`)
+
+| `N` | RTF (`gz_rtf`) | Peak RAM (GiB) [`px4` / `ros2` MiB] | Mean CPU (%) / Peak CPU (%) | `ros2` CPU Mean / Peak (%) | Boot+Calib / Takeoff (s) | Startup Failures | Stale (Raw / Steady) | Battery Freezes (`runs affected`) | Truth RMS (m) | Min Sep (m) | Healthy (`All` / `Pose+Comms`) |
 | ---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| **1** | 59.90 / 59.86 | **0.9993** (`0.9752`) | **0.3336 GiB** (`143.4` + `198.7 MiB`) | 122.5% / 142.2% (`42.7%` / `50.3%`) | 11.9 / 11.4 | 0 | **0 / 0** | **0** (`0` / `0`) | 0.0679 | — | **PASS (1/1)** / **PASS (1/1)** |
-| **2** | 59.90 / 59.94 | **1.0007** (`0.9789`) | **0.4793 GiB** (`167.5` + `323.8 MiB`) | 166.8% / 192.8% (`60.6%` / `114.0%`) | 19.9 / 16.6 | 0 | **0 / 0** | **0** (`0` / `0`) | 0.0575 | 1.9123 | **PASS (2/2)** / **PASS (2/2)** |
-| **5** | 59.90 / 59.82 | **0.9987** (`0.9835`) | **1.0604 GiB** (`242.3` + `843.8 MiB`) | 271.5% / 288.8% (`112.2%` / `126.7%`) | 45.3 / 34.2 | 0 | **0 / 0** | **0** (`0` / `0`) | 0.0397 | 1.9029 | **PASS (5/5)** / **PASS (5/5)** |
-| **10** | 59.90 / 59.16 | **0.9877** (`0.9765`) | **2.6496 GiB** (`369.0` + `2345.0 MiB`) | 682.1% / 709.9% (**`304.8%` / `325.2%`**) | 98.1 / 104.8 | 0 *(10/10 hovered)* | **1 / 0** *(1 discovery tick)* | **`600` on Drone `7`** (`1` / `1`) | 0.0525 | 1.8990 | **DEGRADED (9/10)** / **PASS (10/10)** |
+| **1** | `0.9984 ± 0.0006` (`0.9989`) | `0.3352 ± 0.0030` (`0.3382`) [`143.3` / `200.5`] | `124.8 ± 0.7` / `154.2 ± 20.4` | `46.7 ± 0.4` / `70.3 ± 29.2` | `12.1 ± 0.1` / `11.5 ± 0.1` | `0 / 3` | `0.0 ± 0.0` / `0` | `0.0` (`[] x 3`) | `0.0500 ± 0.0088` | — | **3/3** / **3/3** |
+| **2** | `1.0004 ± 0.0011` (`1.0011`) | `0.4787 ± 0.0019` (`0.4805`) [`168.5` / `322.1`] | `165.6 ± 4.9` / `190.5 ± 22.6` | `62.2 ± 2.9` / `90.0 ± 24.3` | `20.0 ± 0.1` / `16.6 ± 0.2` | `0 / 3` | `0.0 ± 0.0` / `0` | `0.0` (`[] x 3`) | `0.0534 ± 0.0079` | `1.9436 ± 0.0054` | **3/3** / **3/3** |
+| **5** | `0.9987 ± 0.0002` (`0.9989`) | `1.0696 ± 0.0064` (`1.0759`) [`242.2` / `853.4`] | `271.4 ± 4.0` / `323.8 ± 36.0` | `113.6 ± 2.8` / `165.4 ± 37.8` | `44.7 ± 0.6` / `33.8 ± 0.6` | `0 / 3` | `1.0 ± 0.0` / `0` | `0.0` (`[] x 3`) | `0.0486 ± 0.0009` | `1.8966 ± 0.0081` | **3/3** / **3/3** |
+| **10** | `0.9944 ± 0.0016` (`0.9955`) | `2.6244 ± 0.0145` (`2.6333`) [`369.7` / `2318.0`] | `680.7 ± 3.6` / `703.2 ± 1.2` | **`304.6 ± 4.9`** / **`320.4 ± 4.5`** | `117.3 ± 7.1` / `83.5 ± 6.4` | `0 / 3` *(30/30 hovered)* | `2.7 ± 2.1` / `0` | **`799.3 ± 692.2`** (`[], [2,3], [6,7]`) | `0.0562 ± 0.0068` | `1.9012 ± 0.0069` | **`1/3`** / **3/3** |
 
 ### 4.2 Largest Healthy Fleet Size & What Broke Next
 
-- **Largest `N` holding a `60 s` hover with ALL telemetry subsystems healthy (`alive`, `comms_healthy`, and `battery_valid`):** **`N = 5`** (`5/5` hovered, `0` raw & `0` steady stale samples, `0` battery freezes, `RTF = 0.9987`, `1.0604 GiB` peak RAM).
-- **Largest `N` holding a `60 s` hover with pose/velocity/comms `alive`:** **`N = 10`** (`10/10` physically hovering, `0` steady stale samples after `1.0 s`, `1` initial DDS discovery tick at `t < 1 s`, `RTF = 0.9877`, `2.6496 GiB` peak RAM).
-- **What broke next at `N = 10` (and why no sweep beyond `N = 10` was run):**
-  1. **PX4 `BatterySimulator` freeze on Drone `7` (`px4_instance = 6`):** Even with staggered arming and single-instance ULog logging, Drone `7` stopped publishing `battery_status` after arming (`last_age_s = 26.16 s`, `600 / 600` hover ticks with `battery_valid=False`, `Preflight Fail: Battery unhealthy`, and `Failsafe activated` in `vehicle_7.log`). This matches earlier `N=10` failures (`4/10` instances in [`step7_n10_run.txt`](../swarmnet_v2/logs/evidence/step7_n10_run.txt); `2/10` in [`pre_part1_n10_run.txt`](../swarmnet_v2/logs/evidence/pre_part1_n10_run.txt)).
-  2. **`swarmnet_ros2` CPU quota & RAM headroom exhaustion:** At `N = 10`, `swarmnet_ros2` averaged **`304.81%` CPU** (`325.23%` peak) against its **`300%` (`3.0` CPU) Compose cap**, while consuming **`2345.0 MiB / 3072 MiB` (`76.3%`)** of its RAM limit and raising boot+takeoff setup time to **`202.9 s`** (`279.5 s` total run wall time). Therefore the headroom gate rejected `N > 10`.
+- **Largest `N` holding a `60 s` hover with ALL telemetry subsystems healthy across all `3` repeats:** **`N = 5`** (`3/3` repeats, `0` steady stale samples, `0` battery freezes, `RTF = 0.9987 ± 0.0002`, `1.0696 ± 0.0064 GiB` peak RAM).
+- **Largest `N` holding a `60 s` hover with pose/velocity/comms `alive`:** **`N = 10`** (`3/3` repeats, `0` steady stale samples after `1.0 s`, `RTF = 0.9944 ± 0.0016`, `2.6244 ± 0.0145 GiB` peak RAM).
+- **What broke next at `N = 10` (blocking `N > 10`):**
+  1. **Intermittent PX4 `BatterySimulator` freezes (`2/3` repeats affected):** Repeat 1 froze `0` drones, Repeat 2 froze drones `[2, 3]` (`1200` ticks), Repeat 3 froze drones `[6, 7]` (`1198` ticks), bringing all-subsystem reliability down to **`1 / 3` (`33.3%`)** (`mean = 799.3 ± 692.2`, `p95 = 1199.8` frozen samples). (Across all runs, `1` isolated `N=5` offboard trial `drop0p9_s505` also logged a `BatterySimulator` freeze on Drone `1`, showing the upstream PX4 bug is rate-sensitive rather than strictly `N >= 10`.)
+  2. **`swarmnet_ros2` CPU quota & RAM headroom exhaustion:** `swarmnet_ros2` averaged **`304.55 ± 4.89%` CPU** (`320.40 ± 4.51%` peak) against its `300%` (`3.0` CPU) Compose cap while consuming **`2318 ± 14.8 MiB / 3072 MiB` (`75.5%`)** of its memory limit and requiring `200.8 s` total boot+takeoff wall time. `N > 10` remains **unverified**.
 
-### 4.3 Scaling Graphs
+### 4.3 Scaling Graphs (`n = 3` Mean Values)
 
 ```mermaid
 xychart-beta
-    title "Peak Container RAM vs Fleet Size N (GiB)"
+    title "Mean Peak RAM vs Fleet Size N (GiB, n=3)"
     x-axis [1, 2, 5, 10]
     y-axis "Peak Total RAM (GiB)" 0 --> 3.0
-    bar [0.334, 0.479, 1.060, 2.650]
-    line [0.334, 0.479, 1.060, 2.650]
+    bar [0.335, 0.479, 1.070, 2.624]
+    line [0.335, 0.479, 1.070, 2.624]
 ```
 
 ```mermaid
 xychart-beta
-    title "Mean Total & ROS2 Container CPU vs Fleet Size N (%)"
+    title "Mean Total & ROS2 Container CPU vs Fleet Size N (%, n=3)"
     x-axis [1, 2, 5, 10]
     y-axis "Mean CPU Utilization (%)" 0 --> 750
-    bar [122.5, 166.8, 271.5, 682.1]
-    line [42.7, 60.6, 112.2, 304.8]
+    bar [124.8, 165.6, 271.4, 680.7]
+    line [46.7, 62.2, 113.6, 304.6]
 ```
 
 ```mermaid
 xychart-beta
-    title "Hover Real-Time Factor (RTF) vs Fleet Size N"
+    title "Hover Real-Time Factor (RTF) vs Fleet Size N (n=3)"
     x-axis [1, 2, 5, 10]
-    y-axis "Real-Time Factor" 0.95 --> 1.01
-    line [0.9993, 1.0007, 0.9987, 0.9877]
+    y-axis "Real-Time Factor" 0.98 --> 1.01
+    line [0.9984, 1.0004, 0.9987, 0.9944]
 ```
 
 ```text
-Peak Total RAM (GiB) | Mean Total CPU (%)          | ROS2 CPU vs 300% Cap
-N=1 :  0.334 [##        ] |  122.5% [###             ] |  42.7% [##              ]
-N=2 :  0.479 [###       ] |  166.8% [####            ] |  60.6% [###             ]
-N=5 :  1.060 [#######   ] |  271.5% [#######         ] | 112.2% [######          ]
-N=10:  2.650 [##################] | 682.1% [#################] | 304.8% [################!] (over 300% cap)
+3x Mean ± Std Summary
+N=1 : RAM 0.335±0.003 GiB | CPU 124.8±0.7% (ROS2  46.7±0.4%) | RTF 0.9984±0.0006 | All-Healthy 3/3
+N=2 : RAM 0.479±0.002 GiB | CPU 165.6±4.9% (ROS2  62.2±2.9%) | RTF 1.0004±0.0011 | All-Healthy 3/3
+N=5 : RAM 1.070±0.006 GiB | CPU 271.4±4.0% (ROS2 113.6±2.8%) | RTF 0.9987±0.0002 | All-Healthy 3/3
+N=10: RAM 2.624±0.015 GiB | CPU 680.7±3.6% (ROS2 304.6±4.9%) | RTF 0.9944±0.0016 | All-Healthy 1/3 (Pose 3/3)
 ```
+
+---
 
 ## 5. Limitations Table
 
 | Limitation / Risk | Observed Impact | Scope / Mitigation |
-| **PX4 `BatterySimulator` post-arming freeze (`N=10`)** | Stopped `battery_status` updates on `1/10` drones in Step D (`[7]`), `2/10` in pre-Part-1 (`[3, 7]`), `4/10` in Step 7 (`[1, 5, 7, 9]`). | Decoupled `battery_valid` from pose/comms `alive` while logging freezes; root firmware/sim-lockstep cause inside PX4 `v1.16.0` remains open. |
-| **`swarmnet_ros2` CPU saturation at `N=10`** | Mean `304.81%` / peak `325.23%` vs `cpus: 3.0` limit (`10` host CPUs total); `2345 MiB / 3072 MiB` RAM used. | Stops verified/scaling sweep at `N=10`; `N > 10` (`N=20, 50`) is **unverified**. |
-| **Docker Desktop VM RAM at `7.65 GiB`** | Below requested `10 GiB`; `olvvi-expance-trracker_new-*` containers ran idle (`~240 MiB`). | Leaves `~5 GiB` headroom below VM limit (`N <= 10` peaks at `2.65 GiB`), but precludes multi-container expansion beyond `N=10`. |
-| **No collision-avoidance controller** | `SafetyMonitor` measures and logs violations (`561` in `0.85 m` close-approach test) but does not execute ORCA/CBF trajectory repulsion. | Separation relies on formation geometry spacing (`>= 2.0 m`) and Hungarian slot preservation. |
-| **Single-seed scaling runs (`Step D`)** | `N = 1, 2, 5, 10` each ran `1 x 60 s` hover (no multi-seed variance bars yet for scaling). | Step C fault sweeps will report `n = 5` seeded repeats (`mean ± std`, `p95`). |
-| **Communication-loss resilience (`Step C`)** | Fault injector and `degraded_safe_loiter` have **not** been coded or tested yet. | Explicitly awaiting user approval of [`EXPERIMENT_PLAN.md`](EXPERIMENT_PLAN.md). |
+| --- | --- | --- |
+| **PX4 `BatterySimulator` post-arming freeze** | Occurred in `2/3` `N=10` Step D repeats (`[2,3]`, `[6,7]`) and `1` `N=5` offboard trial (`drop0p9_s505` `drone 1`). | `battery_valid` decoupled from pose/comms `alive`; root PX4 `v1.16.0` lockstep cause remains open. |
+| **`swarmnet_ros2` CPU saturation at `N=10`** | Mean `304.55 ± 4.89%` (`320.40 ± 4.51%` peak) vs `cpus: 3.0` limit; `2318 MiB / 3072 MiB` RAM used. | Precludes safe expansion; `N > 10` (`N=20, 50`) is **unverified**. |
+| **`degraded_safe_loiter` `locked_xy` descent overlap & short-outage penalty** | Caused `3/25` persistent `<1.20 m` failures (`min 0.831 m`) during vertical descent over nearby `circle` slots and slower `~4.1–4.4 s` recovery on `2 s` outages. | Un-tuned to preserve approved [`EXPERIMENT_PLAN.md`](EXPERIMENT_PLAN.md) behavior; overhead XY transit before descent is recommended future work. |
+| **`offboard` sweep evaluated under `hold_last_command` only** | Only `hold_last_command` was run for all `30` `p_drop` trials (`degraded_safe_loiter` does not trigger when `/swarm/desired_formation` stays intact). | Clearly scoped; running separate `30` `degraded_safe_loiter` TX-drop trials would duplicate `degraded_entries == 0` unless coupled with coordination loss. |
+| **Docker Desktop VM RAM at `7.65 GiB`** | Below requested `10 GiB` VM allocation. | Sufficient for `N <= 10` (`2.62 GiB` peak), insufficient headroom for higher `N` or multi-host ROS2 isolation. |
+| **Simulated SITL / no active ORCA repulsion** | Headless Gazebo Harmonic without external wind gusts or real radio interference; `SafetyMonitor` logs breaches without active collision avoidance. | Formation separation relies on `>= 2.0 m` spacing, Hungarian assignment, and `DEGRADED` `+1.5 m` altitude deconfliction. |

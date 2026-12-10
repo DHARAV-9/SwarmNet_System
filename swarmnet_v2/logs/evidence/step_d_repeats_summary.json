@@ -5,65 +5,71 @@
     5,
     10
   ],
-  "largest_n_all_telemetry_healthy_all_repeats": 0,
-  "largest_n_pose_comms_healthy_all_repeats": 0,
+  "largest_n_all_telemetry_healthy_all_repeats": 5,
+  "largest_n_pose_comms_healthy_all_repeats": 10,
   "what_broke_next": {
-    "n": 1,
-    "all_telemetry_healthy_runs": "0/3",
+    "n": 10,
+    "all_telemetry_healthy_runs": "1/3",
     "battery_freeze_drones_per_repeat": [
       [],
-      [],
-      []
+      [
+        2,
+        3
+      ],
+      [
+        6,
+        7
+      ]
     ],
     "battery_freeze_samples": {
-      "count": 0,
-      "mean": null,
-      "std": null,
-      "min": null,
-      "max": null,
-      "p95": null
+      "count": 3,
+      "mean": 799.3333,
+      "std": 692.2437,
+      "min": 0.0,
+      "max": 1200.0,
+      "p95": 1199.8
     },
     "ros2_cpu_mean_pct": {
-      "count": 0,
-      "mean": null,
-      "std": null,
-      "min": null,
-      "max": null,
-      "p95": null
+      "count": 3,
+      "mean": 304.55,
+      "std": 4.887,
+      "min": 301.57,
+      "max": 310.19,
+      "p95": 309.36
     },
     "ros2_cpu_peak_pct": {
-      "count": 0,
-      "mean": null,
-      "std": null,
-      "min": null,
-      "max": null,
-      "p95": null
+      "count": 3,
+      "mean": 320.4033,
+      "std": 4.5103,
+      "min": 315.23,
+      "max": 323.51,
+      "p95": 323.406
     },
     "peak_total_ram_gib": {
-      "count": 0,
-      "mean": null,
-      "std": null,
-      "min": null,
-      "max": null,
-      "p95": null
+      "count": 3,
+      "mean": 2.6244,
+      "std": 0.0145,
+      "min": 2.6077,
+      "max": 2.6334,
+      "p95": 2.6333
     },
     "real_time_factor": {
-      "count": 0,
-      "mean": null,
-      "std": null,
-      "min": null,
-      "max": null,
-      "p95": null
+      "count": 3,
+      "mean": 0.9944,
+      "std": 0.0016,
+      "min": 0.9925,
+      "max": 0.9956,
+      "p95": 0.9955
     }
   },
   "per_n": [
     {
       "n": 1,
       "repeats": 3,
-      "all_telemetry_healthy_count": 0,
-      "all_telemetry_healthy_rate": 0.0,
-      "pose_comms_all_healthy_count": 0,
-      "startup_failed_runs": 3,
+      "all_telemetry_healthy_count": 3,
+      "all_telemetry_healthy_rate": 1.0,
+      "pose_comms_all_healthy_count": 3,
+      "startup_failed_runs": 0,
       "battery_freeze_drones_per_repeat": [
         [],
         [],
@@ -71,86 +77,150 @@
       ],
       "stats": {
         "real_time_factor": {
-          "count": 0,
-          "mean": null,
-          "std": null,
-          "min": null,
-          "max": null,
-          "p95": null
+          "count": 3,
+          "mean": 0.9984,
+          "std": 0.0006,
+          "min": 0.9978,
+          "max": 0.9989,
+          "p95": 0.9989
         },
         "mean_gz_rtf": {
-          "count": 0,
-          "mean": null,
-          "std": null,
-          "min": null,
-          "max": null,
-          "p95": null
+          "count": 3,
+          "mean": 0.9758,
+          "std": 0.003,
+          "min": 0.9735,
+          "max": 0.9792,
+          "p95": 0.9788
         },
         "peak_total_ram_gib": {
-          "count": 0,
-          "mean": null,
-          "std": null,
-          "min": null,
-          "max": null,
-          "p95": null
+          "count": 3,
+          "mean": 0.3352,
+          "std": 0.003,
+          "min": 0.3332,
+          "max": 0.3387,
+          "p95": 0.3382
         },
         "mean_total_ram_gib": {
-          "count": 0,
-          "mean": null,
-          "std": null,
-          "min": null,
-          "max": null,
-          "p95": null
+          "count": 3,
+          "mean": 0.3327,
+          "std": 0.0003,
+          "min": 0.3324,
+          "max": 0.3329,
+          "p95": 0.3329
         },
         "px4_mem_peak_mib": {
-          "count": 0,
-          "mean": null,
-          "std": null,
-          "min": null,
-          "max": null,
-          "p95": null
+          "count": 3,
+          "mean": 143.2667,
+          "std": 0.2887,
+          "min": 143.1,
+          "max": 143.6,
+          "p95": 143.55
         },
         "ros2_mem_peak_mib": {
-          "count": 0,
-          "mean": null,
-          "std": null,
-          "min": null,
-          "max": null,
-          "p95": null
+          "count": 3,
+          "mean": 200.4667,
+          "std": 3.4122,
+          "min": 198.3,
+          "max": 204.4,
+          "p95": 203.83
         },
         "peak_total_cpu_pct": {
-          "count": 0,
-          "mean": null,
-          "std": null,
-          "min": null,
-          "max": null,
-          "p95": null
+          "count": 3,
+          "mean": 154.22,
+          "std": 20.3817,
+          "min": 141.09,
+          "max": 177.7,
+          "p95": 174.317
         },
         "mean_total_cpu_pct": {
-          "count": 0,
-          "mean": null,
-          "std": null,
-          "min": null,
-          "max": null,
-          "p95": null
+          "count": 3,
+          "mean": 124.81,
+          "std": 0.7233,
+          "min": 124.13,
+          "max": 125.57,
+          "p95": 125.486
         },
         "px4_cpu_mean_pct": {
-          "count": 0,
-          "mean": null,
-          "std": null,
-          "min": null,
-          "max": null,
-          "p95": null
+          "count": 3,
+          "mean": 78.1533,
+          "std": 0.8133,
+          "min": 77.22,
+          "max": 78.71,
+          "p95": 78.692
         },
         "ros2_cpu_mean_pct": {
-          "count": 0,
-          "mean": null,
-          "std": null,
-          "min": null,
-          "max": null,
-          "p95": null
+          "count": 3,
+          "mean": 46.6567,
+          "std": 0.3963,
+          "min": 46.2,
+          "max": 46.91,
+          "p95": 46.905
         },
         "ros2_cpu_peak_pct": {
+          "count": 3,
+          "mean": 70.3333,
+          "std": 29.2243,
+          "min": 52.5,
+          "max": 104.06,
+          "p95": 99.098
+        },
+        "startup_failure_count": {
+          "count": 3,
+          "mean": 0.0,
+          "std": 0.0,
+          "min": 0.0,
+          "max": 0.0,
+          "p95": 0.0
+        },
+        "stale_samples_raw": {
+          "count": 3,
+          "mean": 0.0,
+          "std": 0.0,
+          "min": 0.0,
+          "max": 0.0,
+          "p95": 0.0
+        },
+        "steady_stale_samples": {
+          "count": 3,
+          "mean": 0.0,
+          "std": 0.0,
+          "min": 0.0,
+          "max": 0.0,
+          "p95": 0.0
+        },
+        "battery_freeze_samples": {
+          "count": 3,
+          "mean": 0.0,
+          "std": 0.0,
+          "min": 0.0,
+          "max": 0.0,
+          "p95": 0.0
+        },
+        "truth_error_rms_m": {
+          "count": 3,
+          "mean": 0.05,
+          "std": 0.0088,
+          "min": 0.0417,
+          "max": 0.0593,
+          "p95": 0.0583
+        },
+        "truth_error_p95_m": {
+          "count": 3,
+          "mean": 0.0792,
+          "std": 0.0123,
+          "min": 0.0652,
+          "max": 0.0881,
+          "p95": 0.0877
+        },
+        "truth_error_max_m": {
+          "count": 3,
+          "mean": 0.1548,
+          "std": 0.0202,
+          "min": 0.1315,
+          "max": 0.1666,
+          "p95": 0.1666
+        },
+        "min_separation_m": {
           "count": 0,
           "mean": null,
           "std": null,
@@ -158,7 +228,333 @@
           "max": null,
           "p95": null
         },
+        "px4_battery_unhealthy_lines": {
+          "count": 3,
+          "mean": 0.0,
+          "std": 0.0,
+          "min": 0.0,
+          "max": 0.0,
+          "p95": 0.0
+        },
+        "boot_and_calibrate_s": {
+          "count": 3,
+          "mean": 12.0573,
+          "std": 0.0627,
+          "min": 11.998,
+          "max": 12.123,
+          "p95": 12.1158
+        },
+        "takeoff_s": {
+          "count": 3,
+          "mean": 11.532,
+          "std": 0.1138,
+          "min": 11.401,
+          "max": 11.606,
+          "p95": 11.6043
+        }
+      }
+    },
+    {
+      "n": 2,
+      "repeats": 3,
+      "all_telemetry_healthy_count": 3,
+      "all_telemetry_healthy_rate": 1.0,
+      "pose_comms_all_healthy_count": 3,
+      "startup_failed_runs": 0,
+      "battery_freeze_drones_per_repeat": [
+        [],
+        [],
+        []
+      ],
+      "stats": {
+        "real_time_factor": {
+          "count": 3,
+          "mean": 1.0004,
+          "std": 0.0011,
+          "min": 0.9991,
+          "max": 1.0011,
+          "p95": 1.0011
+        },
+        "mean_gz_rtf": {
+          "count": 3,
+          "mean": 0.9754,
+          "std": 0.0036,
+          "min": 0.9715,
+          "max": 0.9785,
+          "p95": 0.9783
+        },
+        "peak_total_ram_gib": {
+          "count": 3,
+          "mean": 0.4787,
+          "std": 0.0019,
+          "min": 0.4771,
+          "max": 0.4808,
+          "p95": 0.4805
+        },
+        "mean_total_ram_gib": {
+          "count": 3,
+          "mean": 0.477,
+          "std": 0.0025,
+          "min": 0.4749,
+          "max": 0.4798,
+          "p95": 0.4794
+        },
+        "px4_mem_peak_mib": {
+          "count": 3,
+          "mean": 168.5333,
+          "std": 1.097,
+          "min": 167.3,
+          "max": 169.4,
+          "p95": 169.35
+        },
+        "ros2_mem_peak_mib": {
+          "count": 3,
+          "mean": 322.1,
+          "std": 1.6643,
+          "min": 320.9,
+          "max": 324.0,
+          "p95": 323.74
+        },
+        "peak_total_cpu_pct": {
+          "count": 3,
+          "mean": 190.4867,
+          "std": 22.6237,
+          "min": 176.19,
+          "max": 216.57,
+          "p95": 212.783
+        },
+        "mean_total_cpu_pct": {
+          "count": 3,
+          "mean": 165.5767,
+          "std": 4.8982,
+          "min": 162.24,
+          "max": 171.2,
+          "p95": 170.409
+        },
+        "px4_cpu_mean_pct": {
+          "count": 3,
+          "mean": 103.3733,
+          "std": 3.89,
+          "min": 99.49,
+          "max": 107.27,
+          "p95": 106.879
+        },
+        "ros2_cpu_mean_pct": {
+          "count": 3,
+          "mean": 62.2,
+          "std": 2.8758,
+          "min": 58.88,
+          "max": 63.92,
+          "p95": 63.908
+        },
+        "ros2_cpu_peak_pct": {
+          "count": 3,
+          "mean": 90.0,
+          "std": 24.2705,
+          "min": 64.53,
+          "max": 112.86,
+          "p95": 110.835
+        },
         "startup_failure_count": {
+          "count": 3,
+          "mean": 0.0,
+          "std": 0.0,
+          "min": 0.0,
+          "max": 0.0,
+          "p95": 0.0
+        },
+        "stale_samples_raw": {
+          "count": 3,
+          "mean": 0.0,
+          "std": 0.0,
+          "min": 0.0,
+          "max": 0.0,
+          "p95": 0.0
+        },
+        "steady_stale_samples": {
+          "count": 3,
+          "mean": 0.0,
+          "std": 0.0,
+          "min": 0.0,
+          "max": 0.0,
+          "p95": 0.0
+        },
+        "battery_freeze_samples": {
+          "count": 3,
+          "mean": 0.0,
+          "std": 0.0,
+          "min": 0.0,
+          "max": 0.0,
+          "p95": 0.0
+        },
+        "truth_error_rms_m": {
+          "count": 3,
+          "mean": 0.0534,
+          "std": 0.0079,
+          "min": 0.0445,
+          "max": 0.0597,
+          "p95": 0.0593
+        },
+        "truth_error_p95_m": {
+          "count": 3,
+          "mean": 0.0818,
+          "std": 0.0093,
+          "min": 0.071,
+          "max": 0.0874,
+          "p95": 0.0874
+        },
+        "truth_error_max_m": {
+          "count": 3,
+          "mean": 0.1728,
+          "std": 0.0166,
+          "min": 0.1566,
+          "max": 0.1897,
+          "p95": 0.1879
+        },
+        "min_separation_m": {
+          "count": 3,
+          "mean": 1.9436,
+          "std": 0.0054,
+          "min": 1.9384,
+          "max": 1.9492,
+          "p95": 1.9486
+        },
+        "px4_battery_unhealthy_lines": {
+          "count": 3,
+          "mean": 0.0,
+          "std": 0.0,
+          "min": 0.0,
+          "max": 0.0,
+          "p95": 0.0
+        },
+        "boot_and_calibrate_s": {
+          "count": 3,
+          "mean": 19.9733,
+          "std": 0.0948,
+          "min": 19.889,
+          "max": 20.076,
+          "p95": 20.0639
+        },
+        "takeoff_s": {
+          "count": 3,
+          "mean": 16.5527,
+          "std": 0.1509,
+          "min": 16.383,
+          "max": 16.672,
+          "p95": 16.6651
+        }
+      }
+    },
+    {
+      "n": 5,
+      "repeats": 3,
+      "all_telemetry_healthy_count": 3,
+      "all_telemetry_healthy_rate": 1.0,
+      "pose_comms_all_healthy_count": 3,
+      "startup_failed_runs": 0,
+      "battery_freeze_drones_per_repeat": [
+        [],
+        [],
+        []
+      ],
+      "stats": {
+        "real_time_factor": {
+          "count": 3,
+          "mean": 0.9987,
+          "std": 0.0002,
+          "min": 0.9985,
+          "max": 0.9989,
+          "p95": 0.9989
+        },
+        "mean_gz_rtf": {
+          "count": 3,
+          "mean": 0.9815,
+          "std": 0.0024,
+          "min": 0.9788,
+          "max": 0.983,
+          "p95": 0.983
+        },
+        "peak_total_ram_gib": {
+          "count": 3,
+          "mean": 1.0696,
+          "std": 0.0064,
+          "min": 1.0649,
+          "max": 1.0769,
+          "p95": 1.0759
+        },
+        "mean_total_ram_gib": {
+          "count": 3,
+          "mean": 1.0678,
+          "std": 0.0064,
+          "min": 1.063,
+          "max": 1.0751,
+          "p95": 1.0741
+        },
+        "px4_mem_peak_mib": {
+          "count": 3,
+          "mean": 242.2,
+          "std": 0.1,
+          "min": 242.1,
+          "max": 242.3,
+          "p95": 242.29
+        },
+        "ros2_mem_peak_mib": {
+          "count": 3,
+          "mean": 853.4333,
+          "std": 6.5592,
+          "min": 848.6,
+          "max": 860.9,
+          "p95": 859.89
+        },
+        "peak_total_cpu_pct": {
+          "count": 3,
+          "mean": 323.8333,
+          "std": 35.9961,
+          "min": 282.27,
+          "max": 344.91,
+          "p95": 344.851
+        },
+        "mean_total_cpu_pct": {
+          "count": 3,
+          "mean": 271.4033,
+          "std": 4.0087,
+          "min": 268.57,
+          "max": 275.99,
+          "p95": 275.356
+        },
+        "px4_cpu_mean_pct": {
+          "count": 3,
+          "mean": 157.8033,
+          "std": 2.2812,
+          "min": 155.21,
+          "max": 159.5,
+          "p95": 159.42
+        },
+        "ros2_cpu_mean_pct": {
+          "count": 3,
+          "mean": 113.6033,
+          "std": 2.7774,
+          "min": 110.95,
+          "max": 116.49,
+          "p95": 116.178
+        },
+        "ros2_cpu_peak_pct": {
+          "count": 3,
+          "mean": 165.4467,
+          "std": 37.7815,
+          "min": 121.86,
+          "max": 188.85,
+          "p95": 188.528
+        },
+        "startup_failure_count": {
+          "count": 3,
+          "mean": 0.0,
+          "std": 0.0,
+          "min": 0.0,
+          "max": 0.0,
+          "p95": 0.0
+        },
+        "stale_samples_raw": {
           "count": 3,
           "mean": 1.0,
           "std": 0.0,
@@ -166,61 +562,53 @@
           "max": 1.0,
           "p95": 1.0
         },
-        "stale_samples_raw": {
-          "count": 0,
-          "mean": null,
-          "std": null,
-          "min": null,
-          "max": null,
-          "p95": null
-        },
         "steady_stale_samples": {
           "count": 3,
-          "mean": -1.0,
+          "mean": 0.0,
           "std": 0.0,
-          "min": -1.0,
-          "max": -1.0,
-          "p95": -1.0
+          "min": 0.0,
+          "max": 0.0,
+          "p95": 0.0
         },
         "battery_freeze_samples": {
-          "count": 0,
-          "mean": null,
-          "std": null,
-          "min": null,
-          "max": null,
-          "p95": null
+          "count": 3,
+          "mean": 0.0,
+          "std": 0.0,
+          "min": 0.0,
+          "max": 0.0,
+          "p95": 0.0
         },
         "truth_error_rms_m": {
-          "count": 0,
-          "mean": null,
-          "std": null,
-          "min": null,
-          "max": null,
-          "p95": null
+          "count": 3,
+          "mean": 0.0486,
+          "std": 0.0009,
+          "min": 0.0475,
+          "max": 0.0492,
+          "p95": 0.0492
         },
         "truth_error_p95_m": {
-          "count": 0,
-          "mean": null,
-          "std": null,
-          "min": null,
-          "max": null,
-          "p95": null
+          "count": 3,
+          "mean": 0.0782,
+          "std": 0.0053,
+          "min": 0.0721,
+          "max": 0.0815,
+          "p95": 0.0815
         },
         "truth_error_max_m": {
-          "count": 0,
-          "mean": null,
-          "std": null,
-          "min": null,
-          "max": null,
-          "p95": null
+          "count": 3,
+          "mean": 0.2004,
+          "std": 0.0192,
+          "min": 0.179,
+          "max": 0.216,
+          "p95": 0.215
         },
         "min_separation_m": {
-          "count": 0,
-          "mean": null,
-          "std": null,
-          "min": null,
-          "max": null,
-          "p95": null
+          "count": 3,
+          "mean": 1.8966,
+          "std": 0.0081,
+          "min": 1.8873,
+          "max": 1.9016,
+          "p95": 1.9015
         },
         "px4_battery_unhealthy_lines": {
           "count": 3,
@@ -231,571 +619,131 @@
           "p95": 0.0
         },
         "boot_and_calibrate_s": {
-          "count": 0,
-          "mean": null,
-          "std": null,
-          "min": null,
-          "max": null,
-          "p95": null
+          "count": 3,
+          "mean": 44.689,
+          "std": 0.5801,
+          "min": 44.114,
+          "max": 45.274,
+          "p95": 45.2145
         },
         "takeoff_s": {
-          "count": 0,
-          "mean": null,
-          "std": null,
-          "min": null,
-          "max": null,
-          "p95": null
-        }
-      }
-    },
-    {
-      "n": 2,
-      "repeats": 3,
-      "all_telemetry_healthy_count": 0,
-      "all_telemetry_healthy_rate": 0.0,
-      "pose_comms_all_healthy_count": 0,
-      "startup_failed_runs": 3,
-      "battery_freeze_drones_per_repeat": [
-        [],
-        [],
-        []
-      ],
-      "stats": {
-        "real_time_factor": {
-          "count": 0,
-          "mean": null,
-          "std": null,
-          "min": null,
-          "max": null,
-          "p95": null
-        },
-        "mean_gz_rtf": {
-          "count": 0,
-          "mean": null,
-          "std": null,
-          "min": null,
-          "max": null,
-          "p95": null
-        },
-        "peak_total_ram_gib": {
-          "count": 0,
-          "mean": null,
-          "std": null,
-          "min": null,
-          "max": null,
-          "p95": null
-        },
-        "mean_total_ram_gib": {
-          "count": 0,
-          "mean": null,
-          "std": null,
-          "min": null,
-          "max": null,
-          "p95": null
-        },
-        "px4_mem_peak_mib": {
-          "count": 0,
-          "mean": null,
-          "std": null,
-          "min": null,
-          "max": null,
-          "p95": null
-        },
-        "ros2_mem_peak_mib": {
-          "count": 0,
-          "mean": null,
-          "std": null,
-          "min": null,
-          "max": null,
-          "p95": null
-        },
-        "peak_total_cpu_pct": {
-          "count": 0,
-          "mean": null,
-          "std": null,
-          "min": null,
-          "max": null,
-          "p95": null
-        },
-        "mean_total_cpu_pct": {
-          "count": 0,
-          "mean": null,
-          "std": null,
-          "min": null,
-          "max": null,
-          "p95": null
-        },
-        "px4_cpu_mean_pct": {
-          "count": 0,
-          "mean": null,
-          "std": null,
-          "min": null,
-          "max": null,
-          "p95": null
-        },
-        "ros2_cpu_mean_pct": {
-          "count": 0,
-          "mean": null,
-          "std": null,
-          "min": null,
-          "max": null,
-          "p95": null
-        },
-        "ros2_cpu_peak_pct": {
-          "count": 0,
-          "mean": null,
-          "std": null,
-          "min": null,
-          "max": null,
-          "p95": null
-        },
-        "startup_failure_count": {
           "count": 3,
-          "mean": 2.0,
-          "std": 0.0,
-          "min": 2.0,
-          "max": 2.0,
-          "p95": 2.0
-        },
-        "stale_samples_raw": {
-          "count": 0,
-          "mean": null,
-          "std": null,
-          "min": null,
-          "max": null,
-          "p95": null
-        },
-        "steady_stale_samples": {
-          "count": 3,
-          "mean": -1.0,
-          "std": 0.0,
-          "min": -1.0,
-          "max": -1.0,
-          "p95": -1.0
-        },
-        "battery_freeze_samples": {
-          "count": 0,
-          "mean": null,
-          "std": null,
-          "min": null,
-          "max": null,
-          "p95": null
-        },
-        "truth_error_rms_m": {
-          "count": 0,
-          "mean": null,
-          "std": null,
-          "min": null,
-          "max": null,
-          "p95": null
-        },
-        "truth_error_p95_m": {
-          "count": 0,
-          "mean": null,
-          "std": null,
-          "min": null,
-          "max": null,
-          "p95": null
-        },
-        "truth_error_max_m": {
-          "count": 0,
-          "mean": null,
-          "std": null,
-          "min": null,
-          "max": null,
-          "p95": null
-        },
-        "min_separation_m": {
-          "count": 0,
-          "mean": null,
-          "std": null,
-          "min": null,
-          "max": null,
-          "p95": null
-        },
-        "px4_battery_unhealthy_lines": {
-          "count": 3,
-          "mean": 0.0,
-          "std": 0.0,
-          "min": 0.0,
-          "max": 0.0,
-          "p95": 0.0
-        },
-        "boot_and_calibrate_s": {
-          "count": 0,
-          "mean": null,
-          "std": null,
-          "min": null,
-          "max": null,
-          "p95": null
-        },
-        "takeoff_s": {
-          "count": 0,
-          "mean": null,
-          "std": null,
-          "min": null,
-          "max": null,
-          "p95": null
-        }
-      }
-    },
-    {
-      "n": 5,
-      "repeats": 3,
-      "all_telemetry_healthy_count": 0,
-      "all_telemetry_healthy_rate": 0.0,
-      "pose_comms_all_healthy_count": 0,
-      "startup_failed_runs": 3,
-      "battery_freeze_drones_per_repeat": [
-        [],
-        [],
-        []
-      ],
-      "stats": {
-        "real_time_factor": {
-          "count": 0,
-          "mean": null,
-          "std": null,
-          "min": null,
-          "max": null,
-          "p95": null
-        },
-        "mean_gz_rtf": {
-          "count": 0,
-          "mean": null,
-          "std": null,
-          "min": null,
-          "max": null,
-          "p95": null
-        },
-        "peak_total_ram_gib": {
-          "count": 0,
-          "mean": null,
-          "std": null,
-          "min": null,
-          "max": null,
-          "p95": null
-        },
-        "mean_total_ram_gib": {
-          "count": 0,
-          "mean": null,
-          "std": null,
-          "min": null,
-          "max": null,
-          "p95": null
-        },
-        "px4_mem_peak_mib": {
-          "count": 0,
-          "mean": null,
-          "std": null,
-          "min": null,
-          "max": null,
-          "p95": null
-        },
-        "ros2_mem_peak_mib": {
-          "count": 0,
-          "mean": null,
-          "std": null,
-          "min": null,
-          "max": null,
-          "p95": null
-        },
-        "peak_total_cpu_pct": {
-          "count": 0,
-          "mean": null,
-          "std": null,
-          "min": null,
-          "max": null,
-          "p95": null
-        },
-        "mean_total_cpu_pct": {
-          "count": 0,
-          "mean": null,
-          "std": null,
-          "min": null,
-          "max": null,
-          "p95": null
-        },
-        "px4_cpu_mean_pct": {
-          "count": 0,
-          "mean": null,
-          "std": null,
-          "min": null,
-          "max": null,
-          "p95": null
-        },
-        "ros2_cpu_mean_pct": {
-          "count": 0,
-          "mean": null,
-          "std": null,
-          "min": null,
-          "max": null,
-          "p95": null
-        },
-        "ros2_cpu_peak_pct": {
-          "count": 0,
-          "mean": null,
-          "std": null,
-          "min": null,
-          "max": null,
-          "p95": null
-        },
-        "startup_failure_count": {
-          "count": 3,
-          "mean": 5.0,
-          "std": 0.0,
-          "min": 5.0,
-          "max": 5.0,
-          "p95": 5.0
-        },
-        "stale_samples_raw": {
-          "count": 0,
-          "mean": null,
-          "std": null,
-          "min": null,
-          "max": null,
-          "p95": null
-        },
-        "steady_stale_samples": {
-          "count": 3,
-          "mean": -1.0,
-          "std": 0.0,
-          "min": -1.0,
-          "max": -1.0,
-          "p95": -1.0
-        },
-        "battery_freeze_samples": {
-          "count": 0,
-          "mean": null,
-          "std": null,
-          "min": null,
-          "max": null,
-          "p95": null
-        },
-        "truth_error_rms_m": {
-          "count": 0,
-          "mean": null,
-          "std": null,
-          "min": null,
-          "max": null,
-          "p95": null
-        },
-        "truth_error_p95_m": {
-          "count": 0,
-          "mean": null,
-          "std": null,
-          "min": null,
-          "max": null,
-          "p95": null
-        },
-        "truth_error_max_m": {
-          "count": 0,
-          "mean": null,
-          "std": null,
-          "min": null,
-          "max": null,
-          "p95": null
-        },
-        "min_separation_m": {
-          "count": 0,
-          "mean": null,
-          "std": null,
-          "min": null,
-          "max": null,
-          "p95": null
-        },
-        "px4_battery_unhealthy_lines": {
-          "count": 3,
-          "mean": 0.0,
-          "std": 0.0,
-          "min": 0.0,
-          "max": 0.0,
-          "p95": 0.0
-        },
-        "boot_and_calibrate_s": {
-          "count": 0,
-          "mean": null,
-          "std": null,
-          "min": null,
-          "max": null,
-          "p95": null
-        },
-        "takeoff_s": {
-          "count": 0,
-          "mean": null,
-          "std": null,
-          "min": null,
-          "max": null,
-          "p95": null
+          "mean": 33.7907,
+          "std": 0.611,
+          "min": 33.135,
+          "max": 34.344,
+          "p95": 34.2989
         }
       }
     },
     {
       "n": 10,
       "repeats": 3,
-      "all_telemetry_healthy_count": 0,
-      "all_telemetry_healthy_rate": 0.0,
-      "pose_comms_all_healthy_count": 0,
-      "startup_failed_runs": 3,
+      "all_telemetry_healthy_count": 1,
+      "all_telemetry_healthy_rate": 0.3333,
+      "pose_comms_all_healthy_count": 3,
+      "startup_failed_runs": 0,
       "battery_freeze_drones_per_repeat": [
         [],
-        [],
-        []
+        [
+          2,
+          3
+        ],
+        [
+          6,
+          7
+        ]
       ],
       "stats": {
         "real_time_factor": {
-          "count": 0,
-          "mean": null,
-          "std": null,
-          "min": null,
-          "max": null,
-          "p95": null
+          "count": 3,
+          "mean": 0.9944,
+          "std": 0.0016,
+          "min": 0.9925,
+          "max": 0.9956,
+          "p95": 0.9955
         },
         "mean_gz_rtf": {
-          "count": 0,
-          "mean": null,
-          "std": null,
-          "min": null,
-          "max": null,
-          "p95": null
+          "count": 3,
+          "mean": 0.9727,
+          "std": 0.0096,
+          "min": 0.9624,
+          "max": 0.9813,
+          "p95": 0.9806
         },
         "peak_total_ram_gib": {
-          "count": 0,
-          "mean": null,
-          "std": null,
-          "min": null,
-          "max": null,
-          "p95": null
+          "count": 3,
+          "mean": 2.6244,
+          "std": 0.0145,
+          "min": 2.6077,
+          "max": 2.6334,
+          "p95": 2.6333
         },
         "mean_total_ram_gib": {
-          "count": 0,
-          "mean": null,
-          "std": null,
-          "min": null,
-          "max": null,
-          "p95": null
+          "count": 3,
+          "mean": 2.6214,
+          "std": 0.0149,
+          "min": 2.6043,
+          "max": 2.6313,
+          "p95": 2.631
         },
         "px4_mem_peak_mib": {
-          "count": 0,
-          "mean": null,
-          "std": null,
-          "min": null,
-          "max": null,
-          "p95": null
+          "count": 3,
+          "mean": 369.6667,
+          "std": 0.2887,
+          "min": 369.5,
+          "max": 370.0,
+          "p95": 369.95
         },
         "ros2_mem_peak_mib": {
-          "count": 0,
-          "mean": null,
-          "std": null,
-          "min": null,
-          "max": null,
-          "p95": null
+          "count": 3,
+          "mean": 2318.0,
+          "std": 14.8462,
+          "min": 2300.9,
+          "max": 2327.6,
+          "p95": 2327.39
         },
         "peak_total_cpu_pct": {
-          "count": 0,
-          "mean": null,
-          "std": null,
-          "min": null,
-          "max": null,
-          "p95": null
+          "count": 3,
+          "mean": 703.1767,
+          "std": 1.1756,
+          "min": 701.84,
+          "max": 704.05,
+          "p95": 704.009
         },
         "mean_total_cpu_pct": {
-          "count": 0,
-          "mean": null,
-          "std": null,
-          "min": null,
-          "max": null,
-          "p95": null
+          "count": 3,
+          "mean": 680.7467,
+          "std": 3.5835,
+          "min": 678.3,
+          "max": 684.86,
+          "p95": 684.282
         },
         "px4_cpu_mean_pct": {
-          "count": 0,
-          "mean": null,
-          "std": null,
-          "min": null,
-          "max": null,
-          "p95": null
+          "count": 3,
+          "mean": 376.1967,
+          "std": 1.432,
+          "min": 374.67,
+          "max": 377.51,
+          "p95": 377.4
         },
         "ros2_cpu_mean_pct": {
-          "count": 0,
-          "mean": null,
-          "std": null,
-          "min": null,
-          "max": null,
-          "p95": null
+          "count": 3,
+          "mean": 304.55,
+          "std": 4.887,
+          "min": 301.57,
+          "max": 310.19,
+          "p95": 309.36
         },
         "ros2_cpu_peak_pct": {
-          "count": 0,
-          "mean": null,
-          "std": null,
-          "min": null,
-          "max": null,
-          "p95": null
+          "count": 3,
+          "mean": 320.4033,
+          "std": 4.5103,
+          "min": 315.23,
+          "max": 323.51,
+          "p95": 323.406
         },
         "startup_failure_count": {
-          "count": 3,
-          "mean": 10.0,
-          "std": 0.0,
-          "min": 10.0,
-          "max": 10.0,
-          "p95": 10.0
-        },
-        "stale_samples_raw": {
-          "count": 0,
-          "mean": null,
-          "std": null,
-          "min": null,
-          "max": null,
-          "p95": null
-        },
-        "steady_stale_samples": {
-          "count": 3,
-          "mean": -1.0,
-          "std": 0.0,
-          "min": -1.0,
-          "max": -1.0,
-          "p95": -1.0
-        },
-        "battery_freeze_samples": {
-          "count": 0,
-          "mean": null,
-          "std": null,
-          "min": null,
-          "max": null,
-          "p95": null
-        },
-        "truth_error_rms_m": {
-          "count": 0,
-          "mean": null,
-          "std": null,
-          "min": null,
-          "max": null,
-          "p95": null
-        },
-        "truth_error_p95_m": {
-          "count": 0,
-          "mean": null,
-          "std": null,
-          "min": null,
-          "max": null,
-          "p95": null
-        },
-        "truth_error_max_m": {
-          "count": 0,
-          "mean": null,
-          "std": null,
-          "min": null,
-          "max": null,
-          "p95": null
-        },
-        "min_separation_m": {
-          "count": 0,
-          "mean": null,
-          "std": null,
-          "min": null,
-          "max": null,
-          "p95": null
-        },
-        "px4_battery_unhealthy_lines": {
           "count": 3,
           "mean": 0.0,
           "std": 0.0,
@@ -803,21 +751,85 @@
           "max": 0.0,
           "p95": 0.0
         },
+        "stale_samples_raw": {
+          "count": 3,
+          "mean": 2.6667,
+          "std": 2.0817,
+          "min": 1.0,
+          "max": 5.0,
+          "p95": 4.7
+        },
+        "steady_stale_samples": {
+          "count": 3,
+          "mean": 0.0,
+          "std": 0.0,
+          "min": 0.0,
+          "max": 0.0,
+          "p95": 0.0
+        },
+        "battery_freeze_samples": {
+          "count": 3,
+          "mean": 799.3333,
+          "std": 692.2437,
+          "min": 0.0,
+          "max": 1200.0,
+          "p95": 1199.8
+        },
+        "truth_error_rms_m": {
+          "count": 3,
+          "mean": 0.0562,
+          "std": 0.0068,
+          "min": 0.0515,
+          "max": 0.064,
+          "p95": 0.0629
+        },
+        "truth_error_p95_m": {
+          "count": 3,
+          "mean": 0.0905,
+          "std": 0.0125,
+          "min": 0.0826,
+          "max": 0.1049,
+          "p95": 0.1028
+        },
+        "truth_error_max_m": {
+          "count": 3,
+          "mean": 0.1532,
+          "std": 0.029,
+          "min": 0.1219,
+          "max": 0.179,
+          "p95": 0.177
+        },
+        "min_separation_m": {
+          "count": 3,
+          "mean": 1.9012,
+          "std": 0.0069,
+          "min": 1.8942,
+          "max": 1.9079,
+          "p95": 1.9073
+        },
+        "px4_battery_unhealthy_lines": {
+          "count": 3,
+          "mean": 1.3333,
+          "std": 1.1547,
+          "min": 0.0,
+          "max": 2.0,
+          "p95": 2.0
+        },
         "boot_and_calibrate_s": {
-          "count": 0,
-          "mean": null,
-          "std": null,
-          "min": null,
-          "max": null,
-          "p95": null
+          "count": 3,
+          "mean": 117.2757,
+          "std": 7.125,
+          "min": 109.564,
+          "max": 123.614,
+          "p95": 123.1175
         },
         "takeoff_s": {
-          "count": 0,
-          "mean": null,
-          "std": null,
-          "min": null,
-          "max": null,
-          "p95": null
+          "count": 3,
+          "mean": 83.503,
+          "std": 6.4249,
+          "min": 77.414,
+          "max": 90.218,
+          "p95": 89.4839
         }
       }
     }
@@ -825,16 +837,42 @@
   "runs": [
     {
       "n": 1,
-      "clean_exit_code": 125,
-      "run_exit_code": 125,
-      "startup_failed": true,
-      "startup_failure_count": 1,
-      "physically_hovered": 0,
-      "healthy_pose_comms_streams": 0,
-      "healthy_all_subsystems_streams": 0,
-      "all_telemetry_healthy": false,
-      "pose_comms_all_healthy": false,
-      "steady_stale_samples": -1,
+      "clean_exit_code": 0,
+      "run_exit_code": 0,
+      "startup_failed": false,
+      "startup_failure_count": 0,
+      "physically_hovered": 1,
+      "healthy_pose_comms_streams": 1,
+      "healthy_all_subsystems_streams": 1,
+      "pose_comms_all_healthy": true,
+      "all_telemetry_healthy": true,
+      "duration_wall_s": 59.899,
+      "duration_sim_s": 59.768,
+      "real_time_factor": 0.9978,
+      "mean_gz_rtf": 0.9792,
+      "peak_total_ram_gib": 0.3332,
+      "mean_total_ram_gib": 0.3324,
+      "px4_mem_peak_mib": 143.1,
+      "ros2_mem_peak_mib": 198.3,
+      "peak_total_cpu_pct": 143.87,
+      "mean_total_cpu_pct": 125.57,
+      "px4_cpu_mean_pct": 78.71,
+      "px4_cpu_peak_pct": 91.18,
+      "ros2_cpu_mean_pct": 46.86,
+      "ros2_cpu_peak_pct": 54.44,
+      "stale_samples_raw": 0,
+      "steady_stale_samples": 0,
+      "battery_freeze_samples": 0,
+      "battery_freeze_drones": [],
+      "truth_error_rms_m": 0.0593,
+      "truth_error_p95_m": 0.0881,
+      "truth_error_max_m": 0.1666,
+      "min_separation_m": null,
+      "timings_s": {
+        "boot_and_calibrate_s": 11.998,
+        "takeoff_s": 11.606,
+        "total_run_s": 94.492
+      },
       "stagger_timeouts": 0,
       "partial_hover_events": 0,
       "px4_battery_unhealthy_lines": 0,
@@ -843,16 +881,42 @@
     },
     {
       "n": 2,
-      "clean_exit_code": 125,
-      "run_exit_code": 125,
-      "startup_failed": true,
-      "startup_failure_count": 2,
-      "physically_hovered": 0,
-      "healthy_pose_comms_streams": 0,
-      "healthy_all_subsystems_streams": 0,
-      "all_telemetry_healthy": false,
-      "pose_comms_all_healthy": false,
-      "steady_stale_samples": -1,
+      "clean_exit_code": 0,
+      "run_exit_code": 0,
+      "startup_failed": false,
+      "startup_failure_count": 0,
+      "physically_hovered": 2,
+      "healthy_pose_comms_streams": 2,
+      "healthy_all_subsystems_streams": 2,
+      "pose_comms_all_healthy": true,
+      "all_telemetry_healthy": true,
+      "duration_wall_s": 59.9,
+      "duration_sim_s": 59.952,
+      "real_time_factor": 1.0009,
+      "mean_gz_rtf": 0.9763,
+      "peak_total_ram_gib": 0.4808,
+      "mean_total_ram_gib": 0.4798,
+      "px4_mem_peak_mib": 168.9,
+      "ros2_mem_peak_mib": 324.0,
+      "peak_total_cpu_pct": 176.19,
+      "mean_total_cpu_pct": 162.24,
+      "px4_cpu_mean_pct": 103.36,
+      "px4_cpu_peak_pct": 116.52,
+      "ros2_cpu_mean_pct": 58.88,
+      "ros2_cpu_peak_pct": 64.53,
+      "stale_samples_raw": 0,
+      "steady_stale_samples": 0,
+      "battery_freeze_samples": 0,
+      "battery_freeze_drones": [],
+      "truth_error_rms_m": 0.0445,
+      "truth_error_p95_m": 0.071,
+      "truth_error_max_m": 0.1721,
+      "min_separation_m": 1.9431,
+      "timings_s": {
+        "boot_and_calibrate_s": 19.955,
+        "takeoff_s": 16.603,
+        "total_run_s": 107.475
+      },
       "stagger_timeouts": 0,
       "partial_hover_events": 0,
       "px4_battery_unhealthy_lines": 0,
@@ -861,16 +925,42 @@
     },
     {
       "n": 5,
-      "clean_exit_code": 125,
-      "run_exit_code": 125,
-      "startup_failed": true,
-      "startup_failure_count": 5,
-      "physically_hovered": 0,
-      "healthy_pose_comms_streams": 0,
-      "healthy_all_subsystems_streams": 0,
-      "all_telemetry_healthy": false,
-      "pose_comms_all_healthy": false,
-      "steady_stale_samples": -1,
+      "clean_exit_code": 0,
+      "run_exit_code": 0,
+      "startup_failed": false,
+      "startup_failure_count": 0,
+      "physically_hovered": 5,
+      "healthy_pose_comms_streams": 5,
+      "healthy_all_subsystems_streams": 5,
+      "pose_comms_all_healthy": true,
+      "all_telemetry_healthy": true,
+      "duration_wall_s": 59.899,
+      "duration_sim_s": 59.812,
+      "real_time_factor": 0.9985,
+      "mean_gz_rtf": 0.983,
+      "peak_total_ram_gib": 1.0649,
+      "mean_total_ram_gib": 1.063,
+      "px4_mem_peak_mib": 242.1,
+      "ros2_mem_peak_mib": 848.6,
+      "peak_total_cpu_pct": 344.91,
+      "mean_total_cpu_pct": 275.99,
+      "px4_cpu_mean_pct": 159.5,
+      "px4_cpu_peak_pct": 171.03,
+      "ros2_cpu_mean_pct": 116.49,
+      "ros2_cpu_peak_pct": 188.85,
+      "stale_samples_raw": 1,
+      "steady_stale_samples": 0,
+      "battery_freeze_samples": 0,
+      "battery_freeze_drones": [],
+      "truth_error_rms_m": 0.0475,
+      "truth_error_p95_m": 0.0721,
+      "truth_error_max_m": 0.2062,
+      "min_separation_m": 1.8873,
+      "timings_s": {
+        "boot_and_calibrate_s": 44.679,
+        "takeoff_s": 34.344,
+        "total_run_s": 150.289
+      },
       "stagger_timeouts": 0,
       "partial_hover_events": 0,
       "px4_battery_unhealthy_lines": 0,
@@ -879,16 +969,42 @@
     },
     {
       "n": 10,
-      "clean_exit_code": 125,
-      "run_exit_code": 125,
-      "startup_failed": true,
-      "startup_failure_count": 10,
-      "physically_hovered": 0,
-      "healthy_pose_comms_streams": 0,
-      "healthy_all_subsystems_streams": 0,
-      "all_telemetry_healthy": false,
-      "pose_comms_all_healthy": false,
-      "steady_stale_samples": -1,
+      "clean_exit_code": 0,
+      "run_exit_code": 0,
+      "startup_failed": false,
+      "startup_failure_count": 0,
+      "physically_hovered": 10,
+      "healthy_pose_comms_streams": 10,
+      "healthy_all_subsystems_streams": 10,
+      "pose_comms_all_healthy": true,
+      "all_telemetry_healthy": true,
+      "duration_wall_s": 59.8,
+      "duration_sim_s": 59.504,
+      "real_time_factor": 0.995,
+      "mean_gz_rtf": 0.9745,
+      "peak_total_ram_gib": 2.6334,
+      "mean_total_ram_gib": 2.6313,
+      "px4_mem_peak_mib": 369.5,
+      "ros2_mem_peak_mib": 2327.6,
+      "peak_total_cpu_pct": 704.05,
+      "mean_total_cpu_pct": 679.08,
+      "px4_cpu_mean_pct": 377.51,
+      "px4_cpu_peak_pct": 389.72,
+      "ros2_cpu_mean_pct": 301.57,
+      "ros2_cpu_peak_pct": 315.23,
+      "stale_samples_raw": 1,
+      "steady_stale_samples": 0,
+      "battery_freeze_samples": 0,
+      "battery_freeze_drones": [],
+      "truth_error_rms_m": 0.0531,
+      "truth_error_p95_m": 0.0826,
+      "truth_error_max_m": 0.1588,
+      "min_separation_m": 1.8942,
+      "timings_s": {
+        "boot_and_calibrate_s": 123.614,
+        "takeoff_s": 77.414,
+        "total_run_s": 277.806
+      },
       "stagger_timeouts": 0,
       "partial_hover_events": 0,
       "px4_battery_unhealthy_lines": 0,
@@ -897,16 +1013,42 @@
     },
     {
       "n": 1,
-      "clean_exit_code": 125,
-      "run_exit_code": 125,
-      "startup_failed": true,
-      "startup_failure_count": 1,
-      "physically_hovered": 0,
-      "healthy_pose_comms_streams": 0,
-      "healthy_all_subsystems_streams": 0,
-      "all_telemetry_healthy": false,
-      "pose_comms_all_healthy": false,
-      "steady_stale_samples": -1,
+      "clean_exit_code": 0,
+      "run_exit_code": 0,
+      "startup_failed": false,
+      "startup_failure_count": 0,
+      "physically_hovered": 1,
+      "healthy_pose_comms_streams": 1,
+      "healthy_all_subsystems_streams": 1,
+      "pose_comms_all_healthy": true,
+      "all_telemetry_healthy": true,
+      "duration_wall_s": 59.9,
+      "duration_sim_s": 59.836,
+      "real_time_factor": 0.9989,
+      "mean_gz_rtf": 0.9748,
+      "peak_total_ram_gib": 0.3387,
+      "mean_total_ram_gib": 0.3327,
+      "px4_mem_peak_mib": 143.1,
+      "ros2_mem_peak_mib": 204.4,
+      "peak_total_cpu_pct": 177.7,
+      "mean_total_cpu_pct": 124.13,
+      "px4_cpu_mean_pct": 77.22,
+      "px4_cpu_peak_pct": 88.72,
+      "ros2_cpu_mean_pct": 46.91,
+      "ros2_cpu_peak_pct": 104.06,
+      "stale_samples_raw": 0,
+      "steady_stale_samples": 0,
+      "battery_freeze_samples": 0,
+      "battery_freeze_drones": [],
+      "truth_error_rms_m": 0.0417,
+      "truth_error_p95_m": 0.0652,
+      "truth_error_max_m": 0.1315,
+      "min_separation_m": null,
+      "timings_s": {
+        "boot_and_calibrate_s": 12.051,
+        "takeoff_s": 11.401,
+        "total_run_s": 94.448
+      },
       "stagger_timeouts": 0,
       "partial_hover_events": 0,
       "px4_battery_unhealthy_lines": 0,
@@ -915,16 +1057,42 @@
     },
     {
       "n": 2,
-      "clean_exit_code": 125,
-      "run_exit_code": 125,
-      "startup_failed": true,
-      "startup_failure_count": 2,
-      "physically_hovered": 0,
-      "healthy_pose_comms_streams": 0,
-      "healthy_all_subsystems_streams": 0,
-      "all_telemetry_healthy": false,
-      "pose_comms_all_healthy": false,
-      "steady_stale_samples": -1,
+      "clean_exit_code": 0,
+      "run_exit_code": 0,
+      "startup_failed": false,
+      "startup_failure_count": 0,
+      "physically_hovered": 2,
+      "healthy_pose_comms_streams": 2,
+      "healthy_all_subsystems_streams": 2,
+      "pose_comms_all_healthy": true,
+      "all_telemetry_healthy": true,
+      "duration_wall_s": 59.899,
+      "duration_sim_s": 59.844,
+      "real_time_factor": 0.9991,
+      "mean_gz_rtf": 0.9785,
+      "peak_total_ram_gib": 0.4781,
+      "mean_total_ram_gib": 0.4749,
+      "px4_mem_peak_mib": 169.4,
+      "ros2_mem_peak_mib": 320.9,
+      "peak_total_cpu_pct": 178.7,
+      "mean_total_cpu_pct": 171.2,
+      "px4_cpu_mean_pct": 107.27,
+      "px4_cpu_peak_pct": 114.2,
+      "ros2_cpu_mean_pct": 63.92,
+      "ros2_cpu_peak_pct": 92.61,
+      "stale_samples_raw": 0,
+      "steady_stale_samples": 0,
+      "battery_freeze_samples": 0,
+      "battery_freeze_drones": [],
+      "truth_error_rms_m": 0.0597,
+      "truth_error_p95_m": 0.0869,
+      "truth_error_max_m": 0.1566,
+      "min_separation_m": 1.9384,
+      "timings_s": {
+        "boot_and_calibrate_s": 20.076,
+        "takeoff_s": 16.383,
+        "total_run_s": 108.468
+      },
       "stagger_timeouts": 0,
       "partial_hover_events": 0,
       "px4_battery_unhealthy_lines": 0,
@@ -933,16 +1101,42 @@
     },
     {
       "n": 5,
-      "clean_exit_code": 125,
-      "run_exit_code": 125,
-      "startup_failed": true,
-      "startup_failure_count": 5,
-      "physically_hovered": 0,
-      "healthy_pose_comms_streams": 0,
-      "healthy_all_subsystems_streams": 0,
-      "all_telemetry_healthy": false,
-      "pose_comms_all_healthy": false,
-      "steady_stale_samples": -1,
+      "clean_exit_code": 0,
+      "run_exit_code": 0,
+      "startup_failed": false,
+      "startup_failure_count": 0,
+      "physically_hovered": 5,
+      "healthy_pose_comms_streams": 5,
+      "healthy_all_subsystems_streams": 5,
+      "pose_comms_all_healthy": true,
+      "all_telemetry_healthy": true,
+      "duration_wall_s": 59.901,
+      "duration_sim_s": 59.824,
+      "real_time_factor": 0.9987,
+      "mean_gz_rtf": 0.9788,
+      "peak_total_ram_gib": 1.067,
+      "mean_total_ram_gib": 1.0652,
+      "px4_mem_peak_mib": 242.2,
+      "ros2_mem_peak_mib": 850.8,
+      "peak_total_cpu_pct": 282.27,
+      "mean_total_cpu_pct": 269.65,
+      "px4_cpu_mean_pct": 158.7,
+      "px4_cpu_peak_pct": 162.7,
+      "ros2_cpu_mean_pct": 110.95,
+      "ros2_cpu_peak_pct": 121.86,
+      "stale_samples_raw": 1,
+      "steady_stale_samples": 0,
+      "battery_freeze_samples": 0,
+      "battery_freeze_drones": [],
+      "truth_error_rms_m": 0.0492,
+      "truth_error_p95_m": 0.0815,
+      "truth_error_max_m": 0.216,
+      "min_separation_m": 1.901,
+      "timings_s": {
+        "boot_and_calibrate_s": 45.274,
+        "takeoff_s": 33.893,
+        "total_run_s": 150.177
+      },
       "stagger_timeouts": 0,
       "partial_hover_events": 0,
       "px4_battery_unhealthy_lines": 0,
@@ -951,34 +1145,89 @@
     },
     {
       "n": 10,
-      "clean_exit_code": 125,
-      "run_exit_code": 125,
-      "startup_failed": true,
-      "startup_failure_count": 10,
-      "physically_hovered": 0,
-      "healthy_pose_comms_streams": 0,
-      "healthy_all_subsystems_streams": 0,
+      "clean_exit_code": 0,
+      "run_exit_code": 0,
+      "startup_failed": false,
+      "startup_failure_count": 0,
+      "physically_hovered": 10,
+      "healthy_pose_comms_streams": 10,
+      "healthy_all_subsystems_streams": 8,
+      "pose_comms_all_healthy": true,
       "all_telemetry_healthy": false,
-      "pose_comms_all_healthy": false,
-      "steady_stale_samples": -1,
+      "duration_wall_s": 59.9,
+      "duration_sim_s": 59.636,
+      "real_time_factor": 0.9956,
+      "mean_gz_rtf": 0.9813,
+      "peak_total_ram_gib": 2.6077,
+      "mean_total_ram_gib": 2.6043,
+      "px4_mem_peak_mib": 369.5,
+      "ros2_mem_peak_mib": 2300.9,
+      "peak_total_cpu_pct": 703.64,
+      "mean_total_cpu_pct": 678.3,
+      "px4_cpu_mean_pct": 376.41,
+      "px4_cpu_peak_pct": 388.11,
+      "ros2_cpu_mean_pct": 301.89,
+      "ros2_cpu_peak_pct": 323.51,
+      "stale_samples_raw": 2,
+      "steady_stale_samples": 0,
+      "battery_freeze_samples": 1200,
+      "battery_freeze_drones": [
+        2,
+        3
+      ],
+      "truth_error_rms_m": 0.064,
+      "truth_error_p95_m": 0.1049,
+      "truth_error_max_m": 0.179,
+      "min_separation_m": 1.9015,
+      "timings_s": {
+        "boot_and_calibrate_s": 118.649,
+        "takeoff_s": 82.877,
+        "total_run_s": 277.437
+      },
       "stagger_timeouts": 0,
       "partial_hover_events": 0,
-      "px4_battery_unhealthy_lines": 0,
-      "px4_failsafe_lines": 0,
+      "px4_battery_unhealthy_lines": 2,
+      "px4_failsafe_lines": 2,
       "repeat": 2
     },
     {
       "n": 1,
-      "clean_exit_code": 125,
-      "run_exit_code": 125,
-      "startup_failed": true,
-      "startup_failure_count": 1,
-      "physically_hovered": 0,
-      "healthy_pose_comms_streams": 0,
-      "healthy_all_subsystems_streams": 0,
-      "all_telemetry_healthy": false,
-      "pose_comms_all_healthy": false,
-      "steady_stale_samples": -1,
+      "clean_exit_code": 0,
+      "run_exit_code": 0,
+      "startup_failed": false,
+      "startup_failure_count": 0,
+      "physically_hovered": 1,
+      "healthy_pose_comms_streams": 1,
+      "healthy_all_subsystems_streams": 1,
+      "pose_comms_all_healthy": true,
+      "all_telemetry_healthy": true,
+      "duration_wall_s": 59.902,
+      "duration_sim_s": 59.816,
+      "real_time_factor": 0.9986,
+      "mean_gz_rtf": 0.9735,
+      "peak_total_ram_gib": 0.3338,
+      "mean_total_ram_gib": 0.3329,
+      "px4_mem_peak_mib": 143.6,
+      "ros2_mem_peak_mib": 198.7,
+      "peak_total_cpu_pct": 141.09,
+      "mean_total_cpu_pct": 124.73,
+      "px4_cpu_mean_pct": 78.53,
+      "px4_cpu_peak_pct": 89.97,
+      "ros2_cpu_mean_pct": 46.2,
+      "ros2_cpu_peak_pct": 52.5,
+      "stale_samples_raw": 0,
+      "steady_stale_samples": 0,
+      "battery_freeze_samples": 0,
+      "battery_freeze_drones": [],
+      "truth_error_rms_m": 0.0491,
+      "truth_error_p95_m": 0.0843,
+      "truth_error_max_m": 0.1664,
+      "min_separation_m": null,
+      "timings_s": {
+        "boot_and_calibrate_s": 12.123,
+        "takeoff_s": 11.589,
+        "total_run_s": 94.429
+      },
       "stagger_timeouts": 0,
       "partial_hover_events": 0,
       "px4_battery_unhealthy_lines": 0,
@@ -987,16 +1236,42 @@
     },
     {
       "n": 2,
-      "clean_exit_code": 125,
-      "run_exit_code": 125,
-      "startup_failed": true,
-      "startup_failure_count": 2,
-      "physically_hovered": 0,
-      "healthy_pose_comms_streams": 0,
-      "healthy_all_subsystems_streams": 0,
-      "all_telemetry_healthy": false,
-      "pose_comms_all_healthy": false,
-      "steady_stale_samples": -1,
+      "clean_exit_code": 0,
+      "run_exit_code": 0,
+      "startup_failed": false,
+      "startup_failure_count": 0,
+      "physically_hovered": 2,
+      "healthy_pose_comms_streams": 2,
+      "healthy_all_subsystems_streams": 2,
+      "pose_comms_all_healthy": true,
+      "all_telemetry_healthy": true,
+      "duration_wall_s": 59.899,
+      "duration_sim_s": 59.964,
+      "real_time_factor": 1.0011,
+      "mean_gz_rtf": 0.9715,
+      "peak_total_ram_gib": 0.4771,
+      "mean_total_ram_gib": 0.4762,
+      "px4_mem_peak_mib": 167.3,
+      "ros2_mem_peak_mib": 321.4,
+      "peak_total_cpu_pct": 216.57,
+      "mean_total_cpu_pct": 163.29,
+      "px4_cpu_mean_pct": 99.49,
+      "px4_cpu_peak_pct": 111.15,
+      "ros2_cpu_mean_pct": 63.8,
+      "ros2_cpu_peak_pct": 112.86,
+      "stale_samples_raw": 0,
+      "steady_stale_samples": 0,
+      "battery_freeze_samples": 0,
+      "battery_freeze_drones": [],
+      "truth_error_rms_m": 0.0559,
+      "truth_error_p95_m": 0.0874,
+      "truth_error_max_m": 0.1897,
+      "min_separation_m": 1.9492,
+      "timings_s": {
+        "boot_and_calibrate_s": 19.889,
+        "takeoff_s": 16.672,
+        "total_run_s": 107.463
+      },
       "stagger_timeouts": 0,
       "partial_hover_events": 0,
       "px4_battery_unhealthy_lines": 0,
@@ -1005,16 +1280,42 @@
     },
     {
       "n": 5,
-      "clean_exit_code": 125,
-      "run_exit_code": 125,
-      "startup_failed": true,
-      "startup_failure_count": 5,
-      "physically_hovered": 0,
-      "healthy_pose_comms_streams": 0,
-      "healthy_all_subsystems_streams": 0,
-      "all_telemetry_healthy": false,
-      "pose_comms_all_healthy": false,
-      "steady_stale_samples": -1,
+      "clean_exit_code": 0,
+      "run_exit_code": 0,
+      "startup_failed": false,
+      "startup_failure_count": 0,
+      "physically_hovered": 5,
+      "healthy_pose_comms_streams": 5,
+      "healthy_all_subsystems_streams": 5,
+      "pose_comms_all_healthy": true,
+      "all_telemetry_healthy": true,
+      "duration_wall_s": 59.901,
+      "duration_sim_s": 59.832,
+      "real_time_factor": 0.9989,
+      "mean_gz_rtf": 0.9828,
+      "peak_total_ram_gib": 1.0769,
+      "mean_total_ram_gib": 1.0751,
+      "px4_mem_peak_mib": 242.3,
+      "ros2_mem_peak_mib": 860.9,
+      "peak_total_cpu_pct": 344.32,
+      "mean_total_cpu_pct": 268.57,
+      "px4_cpu_mean_pct": 155.21,
+      "px4_cpu_peak_pct": 159.45,
+      "ros2_cpu_mean_pct": 113.37,
+      "ros2_cpu_peak_pct": 185.63,
+      "stale_samples_raw": 1,
+      "steady_stale_samples": 0,
+      "battery_freeze_samples": 0,
+      "battery_freeze_drones": [],
+      "truth_error_rms_m": 0.049,
+      "truth_error_p95_m": 0.0811,
+      "truth_error_max_m": 0.179,
+      "min_separation_m": 1.9016,
+      "timings_s": {
+        "boot_and_calibrate_s": 44.114,
+        "takeoff_s": 33.135,
+        "total_run_s": 148.048
+      },
       "stagger_timeouts": 0,
       "partial_hover_events": 0,
       "px4_battery_unhealthy_lines": 0,
@@ -1023,20 +1324,49 @@
     },
     {
       "n": 10,
-      "clean_exit_code": 125,
-      "run_exit_code": 125,
-      "startup_failed": true,
-      "startup_failure_count": 10,
-      "physically_hovered": 0,
-      "healthy_pose_comms_streams": 0,
-      "healthy_all_subsystems_streams": 0,
+      "clean_exit_code": 0,
+      "run_exit_code": 0,
+      "startup_failed": false,
+      "startup_failure_count": 0,
+      "physically_hovered": 10,
+      "healthy_pose_comms_streams": 10,
+      "healthy_all_subsystems_streams": 8,
+      "pose_comms_all_healthy": true,
       "all_telemetry_healthy": false,
-      "pose_comms_all_healthy": false,
-      "steady_stale_samples": -1,
+      "duration_wall_s": 59.799,
+      "duration_sim_s": 59.348,
+      "real_time_factor": 0.9925,
+      "mean_gz_rtf": 0.9624,
+      "peak_total_ram_gib": 2.6322,
+      "mean_total_ram_gib": 2.6287,
+      "px4_mem_peak_mib": 370.0,
+      "ros2_mem_peak_mib": 2325.5,
+      "peak_total_cpu_pct": 701.84,
+      "mean_total_cpu_pct": 684.86,
+      "px4_cpu_mean_pct": 374.67,
+      "px4_cpu_peak_pct": 384.07,
+      "ros2_cpu_mean_pct": 310.19,
+      "ros2_cpu_peak_pct": 322.47,
+      "stale_samples_raw": 5,
+      "steady_stale_samples": 0,
+      "battery_freeze_samples": 1198,
+      "battery_freeze_drones": [
+        6,
+        7
+      ],
+      "truth_error_rms_m": 0.0515,
+      "truth_error_p95_m": 0.084,
+      "truth_error_max_m": 0.1219,
+      "min_separation_m": 1.9079,
+      "timings_s": {
+        "boot_and_calibrate_s": 109.564,
+        "takeoff_s": 90.218,
+        "total_run_s": 276.182
+      },
       "stagger_timeouts": 0,
       "partial_hover_events": 0,
-      "px4_battery_unhealthy_lines": 0,
-      "px4_failsafe_lines": 0,
+      "px4_battery_unhealthy_lines": 2,
+      "px4_failsafe_lines": 2,
       "repeat": 3
     }
   ]
