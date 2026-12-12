@@ -20,6 +20,7 @@ setup(
         "console_scripts": [
             "master_node = swarmnet_master.master_node:main",
             "map_ui_node = swarmnet_master.map_ui_node:main",
+            "camera_bridge_node = swarmnet_master.camera_bridge_node:main",
         ]
     },
 )

@@ -81,6 +81,7 @@ def generate_launch_description() -> LaunchDescription:
             DeclareLaunchArgument("enable_map_ui", default_value="true"),
             DeclareLaunchArgument("map_ui_host", default_value="0.0.0.0"),
             DeclareLaunchArgument("map_ui_port", default_value="8080"),
+            DeclareLaunchArgument("enable_camera_bridge", default_value="true"),
         Node(
             package="swarmnet_master",
             executable="master_node",
@@ -128,6 +129,13 @@ def generate_launch_description() -> LaunchDescription:
                 "bind_host": ParameterValue(LaunchConfiguration("map_ui_host"), value_type=str),
                 "port": ParameterValue(LaunchConfiguration("map_ui_port"), value_type=int),
             }],
+            output="screen",
+        ),
+        Node(
+            package="swarmnet_master",
+            executable="camera_bridge_node",
+            name="camera_bridge",
+            condition=IfCondition(LaunchConfiguration("enable_camera_bridge")),
             output="screen",
         ),
             OpaqueFunction(function=_followers),

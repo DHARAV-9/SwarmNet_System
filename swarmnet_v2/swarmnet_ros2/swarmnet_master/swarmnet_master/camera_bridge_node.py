@@ -1,0 +1,436 @@
+#!/usr/bin/env python3
+"""On-demand MJPEG/RTSP camera bridge publishing CompressedImage while browser viewers exist."""
+
+from __future__ import annotations
+
+import io
+import os
+import shlex
+import subprocess
+import threading
+import time
+from typing import Callable
+import urllib.parse
+
+ENV_CAMERA_URL = "SWARM_PHONE_CAMERA_URL"
+ENV_CAMERA_DRONE_ID = "SWARM_PHONE_CAMERA_DRONE_ID"
+
+DEFAULT_MAX_WIDTH = 640
+DEFAULT_MAX_HEIGHT = 480
+DEFAULT_MAX_FPS = 10.0
+DEFAULT_JPEG_QUALITY = 6
+CAMERA_DEMAND_TOPIC = "/swarm/camera_demand"
+_ALLOWED_SCHEMES = {"http", "https", "rtsp", "rtsps"}
+
+
+def camera_compressed_topic(drone_id: int) -> str:
+    """Return the canonical compressed camera topic for drone_id (1-based)."""
+    if drone_id < 1:
+        raise ValueError(f"drone_id must be >= 1, got {drone_id!r}")
+    return f"/drone_{drone_id}/camera/image_raw/compressed"
+
+
+def redact_url_credentials(url: str) -> str:
+    """Redact username/password from a camera URL before logging."""
+    raw = str(url).strip()
+    if not raw:
+        return "<unset>"
+    try:
+        parts = urllib.parse.urlsplit(raw)
+        if not parts.username and not parts.password:
+            return raw
+        host = parts.hostname or ""
+        if ":" in host:
+            host = f"[{host}]"
+        netloc = f"***:***@{host}" + (f":{parts.port}" if parts.port else "")
+        return urllib.parse.urlunsplit((parts.scheme, netloc, parts.path, parts.query, ""))
+    except Exception:
+        return "<redacted-url>"
+
+
+def validate_camera_url(url: str) -> str:
+    """Validate and return a sanitized MJPEG or RTSP URL from environment config."""
+    cleaned = str(url).strip()
+    if not cleaned:
+        raise ValueError(f"{ENV_CAMERA_URL} is empty")
+    parsed = urllib.parse.urlsplit(cleaned)
+    scheme = parsed.scheme.lower()
+    if scheme not in _ALLOWED_SCHEMES:
+        raise ValueError(f"Unsupported camera URL scheme {scheme!r}; expected one of {sorted(_ALLOWED_SCHEMES)}")
+    if not parsed.netloc:
+        raise ValueError("Camera URL must include host/netloc")
+    return cleaned
+
+
+def parse_jpeg_dimensions(data: bytes) -> tuple[int, int] | None:
+    """Return (width, height) from JPEG SOF marker bytes without pixel decoding."""
+    if len(data) < 4 or data[0] != 0xFF or data[1] != 0xD8:
+        return None
+    i = 2
+    n = len(data)
+    while i + 1 < n:
+        if data[i] != 0xFF:
+            i += 1
+            continue
+        while i < n and data[i] == 0xFF:
+            i += 1
+        if i >= n:
+            break
+        marker = data[i]
+        i += 1
+        if marker in (0xD8, 0xD9, 0x01) or (0xD0 <= marker <= 0xD7) or marker == 0x00:
+            continue
+        if marker == 0xDA:
+            break
+        if i + 2 > n:
+            break
+        seg_len = int.from_bytes(data[i : i + 2], "big")
+        if seg_len < 2 or i + seg_len > n:
+            break
+        if marker in (0xC0, 0xC1, 0xC2, 0xC3, 0xC5, 0xC6, 0xC7, 0xC9, 0xCA, 0xCB, 0xCD, 0xCE, 0xCF):
+            if i + 7 <= n:
+                height = int.from_bytes(data[i + 3 : i + 5], "big")
+                width = int.from_bytes(data[i + 5 : i + 7], "big")
+                if width > 0 and height > 0:
+                    return width, height
+            return None
+        i += seg_len
+    return None
+
+
+def ensure_jpeg_bounds(
+    data: bytes,
+    *,
+    max_width: int = DEFAULT_MAX_WIDTH,
+    max_height: int = DEFAULT_MAX_HEIGHT,
+    quality: int = 80,
+) -> tuple[bytes, tuple[int, int] | None]:
+    """Ensure a JPEG frame stays within max_width x max_height, downscaling via PIL only if oversized."""
+    dims = parse_jpeg_dimensions(data)
+    if dims is not None and dims[0] <= max_width and dims[1] <= max_height:
+        return data, dims
+    try:
+        from PIL import Image  # type: ignore[import-not-found]
+    except ImportError:
+        return data, dims
+    with Image.open(io.BytesIO(data)) as img:
+        rgb = img.convert("RGB")
+        if rgb.width > max_width or rgb.height > max_height:
+            rgb.thumbnail((max_width, max_height))
+        out = io.BytesIO()
+        rgb.save(out, format="JPEG", quality=quality)
+        return out.getvalue(), (rgb.width, rgb.height)
+
+
+def extract_jpeg_frames(buffer: bytearray) -> list[bytes]:
+    """Extract all complete SOI..EOI JPEG frames from buffer in place."""
+    frames: list[bytes] = []
+    while True:
+        start = buffer.find(b"\xff\xd8")
+        if start < 0:
+            # Keep last byte only if it could be leading 0xFF of SOI
+            if buffer.endswith(b"\xff"):
+                del buffer[:-1]
+            else:
+                buffer.clear()
+            break
+        if start > 0:
+            del buffer[:start]
+        end = buffer.find(b"\xff\xd9", 2)
+        if end < 0:
+            break
+        frames.append(bytes(buffer[: end + 2]))
+        del buffer[: end + 2]
+    return frames
+
+
+def build_ffmpeg_cmd(
+    url: str,
+    *,
+    max_width: int = DEFAULT_MAX_WIDTH,
+    max_height: int = DEFAULT_MAX_HEIGHT,
+    max_fps: float = DEFAULT_MAX_FPS,
+    quality: int = DEFAULT_JPEG_QUALITY,
+) -> list[str]:
+    """Build low-latency ffmpeg command converting HTTP MJPEG or RTSP into <= 640x480 @ <= 10 fps JPEGs."""
+    valid_url = validate_camera_url(url)
+    scheme = urllib.parse.urlsplit(valid_url).scheme.lower()
+    cmd = [
+        "ffmpeg",
+        "-nostdin",
+        "-hide_banner",
+        "-loglevel",
+        "error",
+        "-fflags",
+        "nobuffer",
+        "-flags",
+        "low_delay",
+    ]
+    if scheme.startswith("rtsp"):
+        cmd.extend(["-rtsp_transport", "tcp", "-timeout", "5000000"])
+    else:
+        cmd.extend(["-rw_timeout", "5000000"])
+    vf = (
+        f"fps={max_fps:g},"
+        f"scale='min({max_width},iw)':'min({max_height},ih)':force_original_aspect_ratio=decrease"
+    )
+    cmd.extend([
+        "-i",
+        valid_url,
+        "-an",
+        "-vf",
+        vf,
+        "-q:v",
+        str(int(quality)),
+        "-f",
+        "image2pipe",
+        "-vcodec",
+        "mjpeg",
+        "-",
+    ])
+    return cmd
+
+
+class OnDemandFFmpegCameraSource:
+    """Manage on-demand ffmpeg capture worker started only when active demand matches drone_id."""
+
+    def __init__(
+        self,
+        *,
+        drone_id: int,
+        camera_url: str,
+        on_frame: Callable[[bytes], None],
+        on_log: Callable[[str], None] | None = None,
+        max_width: int = DEFAULT_MAX_WIDTH,
+        max_height: int = DEFAULT_MAX_HEIGHT,
+        max_fps: float = DEFAULT_MAX_FPS,
+        popen_fn: Callable[..., subprocess.Popen] = subprocess.Popen,
+    ) -> None:
+        self.drone_id = int(drone_id)
+        self.camera_url = camera_url.strip()
+        self._on_frame = on_frame
+        self._on_log = on_log or (lambda _m: None)
+        self.max_width = int(max_width)
+        self.max_height = int(max_height)
+        self.max_fps = float(max_fps)
+        self._popen_fn = popen_fn
+
+        self._lock = threading.Lock()
+        self._want_active = False
+        self._shutdown = False
+        self._proc: subprocess.Popen | None = None
+        self._thread: threading.Thread | None = None
+        self.frames_emitted = 0
+        self.ffmpeg_starts = 0
+
+    def is_url_valid(self) -> bool:
+        try:
+            validate_camera_url(self.camera_url)
+            return True
+        except ValueError:
+            return False
+
+    def worker_running(self) -> bool:
+        with self._lock:
+            return (
+                self._want_active
+                and self._thread is not None
+                and self._thread.is_alive()
+            )
+
+    def set_demand(self, requested_drone_id: int) -> None:
+        """Start capture/encode worker iff requested_drone_id == self.drone_id, else terminate immediately."""
+        should_run = int(requested_drone_id) == self.drone_id and self.is_url_valid() and not self._shutdown
+        with self._lock:
+            if should_run == self._want_active and (not should_run or (self._thread and self._thread.is_alive())):
+                return
+            self._want_active = should_run
+            if should_run:
+                self._thread = threading.Thread(target=self._run_loop, name=f"cam-bridge-{self.drone_id}", daemon=True)
+                self._thread.start()
+                self._on_log(
+                    f"Camera bridge ACTIVE for drone_{self.drone_id}: {redact_url_credentials(self.camera_url)}"
+                )
+            else:
+                self._terminate_proc_locked()
+                self._on_log(f"Camera bridge IDLE for drone_{self.drone_id} (demand={requested_drone_id})")
+
+    def shutdown(self) -> None:
+        with self._lock:
+            self._shutdown = True
+            self._want_active = False
+            self._terminate_proc_locked()
+            t = self._thread
+        if t is not None and t.is_alive():
+            t.join(timeout=2.0)
+
+    def _terminate_proc_locked(self) -> None:
+        proc = self._proc
+        if proc is None:
+            return
+        self._proc = None
+        if proc.poll() is None:
+            try:
+                proc.terminate()
+                proc.wait(timeout=1.0)
+            except Exception:
+                try:
+                    proc.kill()
+                except Exception:
+                    pass
+
+    def _run_loop(self) -> None:
+        cmd = build_ffmpeg_cmd(
+            self.camera_url,
+            max_width=self.max_width,
+            max_height=self.max_height,
+            max_fps=self.max_fps,
+        )
+        min_period = 1.0 / max(0.5, self.max_fps)
+        last_emit = 0.0
+        while True:
+            with self._lock:
+                if not self._want_active or self._shutdown:
+                    self._terminate_proc_locked()
+                    return
+                proc = self._popen_fn(
+                    cmd,
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.PIPE,
+                    bufsize=0,
+                )
+                self._proc = proc
+                self.ffmpeg_starts += 1
+
+            buf = bytearray()
+            try:
+                stdout = proc.stdout
+                while stdout is not None:
+                    with self._lock:
+                        if not self._want_active or self._shutdown:
+                            self._terminate_proc_locked()
+                            return
+                    chunk = stdout.read(16384)
+                    if not chunk:
+                        break
+                    buf.extend(chunk)
+                    for raw_frame in extract_jpeg_frames(buf):
+                        now = time.monotonic()
+                        if (now - last_emit) < (min_period * 0.85):
+                            continue
+                        bounded, _dims = ensure_jpeg_bounds(
+                            raw_frame, max_width=self.max_width, max_height=self.max_height
+                        )
+                        last_emit = now
+                        self.frames_emitted += 1
+                        self._on_frame(bounded)
+            finally:
+                with self._lock:
+                    if self._proc is proc:
+                        self._terminate_proc_locked()
+                    still_wanted = self._want_active and not self._shutdown
+            if not still_wanted:
+                return
+            time.sleep(0.75)
+
+
+class CameraBridgeNode:
+    """ROS2 node bridging SWARM_PHONE_CAMERA_URL on demand to /drone_<k>/camera/image_raw/compressed."""
+
+    def __init__(self) -> None:
+        import rclpy
+        from rclpy.node import Node
+        from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
+        from sensor_msgs.msg import CompressedImage
+        from std_msgs.msg import Int32
+
+        self._rclpy = rclpy
+        self._CompressedImage = CompressedImage
+        self.node = Node("camera_bridge")
+
+        env_url = os.environ.get(ENV_CAMERA_URL, "").strip()
+        env_did_raw = os.environ.get(ENV_CAMERA_DRONE_ID, "1").strip() or "1"
+        env_did = int(env_did_raw)
+
+        self.node.declare_parameter("drone_id", env_did)
+        self.node.declare_parameter("max_width", DEFAULT_MAX_WIDTH)
+        self.node.declare_parameter("max_height", DEFAULT_MAX_HEIGHT)
+        self.node.declare_parameter("max_fps", DEFAULT_MAX_FPS)
+
+        self.drone_id = int(self.node.get_parameter("drone_id").value)
+        max_w = int(self.node.get_parameter("max_width").value)
+        max_h = int(self.node.get_parameter("max_height").value)
+        max_fps = float(self.node.get_parameter("max_fps").value)
+
+        topic = camera_compressed_topic(self.drone_id)
+        self.pub = self.node.create_publisher(CompressedImage, topic, 1)
+        self._demand_lock = threading.Lock()
+        self._latest_demand = 0
+
+        self.source = OnDemandFFmpegCameraSource(
+            drone_id=self.drone_id,
+            camera_url=env_url,
+            on_frame=self._publish_jpeg,
+            on_log=lambda m: self.node.get_logger().info(m),
+            max_width=max_w,
+            max_height=max_h,
+            max_fps=max_fps,
+        )
+        if not env_url:
+            self.node.get_logger().info(
+                f"Camera bridge idle: {ENV_CAMERA_URL} is unset (topic={topic}, cmd={shlex.quote(ENV_CAMERA_URL)})"
+            )
+        else:
+            self.node.get_logger().info(
+                f"Camera bridge configured for {topic} from {ENV_CAMERA_URL}={redact_url_credentials(env_url)} (waiting for viewer)"
+            )
+
+        demand_qos = QoSProfile(
+            depth=1,
+            durability=DurabilityPolicy.TRANSIENT_LOCAL,
+            reliability=ReliabilityPolicy.RELIABLE,
+        )
+        self.node.create_subscription(Int32, CAMERA_DEMAND_TOPIC, self._on_demand, demand_qos)
+
+    def _publish_jpeg(self, frame_bytes: bytes) -> None:
+        if not self._rclpy.ok():
+            return
+        msg = self._CompressedImage()
+        msg.header.stamp = self.node.get_clock().now().to_msg()
+        msg.header.frame_id = f"drone_{self.drone_id}_camera"
+        msg.format = "jpeg"
+        msg.data = frame_bytes
+        try:
+            self.pub.publish(msg)
+        except Exception:
+            pass
+
+    def _on_demand(self, msg: object) -> None:
+        did = int(getattr(msg, "data", 0))
+        with self._demand_lock:
+            self._latest_demand = did
+        self.source.set_demand(did)
+
+    def spin_and_close(self) -> None:
+        try:
+            self._rclpy.spin(self.node)
+        finally:
+            self.source.shutdown()
+            self.node.destroy_node()
+
+
+def main() -> None:
+    """Entry point for on-demand phone camera ROS2 bridge."""
+    import rclpy
+
+    rclpy.init()
+    bridge = CameraBridgeNode()
+    try:
+        bridge.spin_and_close()
+    finally:
+        if rclpy.ok():
+            rclpy.shutdown()
+
+
+if __name__ == "__main__":
+    main()

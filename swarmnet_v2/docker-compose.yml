@@ -43,6 +43,10 @@ services:
       ROS_DOMAIN_ID: ${ROS_DOMAIN_ID:-0}
       RMW_IMPLEMENTATION: rmw_cyclonedds_cpp
       CYCLONEDDS_URI: file:///ros2_ws/src/swarmnet/config/cyclone_config.xml
+      SWARM_PHONE_CAMERA_URL: ${SWARM_PHONE_CAMERA_URL:-}
+      SWARM_PHONE_CAMERA_DRONE_ID: ${SWARM_PHONE_CAMERA_DRONE_ID:-1}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     volumes:
       - ./swarmnet_ros2:/ros2_ws/src/swarmnet
       - ./logs/ros2:/ros2_ws/logs
