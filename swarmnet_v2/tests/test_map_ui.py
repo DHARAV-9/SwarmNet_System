@@ -20,6 +20,8 @@ from swarmnet_master.map_ui_node import (  # noqa: E402
     MapUIState,
     make_map_http_server,
     validate_goal_payload,
+    validate_lead_payload,
+    validate_teleop_payload,
 )
 
 
@@ -62,12 +64,23 @@ def _post_bytes(path: str, payload: dict) -> bytes:
 
 class _FakeBackend:
     def __init__(self) -> None:
+        self.n_drones = 5
+        self.leads: list[int] = []
+        self.teleops: list[tuple[float, float]] = []
         self.goals: list[tuple[float, float]] = []
         self.cancelled = False
         self.params: list[dict] = []
 
     def get_state(self) -> dict:
-        return {"n_drones": 5, "mission": {"state": "IDLE"}, "drones": {}}
+        return {"n_drones": self.n_drones, "mission": {"state": "IDLE"}, "drones": {}}
+
+    def select_lead(self, drone_id: int) -> dict:
+        self.leads.append(drone_id)
+        return {"ok": True, "lead_drone_id": drone_id}
+
+    def send_teleop(self, vx_mps: float, vy_mps: float) -> dict:
+        self.teleops.append((vx_mps, vy_mps))
+        return {"ok": True, "vx": vx_mps, "vy": vy_mps}
 
     def send_goal(self, lat_deg: float, lon_deg: float) -> dict:
         self.goals.append((lat_deg, lon_deg))
@@ -75,7 +88,7 @@ class _FakeBackend:
 
     def cancel_mission(self) -> dict:
         self.cancelled = True
-        return {"ok": True, "message": "leader state=CANCELLED"}
+        return {"ok": True, "message": "lead_drone state=CANCELLED"}
 
     def set_params(self, params: dict) -> dict:
         if params.get("formation_preset") == "bad":
@@ -117,8 +130,23 @@ def test_validate_goal_payload_bounds() -> None:
             validate_goal_payload(bad)
 
 
+def test_validate_lead_and_teleop_payloads() -> None:
+    """Validate /api/lead id bounds (0..N, non-bool) and /api/teleop finite velocity limits."""
+    assert validate_lead_payload({"id": 0}, 5) == 0
+    assert validate_lead_payload({"id": 3}, 5) == 3
+    for bad_lead in ({}, {"id": True}, {"id": -1}, {"id": 6}, {"id": "3"}):
+        with pytest.raises(ValueError):
+            validate_lead_payload(bad_lead, 5)
+
+    assert validate_teleop_payload({"vx": 1.0, "vy": -0.5}) == (1.0, -0.5)
+    assert validate_teleop_payload({}) == (0.0, 0.0)
+    for bad_teleop in ({"vx": float("nan"), "vy": 0.0}, {"vx": 4.0, "vy": 4.0}):
+        with pytest.raises(ValueError):
+            validate_teleop_payload(bad_teleop)
+
+
 def test_map_http_handler_routes_and_zero_bind() -> None:
-    """Verify /, /api/state, /api/goal, /api/cancel, /api/params and 0.0.0.0 bind."""
+    """Verify /, /api/state, /api/lead, /api/teleop, /api/goal, /api/cancel, /api/params and 0.0.0.0 bind."""
     fake = _FakeBackend()
     server = make_map_http_server("0.0.0.0", 0, fake)
     handler_cls = server.RequestHandlerClass
@@ -134,6 +162,21 @@ def test_map_http_handler_routes_and_zero_bind() -> None:
         code, body_state = _dispatch(handler_cls, b"GET /api/state HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n")
         assert code == 200
         assert json.loads(body_state)["n_drones"] == 5
+
+        code, body_lead = _dispatch(handler_cls, _post_bytes("/api/lead", {"id": 3}))
+        assert code == 200
+        assert json.loads(body_lead)["lead_drone_id"] == 3
+        assert fake.leads == [3]
+
+        code, _ = _dispatch(handler_cls, _post_bytes("/api/lead", {"id": 9}))
+        assert code == 400
+
+        code, _ = _dispatch(handler_cls, _post_bytes("/api/teleop", {"vx": 0.8, "vy": -0.4}))
+        assert code == 200
+        assert fake.teleops == [(0.8, -0.4)]
+
+        code, _ = _dispatch(handler_cls, _post_bytes("/api/teleop", {"vx": 9.0, "vy": 0.0}))
+        assert code == 400
 
         code, _ = _dispatch(handler_cls, _post_bytes("/api/goal", {"lat": 47.398, "lon": 8.546}))
         assert code == 200

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 import time
-from math import cos, isfinite, isnan, sin
+from math import isfinite, isnan
 
 import rclpy
 from geometry_msgs.msg import PoseStamped, TwistStamped

@@ -23,7 +23,11 @@ PRESET_NAMES = {0: "grid", 1: "v", 2: "circle", 3: "line"}
 class MapBackendProtocol(Protocol):
     """Interface exposed by MapUIBackend/MapUINode to HTTP handlers."""
 
+    @property
+    def n_drones(self) -> int: ...
     def get_state(self) -> dict[str, Any]: ...
+    def select_lead(self, drone_id: int) -> dict[str, Any]: ...
+    def send_teleop(self, vx_mps: float, vy_mps: float) -> dict[str, Any]: ...
     def send_goal(self, lat_deg: float, lon_deg: float) -> dict[str, Any]: ...
     def cancel_mission(self) -> dict[str, Any]: ...
     def set_params(self, params: dict[str, Any]) -> dict[str, Any]: ...
@@ -141,6 +145,29 @@ def validate_goal_payload(payload: dict[str, Any]) -> tuple[float, float]:
     return lat, lon
 
 
+def validate_lead_payload(payload: dict[str, Any], n_drones: int) -> int:
+    """Validate POST /api/lead {id} payload (0 clears lead drone mode, 1..n_drones selects lead)."""
+    if "id" not in payload:
+        raise ValueError("id is required")
+    raw_id = payload["id"]
+    if isinstance(raw_id, bool) or not isinstance(raw_id, int):
+        raise ValueError(f"id must be an integer, got {raw_id!r}")
+    if not 0 <= raw_id <= n_drones:
+        raise ValueError(f"lead drone id must be between 0 and {n_drones}, got {raw_id}")
+    return raw_id
+
+
+def validate_teleop_payload(payload: dict[str, Any]) -> tuple[float, float]:
+    """Validate POST /api/teleop {vx, vy} ENU velocity command."""
+    vx = float(payload.get("vx", 0.0))
+    vy = float(payload.get("vy", 0.0))
+    if not (isfinite(vx) and isfinite(vy)):
+        raise ValueError("teleop velocities vx and vy must be finite")
+    if math.hypot(vx, vy) > 5.0:
+        raise ValueError("teleop speed magnitude must not exceed 5.0 m/s")
+    return vx, vy
+
+
 class MapHTTPHandler(BaseHTTPRequestHandler):
     """HTTP server handler serving Leaflet HTML and mission control JSON APIs."""
 
@@ -185,6 +212,15 @@ class MapHTTPHandler(BaseHTTPRequestHandler):
             return
 
         try:
+            if self.path == "/api/lead":
+                n_drones = getattr(self.backend, "n_drones", 10)
+                did = validate_lead_payload(payload, int(n_drones))
+                self._send_json(HTTPStatus.OK, self.backend.select_lead(did))
+                return
+            if self.path == "/api/teleop":
+                vx, vy = validate_teleop_payload(payload)
+                self._send_json(HTTPStatus.OK, self.backend.send_teleop(vx, vy))
+                return
             if self.path == "/api/goal":
                 lat, lon = validate_goal_payload(payload)
                 self._send_json(HTTPStatus.OK, self.backend.send_goal(lat, lon))
@@ -372,16 +408,26 @@ LEAFLET_HTML = r"""<!DOCTYPE html>
   <aside>
     <div class="card">
       <h2>Mission Control</h2>
+      <div class="kv"><span>Lead Drone</span><b id="leadBadge" class="mono">NONE (Waypoint)</b></div>
       <div class="kv"><span>Status Reason</span><b id="reasonText" style="text-align:right;max-width:210px;">-</b></div>
-      <div class="kv"><span>Leader ENU</span><b id="leaderEnu" class="mono">-</b></div>
+      <div class="kv"><span>Center ENU</span><b id="centerEnu" class="mono">-</b></div>
       <div class="kv"><span>Remaining</span><b id="distRem" class="mono">-</b></div>
-      <div class="kv"><span>Leader Speed</span><b id="leaderSpd" class="mono">-</b></div>
+      <div class="kv"><span>Travel Speed</span><b id="centerSpd" class="mono">-</b></div>
       <div class="kv"><span>Max Track Err</span><b id="maxErr" class="mono">-</b></div>
       <div class="kv"><span>Min Separation</span><b id="minSep" class="mono">-</b></div>
       <div class="kv"><span>Violations</span><b id="violCount" class="mono">0</b></div>
       <div class="btn-row" style="margin-top:8px;">
-        <button class="danger" style="flex:1;" onclick="cancelMission()">Cancel Mission</button>
-        <button onclick="centerOnFleet()">Center Map</button>
+        <button class="danger" style="flex:1;" onclick="cancelMission()">Cancel</button>
+        <button onclick="setLeadDrone(0)">Clear Lead</button>
+        <button onclick="centerOnFleet()">Center</button>
+      </div>
+    </div>
+
+    <div class="card" id="cameraPanel" style="display:none;">
+      <h2><span>Camera Panel</span> — Drone <span id="camDroneId">-</span></h2>
+      <div id="camStatus" class="mono" style="font-size:0.75rem;color:var(--muted);">No camera feed configured yet</div>
+      <div class="btn-row" style="margin-top:6px;">
+        <button onclick="closeCameraPanel()">Close Camera</button>
       </div>
     </div>
 
@@ -410,9 +456,10 @@ let map = null;
 let mapCentered = false;
 let geofenceCircle = null;
 let homeMarker = null;
-let leaderMarker = null;
+let centerMarker = null;
 let goalMarker = null;
 let routeLine = null;
+let selectedCameraDroneId = null;
 const droneMarkers = {};
 const droneTrails = {};
 const droneTrailCoords = {};
@@ -457,6 +504,41 @@ function initMapIfReady(lat, lon) {
       showToast("Failed to send goal: " + err, true);
     }
   });
+}
+
+async function setLeadDrone(did) {
+  try {
+    const res = await fetch("/api/lead", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: did }),
+    });
+    const data = await res.json();
+    if (!res.ok || !data.ok) {
+      showToast(data.error || "Lead selection failed", true);
+    } else {
+      showToast(did === 0 ? "Returned to waypoint mode" : `Lead drone -> Drone ${did}`, false);
+    }
+    refreshState();
+  } catch (err) {
+    showToast("Lead selection failed: " + err, true);
+  }
+}
+
+function openCameraPanel(did) {
+  selectedCameraDroneId = did;
+  document.getElementById("camDroneId").textContent = String(did);
+  document.getElementById("cameraPanel").style.display = "block";
+}
+
+function closeCameraPanel() {
+  selectedCameraDroneId = null;
+  document.getElementById("cameraPanel").style.display = "none";
+}
+
+async function onDroneClicked(did) {
+  openCameraPanel(did);
+  await setLeadDrone(did);
 }
 
 async function cancelMission() {
@@ -505,11 +587,13 @@ function updateUI(st) {
     b.classList.toggle("active", b.dataset.preset === st.formation_preset);
   });
 
+  const leadId = m.lead_drone_id || null;
+  document.getElementById("leadBadge").textContent = leadId ? `DRONE ${leadId} (${m.lead_drone_state || ""})` : "NONE (Waypoint)";
   document.getElementById("reasonText").textContent = m.reason || "-";
   const cen = m.center_world_enu || [0, 0];
-  document.getElementById("leaderEnu").textContent = `(${cen[0].toFixed(2)}, ${cen[1].toFixed(2)}) m`;
+  document.getElementById("centerEnu").textContent = `(${cen[0].toFixed(2)}, ${cen[1].toFixed(2)}) m`;
   document.getElementById("distRem").textContent = m.dist_remaining_m != null ? `${m.dist_remaining_m.toFixed(2)} m` : "-";
-  document.getElementById("leaderSpd").textContent = m.speed_mps != null ? `${m.speed_mps.toFixed(2)} m/s` : "-";
+  document.getElementById("centerSpd").textContent = m.speed_mps != null ? `${m.speed_mps.toFixed(2)} m/s` : "-";
   document.getElementById("maxErr").textContent = m.max_drone_error_m != null ? `${m.max_drone_error_m.toFixed(3)} m` : "-";
 
   const safety = st.safety || {};
@@ -546,15 +630,15 @@ function updateUI(st) {
       }
       if (m.center_latlon) {
         window._lastCenterLatLon = m.center_latlon;
-        if (!leaderMarker) {
-          leaderMarker = L.circleMarker(m.center_latlon, {
+        if (!centerMarker) {
+          centerMarker = L.circleMarker(m.center_latlon, {
             radius: 6,
             color: "#22d3ee",
             fillColor: "#06b6d4",
             fillOpacity: 0.9,
-          }).bindTooltip("Virtual Leader", { className: "swarm-label" }).addTo(map);
+          }).bindTooltip("Formation Center", { className: "swarm-label" }).addTo(map);
         } else {
-          leaderMarker.setLatLng(m.center_latlon);
+          centerMarker.setLatLng(m.center_latlon);
         }
       }
       if (m.goal_latlon && m.center_latlon) {
@@ -606,23 +690,34 @@ function updateUI(st) {
           droneTrails[did].setLatLngs(pts);
         }
       }
-      const label = `D${did} ${mv.mode || ""} z=${ds.z != null ? ds.z.toFixed(2) : "-"}m err=${d.error_m != null ? d.error_m.toFixed(2) : "-"}m`;
+      const isLead = Number(did) === Number(leadId);
+      const markerColor = isLost ? "#ef4444" : (isLead ? "#38bdf8" : color);
+      const label = `${isLead ? "LEAD " : ""}D${did} ${mv.mode || ""} z=${ds.z != null ? ds.z.toFixed(2) : "-"}m err=${d.error_m != null ? d.error_m.toFixed(2) : "-"}m`;
       if (!droneMarkers[did]) {
         droneMarkers[did] = L.circleMarker(ll, {
-          radius: 7,
-          color: "#0f172a",
-          weight: 2,
-          fillColor: color,
+          radius: isLead ? 9 : 7,
+          color: isLead ? "#ffffff" : "#0f172a",
+          weight: isLead ? 3 : 2,
+          fillColor: markerColor,
           fillOpacity: 1.0,
         }).bindTooltip(label, { permanent: true, direction: "right", offset: [8, 0], className: "swarm-label" }).addTo(map);
+        droneMarkers[did].on("click", (ev) => {
+          L.DomEvent.stopPropagation(ev);
+          onDroneClicked(Number(did));
+        });
       } else {
-        droneMarkers[did].setLatLng(ll).setStyle({ fillColor: color });
+        droneMarkers[did].setLatLng(ll).setStyle({
+          radius: isLead ? 9 : 7,
+          color: isLead ? "#ffffff" : "#0f172a",
+          weight: isLead ? 3 : 2,
+          fillColor: markerColor,
+        });
         droneMarkers[did].setTooltipContent(label);
       }
     }
     html += `<div class="drone-item ${isLost ? "lost" : ""}" data-drone="${did}">
-      <div style="display:flex;justify-content:space-between;font-weight:700;">
-        <span>Drone ${did}</span>
+      <div style="display:flex;justify-content:space-between;align-items:center;font-weight:700;">
+        <span>Drone ${did} ${isLead ? '<span class="badge info">LEAD</span>' : ""}</span>
         <span style="color:${color}">${isLost ? "LOST" : (mv.mode || d.health_status)}</span>
       </div>
       <div class="mono" style="color:var(--muted);margin-top:2px;">
@@ -630,6 +725,9 @@ function updateUI(st) {
       </div>
       <div class="mono" style="color:var(--muted);">
         GPS: ${d.latlon ? `${d.latlon[0].toFixed(6)}, ${d.latlon[1].toFixed(6)}` : "waiting..."}
+      </div>
+      <div class="btn-row" style="margin-top:4px;">
+        <button style="padding:3px 8px;font-size:0.72rem;" onclick="onDroneClicked(${did})">Set Lead &amp; Cam</button>
       </div>
     </div>`;
   }
@@ -656,6 +754,7 @@ class MapUINode:
 
     def __init__(self) -> None:
         from functools import partial
+        from geometry_msgs.msg import Twist
         from mavros_msgs.msg import State as MavrosState
         from rcl_interfaces.msg import Parameter, ParameterType, ParameterValue
         from rcl_interfaces.srv import SetParameters
@@ -669,6 +768,7 @@ class MapUINode:
         from swarmnet_msgs.msg import DesiredFormation, DroneState
 
         self._rclpy = rclpy
+        self._Twist = Twist
         self._Parameter = Parameter
         self._ParameterType = ParameterType
         self._ParameterValue = ParameterValue
@@ -684,7 +784,8 @@ class MapUINode:
         self.node.declare_parameter("bind_host", DEFAULT_HOST)
         self.node.declare_parameter("port", DEFAULT_PORT)
 
-        n_drones = int(self.node.get_parameter("n_drones").value)
+        self.n_drones = int(self.node.get_parameter("n_drones").value)
+        n_drones = self.n_drones
         self.bind_host = str(self.node.get_parameter("bind_host").value)
         self.port = int(self.node.get_parameter("port").value)
         self.store = MapUIState(n_drones)
@@ -702,6 +803,7 @@ class MapUINode:
             )
 
         self.goal_pub = self.node.create_publisher(NavSatFix, "/swarm/goal", 10)
+        self.teleop_pub = self.node.create_publisher(Twist, "/swarm/lead_teleop", 10)
         self.cancel_client = self.node.create_client(Trigger, "/swarm/cancel")
         self.param_client = self.node.create_client(SetParameters, "/master/set_parameters")
         self.node.create_timer(0.05, self._drain_commands, clock=Clock(clock_type=ClockType.STEADY_TIME))
@@ -765,6 +867,13 @@ class MapUINode:
             raise RuntimeError(holder["error"])
         return holder["result"]
 
+    def select_lead(self, drone_id: int) -> dict[str, Any]:
+        res = self._enqueue_and_wait("params", {"lead_drone_id": int(drone_id)})
+        return {**res, "lead_drone_id": int(drone_id)}
+
+    def send_teleop(self, vx_mps: float, vy_mps: float) -> dict[str, Any]:
+        return self._enqueue_and_wait("teleop", (vx_mps, vy_mps))
+
     def send_goal(self, lat_deg: float, lon_deg: float) -> dict[str, Any]:
         return self._enqueue_and_wait("goal", (lat_deg, lon_deg))
 
@@ -792,6 +901,14 @@ class MapUINode:
                 msg.altitude = float("nan")
                 self.goal_pub.publish(msg)
                 holder["result"] = {"ok": True, "lat": lat_deg, "lon": lon_deg}
+                done.set()
+            elif kind == "teleop":
+                vx_mps, vy_mps = payload
+                tmsg = self._Twist()
+                tmsg.linear.x = float(vx_mps)
+                tmsg.linear.y = float(vy_mps)
+                self.teleop_pub.publish(tmsg)
+                holder["result"] = {"ok": True, "vx": vx_mps, "vy": vy_mps}
                 done.set()
             elif kind == "cancel":
                 if not self.cancel_client.service_is_ready():

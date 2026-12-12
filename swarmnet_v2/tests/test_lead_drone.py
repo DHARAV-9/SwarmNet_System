@@ -1,0 +1,293 @@
+"""Unit tests for lead-drone slot generation, Hungarian follower assignment, filtering, teleop, and safety."""
+
+from __future__ import annotations
+
+from math import hypot
+from pathlib import Path
+import py_compile
+import sys
+
+import pytest
+
+
+MASTER_ROOT = Path(__file__).resolve().parent.parent / "swarmnet_ros2" / "swarmnet_master"
+FOLLOWER_ROOT = Path(__file__).resolve().parent.parent / "swarmnet_ros2" / "swarmnet_follower"
+for root in (MASTER_ROOT, FOLLOWER_ROOT):
+    if str(root) not in sys.path:
+        sys.path.insert(0, str(root))
+
+from swarmnet_master.formation import lead_follower_slots  # noqa: E402
+from swarmnet_master.health_monitor import HealthMonitor  # noqa: E402
+from swarmnet_master.lead_drone import (  # noqa: E402
+    LEAD_STATE_GOAL,
+    LEAD_STATE_HOLD,
+    LEAD_STATE_IDLE,
+    LEAD_STATE_STALE,
+    LEAD_STATE_TELEOP,
+    LEAD_STATE_TELEOP_DEADMAN,
+    LeadDroneConfig,
+    LeadDroneController,
+)
+
+
+def _pairwise_min_sep(points: list[tuple[float, float, float]]) -> float:
+    best = float("inf")
+    for i in range(len(points)):
+        for j in range(i + 1, len(points)):
+            best = min(
+                best,
+                hypot(points[i][0] - points[j][0], points[i][1] - points[j][1]),
+            )
+    return best
+
+
+def test_lead_drone_and_follower_compile() -> None:
+    """Verify lead_drone.py, master_node.py, and follower_node.py compile cleanly."""
+    for path in (
+        MASTER_ROOT / "swarmnet_master" / "lead_drone.py",
+        MASTER_ROOT / "swarmnet_master" / "master_node.py",
+        MASTER_ROOT / "swarmnet_master" / "health_monitor.py",
+        FOLLOWER_ROOT / "swarmnet_follower" / "follower_node.py",
+    ):
+        py_compile.compile(str(path), doraise=True)
+
+
+@pytest.mark.parametrize("preset", ["grid", "v", "circle", "line"])
+@pytest.mark.parametrize("n_followers", [0, 1, 4, 9])
+def test_lead_follower_slots_reserve_center_and_preserve_spacing(preset: str, n_followers: int) -> None:
+    """Lead slot stays at (cx, cy) and every follower slot maintains >= spacing_m pairwise separation."""
+    spacing = 2.0
+    cx, cy, alt = 3.5, -2.0, 2.5
+    lead_slot, follower_slots = lead_follower_slots(
+        preset, n_followers, spacing_m=spacing, altitude_m=alt, center_x=cx, center_y=cy
+    )
+    assert (lead_slot.x, lead_slot.y, lead_slot.z) == pytest.approx((cx, cy, alt))
+    assert len(follower_slots) == n_followers
+    all_pts = [lead_slot.xyz] + [s.xyz for s in follower_slots]
+    if len(all_pts) >= 2:
+        assert _pairwise_min_sep(all_pts) >= spacing - 1e-6
+
+
+def test_lead_switch_one_to_three_emits_unique_commands_and_transit_lift() -> None:
+    """Switching lead 1 -> 3 assigns followers around 3 with one command per drone and transit lift on crossing."""
+    ctrl = LeadDroneController(LeadDroneConfig())
+    positions = {
+        1: (0.0, 0.0, 2.5),
+        2: (2.0, 0.0, 2.5),
+        3: (-2.0, 0.0, 2.5),
+        4: (0.0, 2.0, 2.5),
+        5: (0.0, -2.0, 2.5),
+    }
+    zeros = {did: (0.0, 0.0, 0.0) for did in positions}
+    active = (1, 2, 3, 4, 5)
+
+    ctrl.select_lead(1, measured_pos=positions[1], altitude_m=2.5)
+    t1 = ctrl.step(
+        dt_s=0.1,
+        now_mono=1.0,
+        preset="grid",
+        spacing_m=2.0,
+        altitude_m=2.5,
+        active_ids=active,
+        live_positions=positions,
+        live_velocities=zeros,
+    )
+    assert t1.lead_drone_id == 1
+    assert [t.drone_id for t in t1.targets] == [1, 2, 3, 4, 5]
+    by_id_1 = {t.drone_id: t for t in t1.targets}
+    assert (by_id_1[1].x, by_id_1[1].y) == pytest.approx((0.0, 0.0))
+
+    # Simulate switching lead from drone 1 to drone 3 across a configuration where a follower path crosses another drone
+    swap_positions = {
+        1: (0.0, 0.0, 2.5),
+        2: (0.0, 0.1, 2.5),   # close to lead/crossing line when re-centered at (-2, 0)
+        3: (-2.0, 0.0, 2.5),
+        4: (-2.0, 2.0, 2.5),
+        5: (-2.0, -2.0, 2.5),
+    }
+    ctrl.select_lead(3, measured_pos=swap_positions[3], altitude_m=2.5)
+    t2 = ctrl.step(
+        dt_s=0.1,
+        now_mono=2.0,
+        preset="grid",
+        spacing_m=2.0,
+        altitude_m=2.5,
+        active_ids=active,
+        live_positions=swap_positions,
+        live_velocities=zeros,
+    )
+    assert t2.lead_drone_id == 3
+    ids = [t.drone_id for t in t2.targets]
+    assert len(ids) == len(set(ids)) == 5
+    by_id_2 = {t.drone_id: t for t in t2.targets}
+    assert (by_id_2[3].x, by_id_2[3].y) == pytest.approx((-2.0, 0.0))
+    # Followers settle around (-2, 0) preserving >= 2.0 m slot separation
+    assert _pairwise_min_sep([(t.x, t.y, t.z) for t in t2.targets]) >= 1.99
+    # Verify crossing follower receives temporary +Z transit lift (or settles cleanly if unobstructed)
+    assert any(by_id_2[d].z >= 3.4 for d in (1, 2, 4, 5))
+
+
+def test_exponential_filter_and_velocity_feed_forward() -> None:
+    """Lead filtered position smooths jumps and velocity feed-forward obeys deadband and clamp."""
+    cfg = LeadDroneConfig(filter_alpha_pos=0.5, filter_alpha_vel=0.5, ff_deadband_mps=0.1, max_ff_speed_mps=1.5)
+    ctrl = LeadDroneController(cfg)
+    ctrl.select_lead(1, measured_pos=(0.0, 0.0, 2.5), measured_vel=(0.0, 0.0, 0.0), altitude_m=2.5)
+
+    # Tiny noise below deadband -> zero velocity feed-forward
+    out_small = ctrl.step(
+        dt_s=0.1,
+        now_mono=1.0,
+        preset="grid",
+        spacing_m=2.0,
+        altitude_m=2.5,
+        active_ids=(1, 2),
+        live_positions={1: (0.0, 0.0, 2.5), 2: (2.0, 0.0, 2.5)},
+        live_velocities={1: (0.05, 0.0, 0.0), 2: (0.0, 0.0, 0.0)},
+    )
+    f2_small = {t.drone_id: t for t in out_small.targets}[2]
+    assert f2_small.velocity_ff is False
+    assert (f2_small.vx, f2_small.vy) == pytest.approx((0.0, 0.0))
+
+    # Strong velocity -> smoothed position/velocity feed-forward enabled & clamped <= 1.5 m/s
+    out_fast = ctrl.step(
+        dt_s=0.1,
+        now_mono=1.1,
+        preset="grid",
+        spacing_m=2.0,
+        altitude_m=2.5,
+        active_ids=(1, 2),
+        live_positions={1: (2.0, 0.0, 2.5), 2: (4.0, 0.0, 2.5)},
+        live_velocities={1: (4.0, 0.0, 0.0), 2: (0.0, 0.0, 0.0)},
+    )
+    f2_fast = {t.drone_id: t for t in out_fast.targets}[2]
+    assert out_fast.filtered_pos[0] == pytest.approx(1.0)
+    assert f2_fast.velocity_ff is True
+    assert hypot(f2_fast.vx, f2_fast.vy) <= 1.5 + 1e-6
+
+
+def test_teleop_deadman_geofence_and_stale_freeze_no_auto_promotion() -> None:
+    """Verify deadman stop <= 0.5 s idle + decel, geofence clamp, and stale freeze without promoting."""
+    cfg = LeadDroneConfig(
+        max_speed_mps=1.5,
+        max_accel_mps2=0.75,
+        deadman_timeout_s=0.5,
+        geofence_radius_m=20.0,
+    )
+    ctrl = LeadDroneController(cfg)
+    ctrl.select_lead(2, measured_pos=(0.0, 0.0, 2.5), altitude_m=2.5)
+    positions = {1: (-2.0, 0.0, 2.5), 2: (0.0, 0.0, 2.5), 3: (2.0, 0.0, 2.5)}
+    zeros = {did: (0.0, 0.0, 0.0) for did in positions}
+
+    ok, _ = ctrl.set_teleop(1.5, 0.0, now_mono=10.0)
+    assert ok is True
+    assert ctrl.state == LEAD_STATE_TELEOP
+
+    # Keepalive frames accelerate within 0.75 m/s^2
+    t = 10.0
+    for _ in range(10):
+        t += 0.1
+        if t < 10.45:
+            ctrl.set_teleop(1.5, 0.0, now_mono=t)
+        out = ctrl.step(
+            dt_s=0.1,
+            now_mono=t,
+            preset="line",
+            spacing_m=2.0,
+            altitude_m=2.5,
+            active_ids=(1, 2, 3),
+            live_positions=positions,
+            live_velocities=zeros,
+        )
+        assert out.speed_mps <= 1.5 + 1e-6
+
+    # Stop feeding teleop -> deadman kicks in > 0.5 s later and decelerates to zero
+    while t < 14.0 and ctrl.state != LEAD_STATE_TELEOP_DEADMAN:
+        t += 0.1
+        out = ctrl.step(
+            dt_s=0.1,
+            now_mono=t,
+            preset="line",
+            spacing_m=2.0,
+            altitude_m=2.5,
+            active_ids=(1, 2, 3),
+            live_positions=positions,
+            live_velocities=zeros,
+        )
+    assert ctrl.state == LEAD_STATE_TELEOP_DEADMAN
+    assert out.speed_mps == pytest.approx(0.0)
+
+    # Push near geofence (radius 20 m minus follower ring 2 m = 18 m safe radius)
+    ok, _ = ctrl.set_goal(17.5, 0.0)
+    assert ok and ctrl.state == LEAD_STATE_GOAL
+    for _ in range(200):
+        t += 0.1
+        out = ctrl.step(
+            dt_s=0.1,
+            now_mono=t,
+            preset="line",
+            spacing_m=2.0,
+            altitude_m=2.5,
+            active_ids=(1, 2, 3),
+            live_positions=positions,
+            live_velocities=zeros,
+        )
+        assert hypot(*out.commanded_xy) <= 18.0 + 1e-6
+
+    # Drive outward via teleop against geofence -> clamps cleanly inside safe boundary
+    for _ in range(80):
+        t += 0.1
+        ctrl.set_teleop(1.5, 0.0, now_mono=t)
+        out = ctrl.step(
+            dt_s=0.1,
+            now_mono=t,
+            preset="line",
+            spacing_m=2.0,
+            altitude_m=2.5,
+            active_ids=(1, 2, 3),
+            live_positions=positions,
+            live_velocities=zeros,
+        )
+    assert hypot(*out.commanded_xy) <= 18.0 + 1e-6
+    assert out.speed_mps == pytest.approx(0.0)
+
+    # Stale lead drone freezes with ZERO auto-promotion
+    ctrl.freeze_stale("lead drone 2 telemetry stale (dt=2.10s)")
+    out_stale = ctrl.step(
+        dt_s=0.1,
+        now_mono=t + 0.1,
+        preset="line",
+        spacing_m=2.0,
+        altitude_m=2.5,
+        active_ids=(1, 3),
+        live_positions={1: (-2.0, 0.0, 2.5), 3: (2.0, 0.0, 2.5)},
+        live_velocities={1: (0.0, 0.0, 0.0), 3: (0.0, 0.0, 0.0)},
+    )
+    assert out_stale.lead_drone_id == 2
+    assert out_stale.state == LEAD_STATE_STALE
+    assert out_stale.speed_mps == pytest.approx(0.0)
+    assert all(tgt.velocity_ff is False for tgt in out_stale.targets)
+
+    # Clearing lead resets controller cleanly to IDLE
+    ctrl.clear_lead()
+    assert ctrl.lead_drone_id is None
+    assert ctrl.state == LEAD_STATE_IDLE
+
+
+def test_health_monitor_drone_stale_reason() -> None:
+    """Verify HealthMonitor.drone_stale_reason detects stale specific lead drone without affecting peers."""
+    mon = HealthMonitor(3, stale_timeout_s=1.5)
+    for did in (1, 2, 3):
+        mon.record_state(
+            did,
+            received_at_mono=10.0,
+            alive=True,
+            comms_healthy=True,
+            position=(float(did), 0.0, 2.5),
+            velocity=(0.0, 0.0, 0.0),
+        )
+    mon.evaluate(now_mono=10.0, now_wall=1000.0)
+    assert mon.drone_stale_reason(1, now_mono=10.5, stale_timeout_s=1.5) is None
+    reason = mon.drone_stale_reason(1, now_mono=12.0, stale_timeout_s=1.5)
+    assert reason is not None
+    assert "1" in reason
+    assert mon.drone_stale_reason(2, now_mono=10.5, stale_timeout_s=1.5) is None
