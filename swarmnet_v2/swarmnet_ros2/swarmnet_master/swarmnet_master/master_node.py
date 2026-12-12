@@ -79,9 +79,14 @@ class MasterNode(Node):
         self.declare_parameter("geo_ref_origin_world_enu", [0.0, 0.0, 0.0])
         self.declare_parameter("follower_params_file", "")
         self.declare_parameter("lead_drone_id", 0)
+        self.declare_parameter("lead_max_speed_mps", 1.5)
+        self.declare_parameter("lead_max_accel_mps2", 0.4)
         self.declare_parameter("lead_deadman_timeout_s", 0.50)
-        self.declare_parameter("lead_filter_alpha_pos", 0.45)
-        self.declare_parameter("lead_filter_alpha_vel", 0.30)
+        self.declare_parameter("lead_filter_alpha_pos", 0.70)
+        self.declare_parameter("lead_filter_alpha_vel", 0.65)
+        self.declare_parameter("lead_cmd_leash_m", 0.35)
+        self.declare_parameter("lead_follower_brake_start_m", 2.0)
+        self.declare_parameter("lead_follower_brake_stop_m", 1.4)
         self.declare_parameter("mission_goal_x", 0.0)
         self.declare_parameter("mission_goal_y", 0.0)
         self.declare_parameter("mission_goal_seq", 0)
@@ -115,13 +120,16 @@ class MasterNode(Node):
         self.mission_stale_timeout_s = float(self.get_parameter("mission_stale_timeout_s").value)
         self.lead_drone = LeadDroneController(
             LeadDroneConfig(
-                max_speed_mps=float(self.get_parameter("leader_max_speed_mps").value),
-                max_accel_mps2=float(self.get_parameter("leader_max_accel_mps2").value),
+                max_speed_mps=float(self.get_parameter("lead_max_speed_mps").value),
+                max_accel_mps2=float(self.get_parameter("lead_max_accel_mps2").value),
                 goal_tolerance_m=float(self.get_parameter("goal_tolerance_m").value),
                 deadman_timeout_s=float(self.get_parameter("lead_deadman_timeout_s").value),
                 geofence_radius_m=self.geofence.radius_m,
                 filter_alpha_pos=float(self.get_parameter("lead_filter_alpha_pos").value),
                 filter_alpha_vel=float(self.get_parameter("lead_filter_alpha_vel").value),
+                cmd_leash_m=float(self.get_parameter("lead_cmd_leash_m").value),
+                follower_brake_start_m=float(self.get_parameter("lead_follower_brake_start_m").value),
+                follower_brake_stop_m=float(self.get_parameter("lead_follower_brake_stop_m").value),
             )
         )
         self.geo_ref_drone_id = int(self.get_parameter("geo_ref_drone_id").value)

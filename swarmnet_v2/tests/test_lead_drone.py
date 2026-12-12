@@ -238,7 +238,7 @@ def test_teleop_deadman_geofence_and_stale_freeze_no_auto_promotion() -> None:
     # Push near geofence (radius 20 m minus follower ring 2 m = 18 m safe radius)
     ok, _ = ctrl.set_goal(17.5, 0.0)
     assert ok and ctrl.state == LEAD_STATE_GOAL
-    for _ in range(200):
+    for _ in range(250):
         t += 0.1
         out = ctrl.step(
             dt_s=0.1,
@@ -250,10 +250,13 @@ def test_teleop_deadman_geofence_and_stale_freeze_no_auto_promotion() -> None:
             live_positions=positions,
             live_velocities=zeros,
         )
+        positions[2] = (out.commanded_xy[0], out.commanded_xy[1], 2.5)
+        positions[1] = (out.commanded_xy[0] - 2.0, out.commanded_xy[1], 2.5)
+        positions[3] = (out.commanded_xy[0] + 2.0, out.commanded_xy[1], 2.5)
         assert hypot(*out.commanded_xy) <= 18.0 + 1e-6
 
     # Drive outward via teleop against geofence -> clamps cleanly inside safe boundary
-    for _ in range(80):
+    for _ in range(100):
         t += 0.1
         ctrl.set_teleop(1.5, 0.0, now_mono=t)
         out = ctrl.step(
@@ -266,6 +269,9 @@ def test_teleop_deadman_geofence_and_stale_freeze_no_auto_promotion() -> None:
             live_positions=positions,
             live_velocities=zeros,
         )
+        positions[2] = (out.commanded_xy[0], out.commanded_xy[1], 2.5)
+        positions[1] = (out.commanded_xy[0] - 2.0, out.commanded_xy[1], 2.5)
+        positions[3] = (out.commanded_xy[0] + 2.0, out.commanded_xy[1], 2.5)
     assert hypot(*out.commanded_xy) <= 18.0 + 1e-6
     assert out.speed_mps == pytest.approx(0.0)
 
@@ -292,16 +298,23 @@ def test_teleop_deadman_geofence_and_stale_freeze_no_auto_promotion() -> None:
     assert ctrl.state == LEAD_STATE_IDLE
 
 
-def test_lead_clearance_brake_slows_when_follower_ahead() -> None:
-    """Lead drone slows smoothly instead of closing into a lagging downstream follower."""
-    ctrl = LeadDroneController(LeadDroneConfig(max_speed_mps=1.5, max_accel_mps2=0.75))
+def test_lead_clearance_brake_and_setpoint_leash() -> None:
+    """Lead slows smoothly for downstream follower < 2.0 m and cmd_xy stays within 0.35 m leash."""
+    default_cfg = LeadDroneConfig()
+    assert default_cfg.max_accel_mps2 == pytest.approx(0.4)
+    assert default_cfg.cmd_leash_m == pytest.approx(0.35)
+    assert default_cfg.follower_brake_start_m == pytest.approx(2.0)
+    assert default_cfg.follower_brake_stop_m == pytest.approx(1.4)
+
+    ctrl = LeadDroneController(default_cfg)
     ctrl.select_lead(1, measured_pos=(0.0, 0.0, 2.5), altitude_m=2.5)
     ctrl.set_goal(20.0, 0.0)
-    # Ramp up normally with clear 2.0 m spacing first
+
+    # With lagging measured position fixed at (0, 0), cmd_xy must stay leashed <= 0.35 m ahead
     t = 1.0
-    for _ in range(12):
+    for _ in range(15):
         t += 0.1
-        out_free = ctrl.step(
+        out_leash = ctrl.step(
             dt_s=0.1,
             now_mono=t,
             preset="line",
@@ -311,10 +324,11 @@ def test_lead_clearance_brake_slows_when_follower_ahead() -> None:
             live_positions={1: (0.0, 0.0, 2.5), 2: (2.2, 0.0, 2.5)},
             live_velocities={1: (0.0, 0.0, 0.0), 2: (0.0, 0.0, 0.0)},
         )
-    assert out_free.speed_mps >= 0.85
+    assert hypot(*out_leash.commanded_xy) <= 0.35 + 1e-6
+    assert out_leash.speed_mps > 0.5
 
-    # Now place follower 2 dangerously close ahead (1.20 m) -> lead decelerates smoothly toward 0
-    for _ in range(15):
+    # Simulate physical advance and bring follower 2 inside 1.40 m clearance -> lead brakes to 0
+    for _ in range(30):
         t += 0.1
         out_braked = ctrl.step(
             dt_s=0.1,
@@ -323,10 +337,10 @@ def test_lead_clearance_brake_slows_when_follower_ahead() -> None:
             spacing_m=2.0,
             altitude_m=2.5,
             active_ids=(1, 2),
-            live_positions={1: (0.0, 0.0, 2.5), 2: (1.20, 0.0, 2.5)},
+            live_positions={1: (out_leash.commanded_xy[0], 0.0, 2.5), 2: (out_leash.commanded_xy[0] + 1.35, 0.0, 2.5)},
             live_velocities={1: (0.0, 0.0, 0.0), 2: (0.0, 0.0, 0.0)},
         )
-    assert out_braked.speed_mps <= 0.1
+    assert out_braked.speed_mps <= 0.05
 
 
 def test_health_monitor_drone_stale_reason() -> None:

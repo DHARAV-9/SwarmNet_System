@@ -25,7 +25,7 @@ class LeadDroneConfig:
     """Kinematic limits, filtering gains, and safety thresholds for lead-drone control."""
 
     max_speed_mps: float = 1.5
-    max_accel_mps2: float = 0.75
+    max_accel_mps2: float = 0.4
     goal_tolerance_m: float = 0.30
     deadman_timeout_s: float = 0.50
     geofence_radius_m: float = 150.0
@@ -33,8 +33,9 @@ class LeadDroneConfig:
     filter_alpha_vel: float = 0.65
     ff_deadband_mps: float = 0.03
     max_ff_speed_mps: float = 2.0
-    follower_brake_start_m: float = 1.70
-    follower_brake_stop_m: float = 1.25
+    cmd_leash_m: float | None = 0.35
+    follower_brake_start_m: float = 2.0
+    follower_brake_stop_m: float = 1.4
     transit_clearance_m: float = 1.6
     transit_altitude_lift_m: float = 1.6
     transit_climb_gate_m: float = 1.15
@@ -52,6 +53,8 @@ class LeadDroneConfig:
             raise ValueError("geofence_radius_m must be finite and positive")
         if not (0.0 < self.filter_alpha_pos <= 1.0 and 0.0 < self.filter_alpha_vel <= 1.0):
             raise ValueError("filter alphas must be in (0, 1]")
+        if self.cmd_leash_m is not None and (not isfinite(self.cmd_leash_m) or self.cmd_leash_m <= 0.0):
+            raise ValueError("cmd_leash_m must be None or finite positive")
 
 
 @dataclass(frozen=True)
@@ -348,6 +351,14 @@ class LeadDroneController:
 
         next_x = self.cmd_x + self.cmd_vx * dt_s
         next_y = self.cmd_y + self.cmd_vy * dt_s
+        if cfg.cmd_leash_m is not None and self._has_filtered_sample:
+            lx = next_x - self.filtered_pos[0]
+            ly = next_y - self.filtered_pos[1]
+            ld = hypot(lx, ly)
+            if ld > cfg.cmd_leash_m and ld > 1e-9:
+                leash_scale = cfg.cmd_leash_m / ld
+                next_x = self.filtered_pos[0] + lx * leash_scale
+                next_y = self.filtered_pos[1] + ly * leash_scale
         safe_fence_r = max(1.0, cfg.geofence_radius_m - max_follower_radius_m)
         next_r = hypot(next_x, next_y)
         if next_r > safe_fence_r:
