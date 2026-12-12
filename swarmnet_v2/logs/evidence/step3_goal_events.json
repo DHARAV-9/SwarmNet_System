@@ -1,0 +1,56 @@
+{
+  "world_geo_origin": {
+    "lat0_deg": 47.39797105549505,
+    "lon0_deg": 8.546163510243531,
+    "alt0_m": 47.443384166612795
+  },
+  "geofence_rejection": {
+    "goal_latlon": [
+      47.39797102488144,
+      8.54881286860257
+    ],
+    "state": "REJECTED_GEOFENCE",
+    "reason": "goal distance 200.00m exceeds geofence radius 150.00m"
+  },
+  "cancel_demo": {
+    "goal_latlon": [
+      47.39806099971267,
+      8.54649468060223
+    ],
+    "cancel_wall_s": 1797068934.303277,
+    "center_at_cancel": [
+      3.7258,
+      1.4903
+    ],
+    "center_stopped": [
+      4.4656,
+      1.7862
+    ],
+    "center_after_2s_hold": [
+      4.4656,
+      1.7862
+    ],
+    "service_message": "leader state=CANCELLING",
+    "state": "CANCELLED"
+  },
+  "stale_halt_demo": {
+    "goal_latlon": [
+      47.397971053945234,
+      8.546759615874718
+    ],
+    "killed_drone_id": 3,
+    "kill_wall_s": 1797068939.135697,
+    "halt_wall_s": 1797068941.301518,
+    "detection_latency_s": 2.166,
+    "center_at_halt": [
+      6.8932,
+      1.6792
+    ],
+    "center_after_hold": [
+      6.8932,
+      1.6792
+    ],
+    "state": "PAUSED_STALE",
+    "reason": "drone 3 status=LOST (alive=False,comms_healthy=False,nonfinite_pose)"
+  }
+}

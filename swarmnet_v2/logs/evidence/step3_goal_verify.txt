@@ -1,0 +1,324 @@
+=== clean_sim: ensuring compose services are up ===
+ Container swarmnet_px4  Running
+ Container swarmnet_ros2  Running
+ Container swarmnet_px4  Waiting
+ Container swarmnet_ros2  Waiting
+ Container swarmnet_ros2  Healthy
+ Container swarmnet_px4  Healthy
+=== clean_sim: stopping running sim and ROS2 processes ===
+=== clean_sim: restarting containers ===
+ Container swarmnet_px4  Restarting
+ Container swarmnet_ros2  Restarting
+ Container swarmnet_px4  Started
+ Container swarmnet_ros2  Started
+ Container swarmnet_px4  Running
+ Container swarmnet_ros2  Running
+ Container swarmnet_px4  Waiting
+ Container swarmnet_ros2  Waiting
+ Container swarmnet_ros2  Healthy
+ Container swarmnet_px4  Healthy
+=== clean_sim: verifying clean process tables and /tmp ===
+--- px4_sitl ps ---
+  PID  PPID COMMAND
+    1     0 docker-init
+    7     1 sleep
+   15     0 bash
+   27    15 ps
+--- px4_sitl /tmp ---
+total 40
+drwxrwxrwt 1 root root 4096 Dec 12 09:43 .
+drwxr-xr-x 1 root root 4096 Dec 10 07:30 ..
+-rw-r--r-- 1 root root  325 Dec 12 09:36 step7_step1_spawn.log
+-rw-r--r-- 1 root root    2 Dec 12 09:35 step7_step1_spawn.pid
+-rw-r--r-- 1 root root   98 Dec 12 09:35 step7_step1_truth.log
+-rw-r--r-- 1 root root    3 Dec 12 09:35 step7_step1_truth.pid
+-rw-r--r-- 1 root root  619 Dec 12 09:42 step7_step2_spawn.log
+-rw-r--r-- 1 root root    2 Dec 12 09:41 step7_step2_spawn.pid
+-rw-r--r-- 1 root root   98 Dec 12 09:41 step7_step2_truth.log
+-rw-r--r-- 1 root root    3 Dec 12 09:41 step7_step2_truth.pid
+--- ros2_nodes ps ---
+  PID  PPID COMMAND
+    1     0 docker-init
+    7     1 sleep
+   23     0 bash
+   31    23 ps
+--- ros2_nodes /tmp ---
+total 28
+drwxrwxrwt 1 root root 4096 Dec 12 09:43 .
+drwxr-xr-x 1 root root 4096 Dec 10 07:30 ..
+-rw-r--r-- 1 root root  183 Dec 12 09:36 step1_params.yaml
+-rw-r--r-- 1 root root  459 Dec 12 09:42 step2_params.yaml
+-rw-r--r-- 1 root root 1488 Dec 12 09:43 step7_step2_grid.log
+-rw-r--r-- 1 root root    3 Dec 12 09:42 step7_step2_grid.pid
+-rw-r--r-- 1 root root  459 Dec 10 07:47 webui_params.yaml
+=== clean_sim: OK ===
+
+>>> [ros2_nodes] rm -rf /ros2_ws/build/px4_msgs && cd /ros2_ws && source /opt/ros/humble/setup.bash && colcon build --base-paths /ros2_ws/src/swarmnet --packages-select swarmnet_msgs swarmnet_master swarmnet_follower swarmnet_metrics
+Starting >>> swarmnet_msgs
+Finished <<< swarmnet_msgs [0.14s]
+Starting >>> swarmnet_follower
+Starting >>> swarmnet_metrics
+Finished <<< swarmnet_metrics [0.35s]
+Finished <<< swarmnet_follower [0.36s]
+Starting >>> swarmnet_master
+Finished <<< swarmnet_master [0.27s]
+
+Summary: 4 packages finished [0.84s]
+
+>>> [ros2_nodes] source /opt/ros/humble/setup.bash && source /ros2_ws/install/setup.bash && python3 /swarmnet/scripts/fleet_hover_control.py calibrate --n-drones 5 --output /tmp/step3_params.yaml --port 17000 --settle 2.0 --timeout 240
+{
+  "calibrated_file": "/tmp/step3_params.yaml",
+  "vehicles": {
+    "1": {
+      "gt_world_enu": [
+        -2.0,
+        -1.0,
+        -0.013000186828092702
+      ],
+      "mavros_local": [
+        -0.01885034888982773,
+        -0.009948783554136753,
+        -0.045541197061538696
+      ],
+      "local_origin_world_enu": [
+        -1.9811496511101723,
+        -0.9900512164458632,
+        0.032541010233445994
+      ]
+    },
+    "2": {
+      "gt_world_enu": [
+        6.751572183492301e-19,
+        -1.0,
+        -0.013000186828092702
+      ],
+      "mavros_local": [
+        -0.027791054919362068,
+        0.01590012200176716,
+        0.06844671070575714
+      ],
+      "local_origin_world_enu": [
+        0.027791054919362068,
+        -1.0159001220017672,
+        -0.08144689753384984
+      ]
+    },
+    "3": {
+      "gt_world_enu": [
+        2.0,
+        -1.0,
+        -0.013000186828092702
+      ],
+      "mavros_local": [
+        -0.0215730182826519,
+        -0.03335179015994072,
+        -0.03079645335674286
+      ],
+      "local_origin_world_enu": [
+        2.021573018282652,
+        -0.9666482098400593,
+        0.017796266528650156
+      ]
+    },
+    "4": {
+      "gt_world_enu": [
+        -1.0,
+        1.0,
+        -0.01300018682808457
+      ],
+      "mavros_local": [
+        -0.008212626911699772,
+        -0.004399267490953207,
+        0.033753544092178345
+      ],
+      "local_origin_world_enu": [
+        -0.9917873730883002,
+        1.0043992674909532,
+        -0.046753730920262915
+      ]
+    },
+    "5": {
+      "gt_world_enu": [
+        1.0,
+        1.0,
+        -0.015073377242773245
+      ],
+      "mavros_local": [
+        0.01832113415002823,
+        0.02281898446381092,
+        0.011224210262298584
+      ],
+      "local_origin_world_enu": [
+        0.9816788658499718,
+        0.9771810155361891,
+        -0.02629758750507183
+      ]
+    }
+  }
+}
+
+>>> [ros2_nodes] source /opt/ros/humble/setup.bash && source /ros2_ws/install/setup.bash && python3 /swarmnet/scripts/fleet_hover_control.py takeoff --n-drones 5 --tolerance 0.50 --hold-stable-s 2.0 --timeout 240 --stagger-altitude 1.5
+[takeoff-wait] ready_vehicles=0/5 ready_services=0/5
+[cmd] drone 1 OFFBOARD -> True
+[cmd] drone 1 ARM -> True
+[takeoff] d1:mode=AUTO.LOITER armed=False alt=-0.01m err=2.505m, d2:mode=AUTO.LOITER armed=False alt=-0.01m err=2.508m, d3:mode=AUTO.LOITER armed=False alt=-0.02m err=2.522m, d4:mode=AUTO.LOITER armed=False alt=-0.02m err=2.524m, d5:mode=AUTO.LOITER armed=False alt=-0.07m err=2.571m
+[takeoff] d1:mode=OFFBOARD armed=True alt=0.00m err=2.496m, d2:mode=AUTO.LOITER armed=False alt=-0.02m err=2.524m, d3:mode=AUTO.LOITER armed=False alt=-0.05m err=2.547m, d4:mode=AUTO.LOITER armed=False alt=0.00m err=2.498m, d5:mode=AUTO.LOITER armed=False alt=-0.09m err=2.589m
+[takeoff] d1:mode=OFFBOARD armed=True alt=0.72m err=1.779m, d2:mode=AUTO.LOITER armed=False alt=-0.02m err=2.524m, d3:mode=AUTO.LOITER armed=False alt=-0.01m err=2.506m, d4:mode=AUTO.LOITER armed=False alt=0.01m err=2.491m, d5:mode=AUTO.LOITER armed=False alt=-0.05m err=2.554m
+[stagger] drone 1 (OFFBOARD, alt=1.51m) -> unlocking drone 2
+[cmd] drone 2 OFFBOARD -> True
+[cmd] drone 2 ARM -> True
+[takeoff] d1:mode=OFFBOARD armed=True alt=1.93m err=0.566m, d2:mode=OFFBOARD armed=True alt=-0.01m err=2.514m, d3:mode=AUTO.LOITER armed=False alt=0.00m err=2.500m, d4:mode=AUTO.LOITER armed=False alt=-0.02m err=2.518m, d5:mode=AUTO.LOITER armed=False alt=-0.06m err=2.562m
+[takeoff] d1:mode=OFFBOARD armed=True alt=2.28m err=0.226m, d2:mode=OFFBOARD armed=True alt=-0.02m err=2.519m, d3:mode=AUTO.LOITER armed=False alt=-0.02m err=2.517m, d4:mode=AUTO.LOITER armed=False alt=-0.02m err=2.521m, d5:mode=AUTO.LOITER armed=False alt=-0.06m err=2.560m
+[takeoff] d1:mode=OFFBOARD armed=True alt=2.44m err=0.063m, d2:mode=OFFBOARD armed=True alt=1.50m err=1.003m, d3:mode=AUTO.LOITER armed=False alt=-0.02m err=2.525m, d4:mode=AUTO.LOITER armed=False alt=-0.02m err=2.520m, d5:mode=AUTO.LOITER armed=False alt=-0.05m err=2.551m
+[stagger] drone 2 (OFFBOARD, alt=1.55m) -> unlocking drone 3
+[cmd] drone 3 OFFBOARD -> True
+[cmd] drone 3 ARM -> True
+[takeoff] d1:mode=OFFBOARD armed=True alt=2.48m err=0.030m, d2:mode=OFFBOARD armed=True alt=2.14m err=0.362m, d3:mode=OFFBOARD armed=True alt=-0.01m err=2.508m, d4:mode=AUTO.LOITER armed=False alt=-0.01m err=2.506m, d5:mode=AUTO.LOITER armed=False alt=-0.07m err=2.567m
+[takeoff] d1:mode=OFFBOARD armed=True alt=2.49m err=0.033m, d2:mode=OFFBOARD armed=True alt=2.36m err=0.136m, d3:mode=OFFBOARD armed=True alt=0.50m err=2.002m, d4:mode=AUTO.LOITER armed=False alt=0.01m err=2.492m, d5:mode=AUTO.LOITER armed=False alt=-0.04m err=2.541m
+[stagger] drone 3 (OFFBOARD, alt=1.54m) -> unlocking drone 4
+[cmd] drone 4 OFFBOARD -> True
+[cmd] drone 4 ARM -> True
+[takeoff] d1:mode=OFFBOARD armed=True alt=2.50m err=0.028m, d2:mode=OFFBOARD armed=True alt=2.45m err=0.055m, d3:mode=OFFBOARD armed=True alt=1.91m err=0.588m, d4:mode=OFFBOARD armed=True alt=-0.02m err=2.519m, d5:mode=AUTO.LOITER armed=False alt=-0.03m err=2.528m
+[takeoff] d1:mode=OFFBOARD armed=True alt=2.51m err=0.039m, d2:mode=OFFBOARD armed=True alt=2.48m err=0.025m, d3:mode=OFFBOARD armed=True alt=2.28m err=0.224m, d4:mode=OFFBOARD armed=True alt=-0.02m err=2.517m, d5:mode=AUTO.LOITER armed=False alt=-0.02m err=2.516m
+[takeoff] d1:mode=OFFBOARD armed=True alt=2.50m err=0.013m, d2:mode=OFFBOARD armed=True alt=2.49m err=0.014m, d3:mode=OFFBOARD armed=True alt=2.42m err=0.083m, d4:mode=OFFBOARD armed=True alt=1.47m err=1.029m, d5:mode=AUTO.LOITER armed=False alt=-0.02m err=2.521m
+[stagger] drone 4 (OFFBOARD, alt=1.53m) -> unlocking drone 5
+[stagger] all 5 drones unlocked for arming
+[cmd] drone 5 OFFBOARD -> True
+[cmd] drone 5 ARM -> True
+[takeoff] d1:mode=OFFBOARD armed=True alt=2.50m err=0.005m, d2:mode=OFFBOARD armed=True alt=2.50m err=0.018m, d3:mode=OFFBOARD armed=True alt=2.47m err=0.037m, d4:mode=OFFBOARD armed=True alt=2.13m err=0.367m, d5:mode=OFFBOARD armed=True alt=-0.02m err=2.524m
+[takeoff] d1:mode=OFFBOARD armed=True alt=2.51m err=0.038m, d2:mode=OFFBOARD armed=True alt=2.50m err=0.032m, d3:mode=OFFBOARD armed=True alt=2.50m err=0.008m, d4:mode=OFFBOARD armed=True alt=2.36m err=0.146m, d5:mode=OFFBOARD armed=True alt=0.44m err=2.056m
+[takeoff] d1:mode=OFFBOARD armed=True alt=2.50m err=0.024m, d2:mode=OFFBOARD armed=True alt=2.51m err=0.034m, d3:mode=OFFBOARD armed=True alt=2.48m err=0.025m, d4:mode=OFFBOARD armed=True alt=2.45m err=0.052m, d5:mode=OFFBOARD armed=True alt=1.90m err=0.601m
+[takeoff] d1:mode=OFFBOARD armed=True alt=2.51m err=0.016m, d2:mode=OFFBOARD armed=True alt=2.51m err=0.015m, d3:mode=OFFBOARD armed=True alt=2.49m err=0.015m, d4:mode=OFFBOARD armed=True alt=2.47m err=0.030m, d5:mode=OFFBOARD armed=True alt=2.28m err=0.219m
+BATTERY_MONITOR {"1": {"count": 64, "last_age_s": 0.089, "max_gap_s": 0.513, "frozen_gt_5s": false, "last_pct": 0.54}, "2": {"count": 17, "last_age_s": 23.139, "max_gap_s": 23.139, "frozen_gt_5s": true, "last_pct": 1.0}, "3": {"count": 63, "last_age_s": 0.349, "max_gap_s": 0.521, "frozen_gt_5s": false, "last_pct": 0.72}, "4": {"count": 63, "last_age_s": 0.481, "max_gap_s": 0.555, "frozen_gt_5s": false, "last_pct": 0.81}, "5": {"count": 63, "last_age_s": 0.07, "max_gap_s": 0.852, "frozen_gt_5s": false, "last_pct": 0.88}}
+HOVER_READY n_drones=5 stable_s=2.0
+[step3] Case 1 GEOFENCE_REJECT verified: goal distance 200.00m exceeds geofence radius 150.00m
+[step3] Case 2 CANCEL verified: at_cancel=[3.7258, 1.4903] stopped=[4.4656, 1.7862] resp=leader state=CANCELLING
+[host] SIGKILL sent to PX4 instance 2 (drone 3) at t=1797068939.136
+STEP3_DRIVER_REPORT {
+  "world_geo_origin": {
+    "lat0_deg": 47.39797105549505,
+    "lon0_deg": 8.546163510243531,
+    "alt0_m": 47.443384166612795
+  },
+  "geofence_rejection": {
+    "goal_latlon": [
+      47.39797102488144,
+      8.54881286860257
+    ],
+    "state": "REJECTED_GEOFENCE",
+    "reason": "goal distance 200.00m exceeds geofence radius 150.00m"
+  },
+  "cancel_demo": {
+    "goal_latlon": [
+      47.39806099971267,
+      8.54649468060223
+    ],
+    "cancel_wall_s": 1797068934.303277,
+    "center_at_cancel": [
+      3.7258,
+      1.4903
+    ],
+    "center_stopped": [
+      4.4656,
+      1.7862
+    ],
+    "center_after_2s_hold": [
+      4.4656,
+      1.7862
+    ],
+    "service_message": "leader state=CANCELLING",
+    "state": "CANCELLED"
+  },
+  "stale_halt_demo": {
+    "goal_latlon": [
+      47.397971053945234,
+      8.546759615874718
+    ],
+    "killed_drone_id": 3,
+    "kill_wall_s": 1797068939.135697,
+    "halt_wall_s": 1797068941.301518,
+    "detection_latency_s": 2.166,
+    "center_at_halt": [
+      6.8932,
+      1.6792
+    ],
+    "center_after_hold": [
+      6.8932,
+      1.6792
+    ],
+    "state": "PAUSED_STALE",
+    "reason": "drone 3 status=LOST (alive=False,comms_healthy=False,nonfinite_pose)"
+  }
+}
+
+>>> [ros2_nodes] source /opt/ros/humble/setup.bash && source /ros2_ws/install/setup.bash && python3 /swarmnet/scripts/fleet_hover_control.py land --n-drones 5 --ignore-disconnected --timeout 120
+[cmd] drone 1 AUTO.LAND -> True
+[cmd] drone 2 AUTO.LAND -> True
+[cmd] drone 4 AUTO.LAND -> True
+[cmd] drone 5 AUTO.LAND -> True
+LANDED_DISARMED active=4/5
+STEP 3 LIVE GOAL / CANCEL / GEOFENCE / STALE HALT VERIFICATION PASSED.
+
+
+
+=== clean_sim: ensuring compose services are up ===
+ Container swarmnet_px4  Running
+ Container swarmnet_ros2  Running
+ Container swarmnet_ros2  Waiting
+ Container swarmnet_px4  Waiting
+ Container swarmnet_px4  Healthy
+ Container swarmnet_ros2  Healthy
+=== clean_sim: stopping running sim and ROS2 processes ===
+=== clean_sim: restarting containers ===
+ Container swarmnet_px4  Restarting
+ Container swarmnet_ros2  Restarting
+ Container swarmnet_ros2  Started
+ Container swarmnet_px4  Started
+ Container swarmnet_ros2  Running
+ Container swarmnet_px4  Running
+ Container swarmnet_px4  Waiting
+ Container swarmnet_ros2  Waiting
+ Container swarmnet_ros2  Healthy
+ Container swarmnet_px4  Healthy
+=== clean_sim: verifying clean process tables and /tmp ===
+--- px4_sitl ps ---
+  PID  PPID COMMAND
+    1     0 docker-init
+    7     1 sleep
+   15     0 bash
+   27    15 ps
+--- px4_sitl /tmp ---
+total 56
+drwxrwxrwt 1 root root 4096 Dec 12 09:49 .
+drwxr-xr-x 1 root root 4096 Dec 10 07:30 ..
+-rw-r--r-- 1 root root  325 Dec 12 09:36 step7_step1_spawn.log
+-rw-r--r-- 1 root root    2 Dec 12 09:35 step7_step1_spawn.pid
+-rw-r--r-- 1 root root   98 Dec 12 09:35 step7_step1_truth.log
+-rw-r--r-- 1 root root    3 Dec 12 09:35 step7_step1_truth.pid
+-rw-r--r-- 1 root root  619 Dec 12 09:42 step7_step2_spawn.log
+-rw-r--r-- 1 root root    2 Dec 12 09:41 step7_step2_spawn.pid
+-rw-r--r-- 1 root root   98 Dec 12 09:41 step7_step2_truth.log
+-rw-r--r-- 1 root root    3 Dec 12 09:41 step7_step2_truth.pid
+-rw-r--r-- 1 root root  689 Dec 12 09:48 step7_step3_spawn.log
+-rw-r--r-- 1 root root    2 Dec 12 09:47 step7_step3_spawn.pid
+-rw-r--r-- 1 root root   98 Dec 12 09:47 step7_step3_truth.log
+-rw-r--r-- 1 root root    3 Dec 12 09:47 step7_step3_truth.pid
+--- ros2_nodes ps ---
+  PID  PPID COMMAND
+    1     0 docker-init
+    7     1 sleep
+   23     0 bash
+   31    23 ps
+--- ros2_nodes /tmp ---
+total 44
+drwxrwxrwt 1 root root 4096 Dec 12 09:49 .
+drwxr-xr-x 1 root root 4096 Dec 10 07:30 ..
+-rw-r--r-- 1 root root  183 Dec 12 09:36 step1_params.yaml
+-rw-r--r-- 1 root root  459 Dec 12 09:42 step2_params.yaml
+-rw-r--r-- 1 root root  458 Dec 12 09:48 step3_params.yaml
+-rw-r--r-- 1 root root 1488 Dec 12 09:43 step7_step2_grid.log
+-rw-r--r-- 1 root root    3 Dec 12 09:42 step7_step2_grid.pid
+-rw-r--r-- 1 root root 4868 Dec 12 09:49 step7_step3_grid.log
+-rw-r--r-- 1 root root    3 Dec 12 09:48 step7_step3_grid.pid
+-rw-r--r-- 1 root root  459 Dec 10 07:47 webui_params.yaml
+=== clean_sim: OK ===

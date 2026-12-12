@@ -5,15 +5,20 @@ from __future__ import annotations
 import json
 import math
 from math import isfinite
+from pathlib import Path
 import time
 
+from mavros_msgs.msg import HomePosition
 from rcl_interfaces.msg import SetParametersResult
 import rclpy
 from rclpy.clock import Clock, ClockType
 from rclpy.node import Node
-from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
-from std_msgs.msg import String
+from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy, qos_profile_sensor_data
+from sensor_msgs.msg import NavSatFix
+from std_msgs.msg import Empty, String
+from std_srvs.srv import Trigger
 from swarmnet_msgs.msg import DesiredDronePose, DesiredFormation, DroneState
+import yaml
 
 from swarmnet_follower.fault_injector import FaultInjector, FaultSpec
 from swarmnet_master.assignment import assign_hungarian
@@ -27,10 +32,12 @@ from swarmnet_master.formation import (
     normalize_preset,
     preset_slots,
 )
+from swarmnet_master.geo import WorldGeoReference
 from swarmnet_master.health_monitor import HealthMonitor, HealthSnapshot
+from swarmnet_master.mission_guard import GeofenceConfig, check_geofence
 from swarmnet_master.routing import validate_fleet_size
 from swarmnet_master.safety import SafetyMonitor, SafetyTickReport
-from swarmnet_master.virtual_leader import VirtualLeader, VirtualLeaderConfig, LeaderStep
+from swarmnet_master.virtual_leader import LeaderStep, VirtualLeader, VirtualLeaderConfig
 
 
 class MasterNode(Node):
@@ -51,10 +58,17 @@ class MasterNode(Node):
         self.declare_parameter("max_speed_mps", 3.0)
         self.declare_parameter("leader_max_speed_mps", 1.5)
         self.declare_parameter("leader_max_accel_mps2", 0.75)
-        self.declare_parameter("goal_tolerance_m", 0.5)
+        self.declare_parameter("goal_tolerance_m", 0.30)
         self.declare_parameter("error_slowdown_m", 1.0)
         self.declare_parameter("error_pause_m", 2.5)
         self.declare_parameter("pause_timeout_s", 10.0)
+        self.declare_parameter("geofence_radius_m", 150.0)
+        self.declare_parameter("geofence_min_altitude_m", 1.0)
+        self.declare_parameter("geofence_max_altitude_m", 30.0)
+        self.declare_parameter("mission_stale_timeout_s", 1.5)
+        self.declare_parameter("geo_ref_drone_id", 1)
+        self.declare_parameter("geo_ref_origin_world_enu", [0.0, 0.0, 0.0])
+        self.declare_parameter("follower_params_file", "")
         self.declare_parameter("mission_goal_x", 0.0)
         self.declare_parameter("mission_goal_y", 0.0)
         self.declare_parameter("mission_goal_seq", 0)
@@ -80,6 +94,15 @@ class MasterNode(Node):
                 pause_timeout_s=float(self.get_parameter("pause_timeout_s").value),
             )
         )
+        self.geofence = GeofenceConfig(
+            radius_m=float(self.get_parameter("geofence_radius_m").value),
+            min_altitude_m=float(self.get_parameter("geofence_min_altitude_m").value),
+            max_altitude_m=float(self.get_parameter("geofence_max_altitude_m").value),
+        )
+        self.mission_stale_timeout_s = float(self.get_parameter("mission_stale_timeout_s").value)
+        self.geo_ref_drone_id = int(self.get_parameter("geo_ref_drone_id").value)
+        self.geo_ref_origin_world_enu = self._load_geo_ref_origin()
+        self.geo_ref: WorldGeoReference | None = None
 
         self._targets: tuple[FormationTarget, ...] = ()
         self._slot_indices: dict[int, int] = {}
@@ -92,6 +115,7 @@ class MasterNode(Node):
         self._last_safety_report = SafetyTickReport((), None, None, None, None)
         self._last_leader_step: LeaderStep | None = None
         self._last_max_drone_error_m: float | None = None
+        self._last_health_snapshot: HealthSnapshot | None = None
         self._dirty = True
         self._recent_events: list[dict] = []
         self.fault_injector = FaultInjector()
@@ -115,12 +139,93 @@ class MasterNode(Node):
         self.mission_status_publisher = self.create_publisher(String, "/swarm/mission_status", qos)
         self.fault_stats_publisher = self.create_publisher(String, "/swarm/master_fault_stats", 10)
         self.create_subscription(String, "/swarm/fault_config", self._on_fault_config, qos)
+        self.create_subscription(
+            HomePosition,
+            f"/drone_{self.geo_ref_drone_id}/mavros/bridge/home_position/home",
+            self._on_home_position,
+            qos_profile_sensor_data,
+        )
+        self.create_subscription(NavSatFix, "/swarm/goal", self._on_geo_goal, 10)
+        self.create_subscription(Empty, "/swarm/goal/cancel", self._on_cancel_msg, 10)
+        self.create_service(Trigger, "/swarm/cancel", self._on_cancel_srv)
         self.add_on_set_parameters_callback(self._on_parameters_set)
 
         steady = Clock(clock_type=ClockType.STEADY_TIME)
         self._on_tick()
         self.create_timer(0.1, self._on_tick, clock=steady)
         self.create_timer(1.0, self._publish_periodic, clock=steady)
+
+    def _load_geo_ref_origin(self) -> tuple[float, float, float]:
+        params_path_str = str(self.get_parameter("follower_params_file").value).strip()
+        if params_path_str:
+            p = Path(params_path_str)
+            if p.is_file():
+                data = yaml.safe_load(p.read_text(encoding="utf-8")) or {}
+                key = f"follower_{self.geo_ref_drone_id}"
+                origin = ((data.get(key) or {}).get("ros__parameters") or {}).get("local_origin_world_enu")
+                if isinstance(origin, list) and len(origin) == 3 and all(map(isfinite, origin)):
+                    return float(origin[0]), float(origin[1]), float(origin[2])
+        raw = list(self.get_parameter("geo_ref_origin_world_enu").value)
+        return float(raw[0]), float(raw[1]), float(raw[2])
+
+    def _on_home_position(self, msg: HomePosition) -> None:
+        if self.geo_ref is not None:
+            return
+        geo = (float(msg.geo.latitude), float(msg.geo.longitude), float(msg.geo.altitude))
+        local = (float(msg.position.x), float(msg.position.y), float(msg.position.z))
+        if not (all(map(isfinite, geo)) and all(map(isfinite, local))):
+            return
+        if abs(geo[0]) < 1e-6 and abs(geo[1]) < 1e-6:
+            return
+        self.geo_ref = WorldGeoReference.from_px4_home(
+            home_lat_deg=geo[0],
+            home_lon_deg=geo[1],
+            home_alt_m=geo[2],
+            home_local_enu=local,
+            origin_world_enu=self.geo_ref_origin_world_enu,
+        )
+        self.get_logger().info(
+            f"GEO_ORIGIN_READY lat0={self.geo_ref.lat0_deg:.8f} lon0={self.geo_ref.lon0_deg:.8f} "
+            f"alt0={self.geo_ref.alt0_m:.3f}"
+        )
+        if self._last_leader_step is not None:
+            self._publish_mission_status(self._last_leader_step, time.time())
+
+    def _on_geo_goal(self, msg: NavSatFix) -> None:
+        if self.geo_ref is None:
+            self.virtual_leader.reject_goal("PX4 HomePosition not received yet")
+            step = self.virtual_leader.step(dt_s=0.0, now_mono=time.monotonic(), max_drone_error_m=self._last_max_drone_error_m)
+            self._last_leader_step = step
+            self._publish_mission_status(step, time.time())
+            return
+        if not (isfinite(msg.latitude) and isfinite(msg.longitude)):
+            self.virtual_leader.reject_goal("Non-finite /swarm/goal latitude/longitude")
+            step = self.virtual_leader.step(dt_s=0.0, now_mono=time.monotonic(), max_drone_error_m=self._last_max_drone_error_m)
+            self._last_leader_step = step
+            self._publish_mission_status(step, time.time())
+            return
+        gx, gy, _ = self.geo_ref.latlon_to_world_enu(msg.latitude, msg.longitude, None)
+        self.get_logger().info(
+            f"MISSION_GOAL_GEO lat={msg.latitude:.7f} lon={msg.longitude:.7f} -> world=({gx:.2f}, {gy:.2f})"
+        )
+        self._start_world_goal(gx, gy)
+
+    def _handle_cancel(self, reason: str) -> str:
+        self.virtual_leader.cancel(reason)
+        step = self.virtual_leader.step(dt_s=0.0, now_mono=time.monotonic(), max_drone_error_m=self._last_max_drone_error_m)
+        self._last_leader_step = step
+        self._publish_mission_status(step, time.time())
+        self.get_logger().info(f"MISSION_CANCEL state={step.state} reason={reason}")
+        return step.state
+
+    def _on_cancel_msg(self, _msg: Empty) -> None:
+        self._handle_cancel("mission cancelled via /swarm/goal/cancel")
+
+    def _on_cancel_srv(self, _req: Trigger.Request, resp: Trigger.Response) -> Trigger.Response:
+        state = self._handle_cancel("mission cancelled via /swarm/cancel")
+        resp.success = True
+        resp.message = f"leader state={state}"
+        return resp
 
     def _on_fault_config(self, msg: String) -> None:
         try:
@@ -199,12 +304,50 @@ class MasterNode(Node):
             self._dirty = True
         return SetParametersResult(successful=True)
 
-    def _start_world_goal(self, goal_x: float, goal_y: float) -> None:
+    def _start_world_goal(self, goal_x: float, goal_y: float) -> bool:
         now_mono = time.monotonic()
+        preset, grid_width, spacing_m, altitude_m, _use_h, _reb = self._config()
+        slots = preset_slots(
+            preset,
+            self.n_drones,
+            spacing_m=spacing_m,
+            altitude_m=altitude_m,
+            grid_width=grid_width,
+            center_x=0.0,
+            center_y=0.0,
+        )
+        fence_ok, fence_reason = check_geofence(
+            (goal_x, goal_y),
+            [(s.x, s.y) for s in slots],
+            altitude_m,
+            self.geofence,
+        )
+        if not fence_ok:
+            self.virtual_leader.reject_goal(fence_reason)
+            step = self.virtual_leader.step(dt_s=0.0, now_mono=now_mono, max_drone_error_m=self._last_max_drone_error_m)
+            self._last_leader_step = step
+            self._publish_mission_status(step, time.time())
+            self.get_logger().warning(f"MISSION_REJECTED_GEOFENCE ({goal_x:.2f}, {goal_y:.2f}): {fence_reason}")
+            return False
+
+        stale = self.health_monitor.first_stale_drone(now_mono, self.mission_stale_timeout_s)
+        if stale is not None:
+            reason = f"cannot start mission: {stale[1]}"
+            self.virtual_leader.halt_stale(reason)
+            step = self.virtual_leader.step(dt_s=0.0, now_mono=now_mono, max_drone_error_m=self._last_max_drone_error_m)
+            self._last_leader_step = step
+            self._publish_mission_status(step, time.time())
+            self.get_logger().warning(f"MISSION_BLOCKED_STALE {reason}")
+            return False
+
         self.virtual_leader.set_goal(goal_x, goal_y, now_mono=now_mono)
         self._mission_assign_epoch += 1
         self._dirty = True
+        step = self.virtual_leader.step(dt_s=0.0, now_mono=now_mono, max_drone_error_m=self._last_max_drone_error_m)
+        self._last_leader_step = step
+        self._publish_mission_status(step, time.time())
         self.get_logger().info(f"MISSION_GOAL_WORLD target=({goal_x:.2f}, {goal_y:.2f})")
+        return True
 
     def _max_tracking_error_m(self, live_positions: dict[int, tuple[float, float, float]]) -> float | None:
         errors = [
@@ -220,6 +363,7 @@ class MasterNode(Node):
         dt_s = max(0.0, min(0.25, now_mono - self._last_tick_mono))
         self._last_tick_mono = now_mono
         snapshot = self.health_monitor.evaluate(now_mono, now_wall)
+        self._last_health_snapshot = snapshot
 
         for ev in snapshot.newly_lost:
             self._recent_events.append({
@@ -271,6 +415,11 @@ class MasterNode(Node):
         max_err = self._max_tracking_error_m(snapshot.healthy_positions)
         self._last_max_drone_error_m = max_err
         was_active = self.virtual_leader.active
+        if was_active:
+            stale = self.health_monitor.first_stale_drone(now_mono, self.mission_stale_timeout_s)
+            if stale is not None:
+                self.virtual_leader.halt_stale(stale[1])
+                self.get_logger().warning(f"MISSION_HALT_STALE {stale[1]}")
         leader_step = self.virtual_leader.step(dt_s=dt_s, now_mono=now_mono, max_drone_error_m=max_err)
         self._last_leader_step = leader_step
         if leader_step.changed_state:
@@ -388,6 +537,7 @@ class MasterNode(Node):
         now_mono = time.monotonic()
         now_wall = time.time()
         snapshot = self.health_monitor.evaluate(now_mono, now_wall)
+        self._last_health_snapshot = snapshot
         preset, *_ = self._config()
         self._publish_formation(preset)
         self._publish_health(snapshot, now_wall)
@@ -397,12 +547,38 @@ class MasterNode(Node):
         self.fault_stats_publisher.publish(String(data=json.dumps(self.fault_injector.stats_dict())))
 
     def _publish_mission_status(self, step: LeaderStep, now_wall: float) -> None:
+        center_latlon = None
+        goal_latlon = None
+        world_origin_dict = None
+        drone_latlons: dict[str, list[float]] = {}
+        if self.geo_ref is not None:
+            world_origin_dict = {
+                "lat0_deg": self.geo_ref.lat0_deg,
+                "lon0_deg": self.geo_ref.lon0_deg,
+                "alt0_m": self.geo_ref.alt0_m,
+            }
+            clat, clon, _ = self.geo_ref.world_enu_to_latlon(step.center_xy[0], step.center_xy[1], 0.0)
+            center_latlon = [clat, clon]
+            if step.goal_xy is not None:
+                glat, glon, _ = self.geo_ref.world_enu_to_latlon(step.goal_xy[0], step.goal_xy[1], 0.0)
+                goal_latlon = [glat, glon]
+            if self._last_health_snapshot is not None:
+                for did, pos in sorted(self._last_health_snapshot.healthy_positions.items()):
+                    dlat, dlon, dalt = self.geo_ref.world_enu_to_latlon(*pos)
+                    drone_latlons[str(did)] = [dlat, dlon, round(dalt, 3)]
+
         payload = {
             "wall_time_s": now_wall,
             "state": step.state,
             "reason": step.reason,
             "center_world_enu": [round(step.center_xy[0], 4), round(step.center_xy[1], 4)],
             "goal_world_enu": [round(step.goal_xy[0], 4), round(step.goal_xy[1], 4)] if step.goal_xy else None,
+            "center_latlon": center_latlon,
+            "goal_latlon": goal_latlon,
+            "world_geo_origin": world_origin_dict,
+            "drone_latlons": drone_latlons,
+            "geofence_radius_m": self.geofence.radius_m,
+            "stale_timeout_s": self.mission_stale_timeout_s,
             "speed_mps": round(step.speed_mps, 4),
             "dist_remaining_m": round(step.dist_remaining_m, 4),
             "speed_scale": round(step.speed_scale, 4),
