@@ -17,6 +17,7 @@ if str(MASTER_ROOT) not in sys.path:
 
 from swarmnet_master.geo import WorldGeoReference  # noqa: E402
 from swarmnet_master.map_ui_node import (  # noqa: E402
+    CameraStreamHub,
     MapUIState,
     make_map_http_server,
     validate_goal_payload,
@@ -62,6 +63,19 @@ def _post_bytes(path: str, payload: dict) -> bytes:
     ).encode("ascii") + body
 
 
+import threading
+
+def _make_sof0_jpeg(width: int, height: int) -> bytes:
+    """Create a tiny valid SOF0-framed JPEG byte sequence with given dimensions."""
+    sof0 = (
+        b"\xff\xc0\x00\x0b\x08"
+        + height.to_bytes(2, "big")
+        + width.to_bytes(2, "big")
+        + b"\x01\x01\x11\x00"
+    )
+    return b"\xff\xd8" + sof0 + b"\xff\xd9"
+
+
 class _FakeBackend:
     def __init__(self) -> None:
         self.n_drones = 5
@@ -70,9 +84,16 @@ class _FakeBackend:
         self.goals: list[tuple[float, float]] = []
         self.cancelled = False
         self.params: list[dict] = []
+        self.demands: list[int] = []
+        self.camera_hub = CameraStreamHub(self.n_drones, on_demand_changed=self.demands.append)
 
     def get_state(self) -> dict:
-        return {"n_drones": self.n_drones, "mission": {"state": "IDLE"}, "drones": {}}
+        return {
+            "n_drones": self.n_drones,
+            "mission": {"state": "IDLE"},
+            "drones": {},
+            "camera": self.camera_hub.status_snapshot(),
+        }
 
     def select_lead(self, drone_id: int) -> dict:
         self.leads.append(drone_id)
@@ -94,6 +115,19 @@ class _FakeBackend:
         if params.get("formation_preset") == "bad":
             raise ValueError("Unsupported formation_preset")
         self.params.append(params)
+        return {"ok": True}
+
+    def acquire_camera_viewer(self, drone_id: int) -> int:
+        return self.camera_hub.acquire_viewer(drone_id)
+
+    def wait_camera_frame(self, token: int, last_seq: int, timeout_s: float = 0.25) -> tuple[bool, int, bytes | None]:
+        return self.camera_hub.wait_next_frame(token, last_seq, timeout_s=timeout_s)
+
+    def release_camera_viewer(self, token: int) -> None:
+        self.camera_hub.release_viewer(token)
+
+    def stop_camera_streams(self) -> dict:
+        self.camera_hub.stop_all()
         return {"ok": True}
 
 
@@ -159,6 +193,8 @@ def test_map_http_handler_routes_and_zero_bind() -> None:
         assert "Leaflet" in html
         assert "L.map" in html
         assert "/api/teleop" in html
+        assert "/api/camera/stream" in html
+        assert "/api/camera/stop" in html
         assert "keydown" in html
         assert "blur" in html
         assert "150" in html
@@ -199,5 +235,34 @@ def test_map_http_handler_routes_and_zero_bind() -> None:
 
         code, _ = _dispatch(handler_cls, _post_bytes("/api/params", {"formation_preset": "bad"}))
         assert code == 400
+
+        code, _ = _dispatch(handler_cls, b"GET /api/camera/stream?id=9 HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n")
+        assert code == 400
+
+        # While no viewer is active, push_frame drops frames cleanly without storing/encoding
+        jpg = _make_sof0_jpeg(320, 240)
+        assert fake.camera_hub.push_frame(1, jpg) is False
+
+        stop_ev = threading.Event()
+        def _feed() -> None:
+            while not stop_ev.is_set():
+                fake.camera_hub.push_frame(1, jpg)
+                stop_ev.wait(0.03)
+        t = threading.Thread(target=_feed, daemon=True)
+        t.start()
+        try:
+            code, mjpeg_body = _dispatch(
+                handler_cls,
+                b"GET /api/camera/stream?id=1&max_frames=2 HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n",
+            )
+        finally:
+            stop_ev.set()
+            t.join(timeout=1.0)
+        assert code == 200
+        assert mjpeg_body.count(b"--frame\r\nContent-Type: image/jpeg\r\n") == 2
+        assert fake.demands[:2] == [1, 0]
+
+        code, _ = _dispatch(handler_cls, _post_bytes("/api/camera/stop", {}))
+        assert code == 200
     finally:
         server.server_close()

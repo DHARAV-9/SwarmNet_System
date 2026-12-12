@@ -1,0 +1,7 @@
+SwarmNet v2 Step 4 On-Demand Camera Pipeline Verification
+source_mode=local_http_mjpeg_fixture_1280x720_20fps n_drones=5
+mavros: starts=5 deaths=0 respawns=0
+stream_off: ffmpeg_max=0 ros_frames=0 rtf=1.001 gz_rtf=0.985 total_cpu_mean=275.3% (ros2=113.4% px4=161.9%) ram_peak=1.250GiB
+stream_on: ffmpeg_max=1 active_streams=1 http_frames=153 fps=7.67 max_dim=640x360 rtf=0.997 gz_rtf=0.971 total_cpu_mean=266.4% (ros2=107.8% px4=158.6%) ram_peak=1.268GiB
+delta_on_minus_off: cpu=-8.9% ros2_cpu=-5.6% rtf=-0.003
+post_stop: ffmpeg_procs=0 active_streams=0

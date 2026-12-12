@@ -167,9 +167,9 @@ def build_ffmpeg_cmd(
         "low_delay",
     ]
     if scheme.startswith("rtsp"):
-        cmd.extend(["-rtsp_transport", "tcp", "-timeout", "5000000"])
+        cmd.extend(["-rtsp_transport", "tcp", "-stimeout", "5000000"])
     else:
-        cmd.extend(["-rw_timeout", "5000000"])
+        cmd.extend(["-reconnect", "1", "-reconnect_streamed", "1", "-reconnect_delay_max", "2"])
     vf = (
         f"fps={max_fps:g},"
         f"scale='min({max_width},iw)':'min({max_height},ih)':force_original_aspect_ratio=decrease"

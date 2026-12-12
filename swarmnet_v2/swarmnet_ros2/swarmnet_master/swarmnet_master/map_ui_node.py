@@ -11,13 +11,166 @@ from math import isfinite
 import queue
 import threading
 import time
-from typing import Any, Protocol
+from typing import Any, Callable, Protocol
+import urllib.parse
 
+from swarmnet_master.camera_bridge_node import (
+    CAMERA_DEMAND_TOPIC,
+    DEFAULT_MAX_FPS,
+    DEFAULT_MAX_HEIGHT,
+    DEFAULT_MAX_WIDTH,
+    camera_compressed_topic,
+    ensure_jpeg_bounds,
+)
 from swarmnet_master.geo import WorldGeoReference
 
 DEFAULT_PORT = 8080
 DEFAULT_HOST = "0.0.0.0"
 PRESET_NAMES = {0: "grid", 1: "v", 2: "circle", 3: "line"}
+
+
+class CameraStreamHub:
+    """Single-active-viewer MJPEG relay (max 640x480, max 10 fps) with demand callbacks."""
+
+    def __init__(
+        self,
+        n_drones: int,
+        *,
+        on_demand_changed: Callable[[int], None] | None = None,
+        max_width: int = DEFAULT_MAX_WIDTH,
+        max_height: int = DEFAULT_MAX_HEIGHT,
+        max_fps: float = DEFAULT_MAX_FPS,
+    ) -> None:
+        self.n_drones = int(n_drones)
+        self._on_demand_changed = on_demand_changed
+        self.max_width = int(max_width)
+        self.max_height = int(max_height)
+        self.max_fps = float(max_fps)
+        self._min_interval_s = 1.0 / max(0.5, self.max_fps)
+
+        self._cond = threading.Condition()
+        self._next_token = 0
+        self._active_viewer: tuple[int, int] | None = None
+        self._latest_frames: dict[int, tuple[int, float, bytes, tuple[int, int] | None]] = {}
+        self._seq_counter = 0
+        self._last_sent_mono = 0.0
+        self._streamed_frames = 0
+        self._closed = False
+
+    def acquire_viewer(self, drone_id: int) -> int:
+        did = int(drone_id)
+        if not 1 <= did <= self.n_drones:
+            raise ValueError(f"camera drone_id must be in [1, {self.n_drones}], got {did}")
+        with self._cond:
+            self._next_token += 1
+            tok = self._next_token
+            prev = self._active_viewer
+            self._active_viewer = (tok, did)
+            cb = self._on_demand_changed
+            self._cond.notify_all()
+        if cb is not None and (prev is None or prev[1] != did):
+            cb(did)
+        return tok
+
+    def release_viewer(self, token: int) -> None:
+        cb: Callable[[int], None] | None = None
+        cleared = False
+        with self._cond:
+            if self._active_viewer is not None and self._active_viewer[0] == token:
+                self._active_viewer = None
+                cb = self._on_demand_changed
+                cleared = True
+                self._cond.notify_all()
+        if cleared and cb is not None:
+            cb(0)
+
+    def stop_all(self) -> None:
+        cb: Callable[[int], None] | None = None
+        cleared = False
+        with self._cond:
+            if self._active_viewer is not None:
+                self._active_viewer = None
+                cb = self._on_demand_changed
+                cleared = True
+                self._cond.notify_all()
+        if cleared and cb is not None:
+            cb(0)
+
+    def close(self) -> None:
+        with self._cond:
+            self._closed = True
+            self._active_viewer = None
+            cb = self._on_demand_changed
+            self._cond.notify_all()
+        if cb is not None:
+            cb(0)
+
+    def push_frame(self, drone_id: int, raw_bytes: bytes, *, now_mono: float | None = None) -> bool:
+        """Accept frame only when a browser viewer is actively subscribed to drone_id."""
+        with self._cond:
+            if self._closed or self._active_viewer is None or self._active_viewer[1] != int(drone_id):
+                return False
+        bounded, dims = ensure_jpeg_bounds(
+            raw_bytes,
+            max_width=self.max_width,
+            max_height=self.max_height,
+        )
+        t_now = time.monotonic() if now_mono is None else float(now_mono)
+        with self._cond:
+            if self._closed or self._active_viewer is None or self._active_viewer[1] != int(drone_id):
+                return False
+            self._seq_counter += 1
+            self._latest_frames[int(drone_id)] = (self._seq_counter, t_now, bounded, dims)
+            self._cond.notify_all()
+        return True
+
+    def wait_next_frame(self, token: int, last_seq: int, timeout_s: float = 0.25) -> tuple[bool, int, bytes | None]:
+        """Block cleanly until next frame for token arrives (paced <= max_fps) or viewer is preempted."""
+        deadline = time.monotonic() + max(0.01, timeout_s)
+        with self._cond:
+            while True:
+                if self._closed or self._active_viewer is None or self._active_viewer[0] != token:
+                    return False, last_seq, None
+                did = self._active_viewer[1]
+                entry = self._latest_frames.get(did)
+                if entry is not None and entry[0] > last_seq:
+                    now = time.monotonic()
+                    pace_wait = (self._last_sent_mono + self._min_interval_s) - now
+                    if pace_wait > 0.0:
+                        rem = min(pace_wait, max(0.005, deadline - now))
+                        if now >= deadline:
+                            return True, last_seq, None
+                        self._cond.wait(timeout=rem)
+                        continue
+                    self._last_sent_mono = now
+                    self._streamed_frames += 1
+                    return True, entry[0], entry[2]
+                rem = deadline - time.monotonic()
+                if rem <= 0.0:
+                    return True, last_seq, None
+                self._cond.wait(timeout=rem)
+
+    def status_snapshot(self, now_mono: float | None = None) -> dict[str, Any]:
+        t_now = time.monotonic() if now_mono is None else float(now_mono)
+        with self._cond:
+            active_did = self._active_viewer[1] if self._active_viewer is not None else None
+            sources: dict[str, dict[str, Any]] = {}
+            for did, (seq, ts, _jpg, dims) in sorted(self._latest_frames.items()):
+                sources[str(did)] = {
+                    "seq": seq,
+                    "age_s": round(max(0.0, t_now - ts), 3),
+                    "width": dims[0] if dims else None,
+                    "height": dims[1] if dims else None,
+                }
+            return {
+                "active_drone_id": active_did,
+                "active_streams": 1 if active_did is not None else 0,
+                "streamed_frames": self._streamed_frames,
+                "max_width": self.max_width,
+                "max_height": self.max_height,
+                "max_fps": self.max_fps,
+                "sources": sources,
+            }
 
 
 class MapBackendProtocol(Protocol):
@@ -31,6 +184,10 @@ class MapBackendProtocol(Protocol):
     def send_goal(self, lat_deg: float, lon_deg: float) -> dict[str, Any]: ...
     def cancel_mission(self) -> dict[str, Any]: ...
     def set_params(self, params: dict[str, Any]) -> dict[str, Any]: ...
+    def acquire_camera_viewer(self, drone_id: int) -> int: ...
+    def wait_camera_frame(self, token: int, last_seq: int, timeout_s: float = 0.25) -> tuple[bool, int, bytes | None]: ...
+    def release_camera_viewer(self, token: int) -> None: ...
+    def stop_camera_streams(self) -> dict[str, Any]: ...
 
 
 class MapUIState:
@@ -186,7 +343,8 @@ class MapHTTPHandler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def do_GET(self) -> None:
-        if self.path == "/" or self.path.startswith("/?"):
+        parsed = urllib.parse.urlsplit(self.path)
+        if parsed.path == "/":
             html = LEAFLET_HTML.encode("utf-8")
             self.send_response(HTTPStatus.OK)
             self.send_header("Content-Type", "text/html; charset=utf-8")
@@ -195,8 +353,55 @@ class MapHTTPHandler(BaseHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(html)
             return
-        if self.path == "/api/state":
+        if parsed.path == "/api/state":
             self._send_json(HTTPStatus.OK, self.backend.get_state())
+            return
+        if parsed.path == "/api/camera/stream":
+            qs = urllib.parse.parse_qs(parsed.query)
+            try:
+                raw_id = qs.get("id", [""])[0]
+                did = int(raw_id)
+                n_drones = int(getattr(self.backend, "n_drones", 10))
+                if not 1 <= did <= n_drones:
+                    raise ValueError(f"camera id must be between 1 and {n_drones}")
+                max_frames = int(qs.get("max_frames", ["-1"])[0])
+            except ValueError as exc:
+                self._send_json(HTTPStatus.BAD_REQUEST, {"ok": False, "error": str(exc)})
+                return
+
+            self.send_response(HTTPStatus.OK)
+            self.send_header("Content-Type", "multipart/x-mixed-replace; boundary=frame")
+            self.send_header("Cache-Control", "no-store, private")
+            self.send_header("Pragma", "no-cache")
+            self.send_header("Connection", "close")
+            self.end_headers()
+
+            token = self.backend.acquire_camera_viewer(did)
+            seq = 0
+            sent = 0
+            try:
+                while True:
+                    active, seq, jpg = self.backend.wait_camera_frame(token, seq, timeout_s=0.25)
+                    if not active:
+                        break
+                    if jpg is None:
+                        continue
+                    part = (
+                        b"--frame\r\n"
+                        b"Content-Type: image/jpeg\r\n"
+                        + f"Content-Length: {len(jpg)}\r\n\r\n".encode("ascii")
+                        + jpg
+                        + b"\r\n"
+                    )
+                    self.wfile.write(part)
+                    self.wfile.flush()
+                    sent += 1
+                    if max_frames > 0 and sent >= max_frames:
+                        break
+            except (BrokenPipeError, ConnectionResetError, OSError):
+                pass
+            finally:
+                self.backend.release_camera_viewer(token)
             return
         self._send_json(HTTPStatus.NOT_FOUND, {"ok": False, "error": "Not found"})
 
@@ -231,6 +436,9 @@ class MapHTTPHandler(BaseHTTPRequestHandler):
             if self.path == "/api/params":
                 self._send_json(HTTPStatus.OK, self.backend.set_params(payload))
                 return
+            if self.path == "/api/camera/stop":
+                self._send_json(HTTPStatus.OK, self.backend.stop_camera_streams())
+                return
         except ValueError as exc:
             self._send_json(HTTPStatus.BAD_REQUEST, {"ok": False, "error": str(exc)})
             return
@@ -249,6 +457,7 @@ def make_map_http_server(host: str, port: int, backend: MapBackendProtocol) -> T
 
     _BoundHandler.backend = backend
     ThreadingHTTPServer.allow_reuse_address = True
+    ThreadingHTTPServer.daemon_threads = True
     return ThreadingHTTPServer((host, port), _BoundHandler)
 
 
@@ -437,7 +646,11 @@ LEAFLET_HTML = r"""<!DOCTYPE html>
     </div>
 
     <div class="card" id="cameraPanel" style="display:none;">
-      <h2><span>Camera Panel</span> — Drone <span id="camDroneId">-</span></h2>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+        <h2 style="margin:0;">Camera Panel &mdash; Drone <span id="camDroneId">-</span></h2>
+        <span id="camBadge" class="badge mono">IDLE</span>
+      </div>
+      <img id="camImg" alt="Drone camera stream" style="display:none;width:100%;max-height:240px;object-fit:contain;border-radius:6px;background:#020617;border:1px solid var(--border);margin-bottom:6px;">
       <div id="camStatus" class="mono" style="font-size:0.75rem;color:var(--muted);">No camera feed configured yet</div>
       <div class="btn-row" style="margin-top:6px;">
         <button onclick="closeCameraPanel()">Close Camera</button>
@@ -548,13 +761,33 @@ async function setLeadDrone(did) {
 function openCameraPanel(did) {
   selectedCameraDroneId = did;
   document.getElementById("camDroneId").textContent = String(did);
+  const img = document.getElementById("camImg");
+  img.style.display = "block";
+  img.src = `/api/camera/stream?id=${encodeURIComponent(did)}&t=${Date.now()}`;
+  document.getElementById("camBadge").textContent = "CONNECTING";
+  document.getElementById("camBadge").className = "badge mono info";
+  document.getElementById("camStatus").textContent = `Requesting /drone_${did}/camera/image_raw/compressed (<=640x480 @ 10fps)...`;
   document.getElementById("cameraPanel").style.display = "block";
 }
 
 function closeCameraPanel() {
   selectedCameraDroneId = null;
+  const img = document.getElementById("camImg");
+  if (img) {
+    img.removeAttribute("src");
+    img.style.display = "none";
+  }
   document.getElementById("cameraPanel").style.display = "none";
+  try {
+    fetch("/api/camera/stop", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: "{}",
+      keepalive: true,
+    });
+  } catch (_err) {}
 }
+window.addEventListener("beforeunload", closeCameraPanel);
 
 async function onDroneClicked(did) {
   openCameraPanel(did);
@@ -728,6 +961,23 @@ function updateUI(st) {
   document.getElementById("minSep").textContent = tick.min_separation_m != null ? `${tick.min_separation_m.toFixed(2)} m` : "-";
   document.getElementById("violCount").textContent = String(cum.total_violations ?? 0);
 
+  if (selectedCameraDroneId != null && st.camera) {
+    const cam = st.camera;
+    const src = (cam.sources || {})[String(selectedCameraDroneId)];
+    const camBadge = document.getElementById("camBadge");
+    const camStatus = document.getElementById("camStatus");
+    if (src && src.age_s <= 2.0) {
+      camBadge.textContent = "LIVE";
+      camBadge.className = "badge mono ok";
+      const dim = src.width && src.height ? `${src.width}x${src.height}` : "<=640x480";
+      camStatus.textContent = `Streaming /drone_${selectedCameraDroneId}/camera (${dim}, frames=${cam.streamed_frames ?? 0})`;
+    } else {
+      camBadge.textContent = cam.active_streams ? "WAITING" : "IDLE";
+      camBadge.className = "badge mono warn";
+      camStatus.textContent = `Waiting for /drone_${selectedCameraDroneId}/camera/image_raw/compressed (active=${cam.active_streams || 0})`;
+    }
+  }
+
   const origin = m.world_geo_origin;
   if (origin) {
     initMapIfReady(origin.lat0_deg, origin.lon0_deg);
@@ -888,13 +1138,14 @@ class MapUINode:
         from rclpy.clock import Clock, ClockType
         from rclpy.node import Node
         from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy, qos_profile_sensor_data
-        from sensor_msgs.msg import NavSatFix
-        from std_msgs.msg import String
+        from sensor_msgs.msg import CompressedImage, NavSatFix
+        from std_msgs.msg import Int32, String
         from std_srvs.srv import Trigger
         from swarmnet_msgs.msg import DesiredFormation, DroneState
 
         self._rclpy = rclpy
         self._Twist = Twist
+        self._Int32 = Int32
         self._Parameter = Parameter
         self._ParameterType = ParameterType
         self._ParameterValue = ParameterValue
@@ -916,6 +1167,8 @@ class MapUINode:
         self.port = int(self.node.get_parameter("port").value)
         self.store = MapUIState(n_drones)
         self._cmd_queue: queue.SimpleQueue[tuple[str, Any, threading.Event, dict[str, Any]]] = queue.SimpleQueue()
+        self._camera_demand_queue: queue.SimpleQueue[int] = queue.SimpleQueue()
+        self.camera_hub = CameraStreamHub(n_drones, on_demand_changed=self._queue_camera_demand)
 
         latched = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL, reliability=ReliabilityPolicy.RELIABLE)
         self.node.create_subscription(String, "/swarm/mission_status", self._on_mission, latched)
@@ -927,9 +1180,17 @@ class MapUINode:
             self.node.create_subscription(
                 MavrosState, f"/drone_{did}/mavros/bridge/state", partial(self._on_mavros, did), qos_profile_sensor_data
             )
+            self.node.create_subscription(
+                CompressedImage,
+                camera_compressed_topic(did),
+                partial(self._on_compressed_image, did),
+                1,
+            )
 
         self.goal_pub = self.node.create_publisher(NavSatFix, "/swarm/goal", 10)
         self.teleop_pub = self.node.create_publisher(Twist, "/swarm/lead_teleop", 10)
+        self.camera_demand_pub = self.node.create_publisher(Int32, CAMERA_DEMAND_TOPIC, latched)
+        self.camera_demand_pub.publish(Int32(data=0))
         self.cancel_client = self.node.create_client(Trigger, "/swarm/cancel")
         self.param_client = self.node.create_client(SetParameters, "/master/set_parameters")
         self.node.create_timer(0.05, self._drain_commands, clock=Clock(clock_type=ClockType.STEADY_TIME))
@@ -980,8 +1241,29 @@ class MapUINode:
     def _on_mavros(self, did: int, msg: Any) -> None:
         self.store.update_mavros_state(did, {"connected": bool(msg.connected), "armed": bool(msg.armed), "mode": str(msg.mode)})
 
+    def _on_compressed_image(self, did: int, msg: Any) -> None:
+        self.camera_hub.push_frame(did, bytes(msg.data))
+
+    def _queue_camera_demand(self, drone_id: int) -> None:
+        self._camera_demand_queue.put(int(drone_id))
+
+    def acquire_camera_viewer(self, drone_id: int) -> int:
+        return self.camera_hub.acquire_viewer(drone_id)
+
+    def wait_camera_frame(self, token: int, last_seq: int, timeout_s: float = 0.25) -> tuple[bool, int, bytes | None]:
+        return self.camera_hub.wait_next_frame(token, last_seq, timeout_s=timeout_s)
+
+    def release_camera_viewer(self, token: int) -> None:
+        self.camera_hub.release_viewer(token)
+
+    def stop_camera_streams(self) -> dict[str, Any]:
+        self.camera_hub.stop_all()
+        return {"ok": True}
+
     def get_state(self) -> dict[str, Any]:
-        return self.store.snapshot()
+        snap = self.store.snapshot()
+        snap["camera"] = self.camera_hub.status_snapshot()
+        return snap
 
     def _enqueue_and_wait(self, kind: str, payload: Any, timeout_s: float = 4.0) -> dict[str, Any]:
         done = threading.Event()
@@ -1014,6 +1296,15 @@ class MapUINode:
         return self._enqueue_and_wait("params", params)
 
     def _drain_commands(self) -> None:
+        latest_demand: int | None = None
+        while True:
+            try:
+                latest_demand = self._camera_demand_queue.get_nowait()
+            except queue.Empty:
+                break
+        if latest_demand is not None:
+            self.camera_demand_pub.publish(self._Int32(data=int(latest_demand)))
+
         while True:
             try:
                 kind, payload, done, holder = self._cmd_queue.get_nowait()
@@ -1091,6 +1382,7 @@ class MapUINode:
         try:
             self._rclpy.spin(self.node)
         finally:
+            self.camera_hub.close()
             self.server.shutdown()
             self.server.server_close()
             self.node.destroy_node()
