@@ -423,6 +423,19 @@ LEAFLET_HTML = r"""<!DOCTYPE html>
       </div>
     </div>
 
+    <div class="card">
+      <h2>Lead Drone Teleop (WASD / Arrows)</h2>
+      <div class="kv"><span>Vector ENU</span><b id="teleopVec" class="mono">(0.00, 0.00) m/s</b></div>
+      <div class="kv"><span>Deadman (0.5s)</span><b id="teleopState" class="mono">IDLE</b></div>
+      <div class="btn-row" style="margin-top:6px;">
+        <button onpointerdown="startBtnTeleop(0, 1.2)" onpointerup="stopBtnTeleop()" onpointerleave="stopBtnTeleop()">W / &uarr; N</button>
+        <button onpointerdown="startBtnTeleop(-1.2, 0)" onpointerup="stopBtnTeleop()" onpointerleave="stopBtnTeleop()">A / &larr; W</button>
+        <button onpointerdown="startBtnTeleop(0, -1.2)" onpointerup="stopBtnTeleop()" onpointerleave="stopBtnTeleop()">S / &darr; S</button>
+        <button onpointerdown="startBtnTeleop(1.2, 0)" onpointerup="stopBtnTeleop()" onpointerleave="stopBtnTeleop()">D / &rarr; E</button>
+        <button class="danger" onclick="stopAllTeleop()">Stop</button>
+      </div>
+    </div>
+
     <div class="card" id="cameraPanel" style="display:none;">
       <h2><span>Camera Panel</span> — Drone <span id="camDroneId">-</span></h2>
       <div id="camStatus" class="mono" style="font-size:0.75rem;color:var(--muted);">No camera feed configured yet</div>
@@ -460,6 +473,13 @@ let centerMarker = null;
 let goalMarker = null;
 let routeLine = null;
 let selectedCameraDroneId = null;
+let activeLeadDroneId = null;
+const heldKeys = new Set();
+let btnTeleopVec = null;
+let teleopTimer = null;
+let lastTeleopSent = [0, 0];
+const TELEOP_SPEED_MPS = 1.2;
+const TELEOP_KEEPALIVE_MS = 150;
 const droneMarkers = {};
 const droneTrails = {};
 const droneTrailCoords = {};
@@ -541,6 +561,109 @@ async function onDroneClicked(did) {
   await setLeadDrone(did);
 }
 
+function computeTeleopVector() {
+  if (btnTeleopVec) return btnTeleopVec;
+  let dx = 0;
+  let dy = 0;
+  if (heldKeys.has("w") || heldKeys.has("arrowup")) dy += 1;
+  if (heldKeys.has("s") || heldKeys.has("arrowdown")) dy -= 1;
+  if (heldKeys.has("d") || heldKeys.has("arrowright")) dx += 1;
+  if (heldKeys.has("a") || heldKeys.has("arrowleft")) dx -= 1;
+  const mag = Math.hypot(dx, dy);
+  if (mag === 0) return [0, 0];
+  return [(dx / mag) * TELEOP_SPEED_MPS, (dy / mag) * TELEOP_SPEED_MPS];
+}
+
+async function postTeleop(vx, vy) {
+  document.getElementById("teleopVec").textContent = `(${vx.toFixed(2)}, ${vy.toFixed(2)}) m/s`;
+  try {
+    await fetch("/api/teleop", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ vx, vy }),
+    });
+  } catch (_err) {}
+}
+
+function syncTeleopLoop() {
+  const [vx, vy] = computeTeleopVector();
+  const active = vx !== 0 || vy !== 0;
+  if (active && !activeLeadDroneId) {
+    showToast("Select a lead drone first before teleop", true);
+    stopAllTeleop();
+    return;
+  }
+  const changed = vx !== lastTeleopSent[0] || vy !== lastTeleopSent[1];
+  lastTeleopSent = [vx, vy];
+  if (active) {
+    if (changed || !teleopTimer) postTeleop(vx, vy);
+    if (!teleopTimer) {
+      teleopTimer = setInterval(() => {
+        const [kx, ky] = computeTeleopVector();
+        if (kx === 0 && ky === 0) {
+          stopAllTeleop();
+        } else {
+          postTeleop(kx, ky);
+        }
+      }, TELEOP_KEEPALIVE_MS);
+    }
+  } else {
+    if (teleopTimer) {
+      clearInterval(teleopTimer);
+      teleopTimer = null;
+    }
+    if (changed) postTeleop(0, 0);
+  }
+}
+
+function startBtnTeleop(vx, vy) {
+  btnTeleopVec = [vx, vy];
+  syncTeleopLoop();
+}
+
+function stopBtnTeleop() {
+  if (!btnTeleopVec) return;
+  btnTeleopVec = null;
+  syncTeleopLoop();
+}
+
+function stopAllTeleop() {
+  heldKeys.clear();
+  btnTeleopVec = null;
+  if (teleopTimer) {
+    clearInterval(teleopTimer);
+    teleopTimer = null;
+  }
+  if (lastTeleopSent[0] !== 0 || lastTeleopSent[1] !== 0) {
+    lastTeleopSent = [0, 0];
+    postTeleop(0, 0);
+  }
+  document.getElementById("teleopVec").textContent = "(0.00, 0.00) m/s";
+}
+
+const TELEOP_KEYS = new Set(["w", "a", "s", "d", "arrowup", "arrowdown", "arrowleft", "arrowright"]);
+window.addEventListener("keydown", (ev) => {
+  const tag = (ev.target && ev.target.tagName) ? ev.target.tagName.toLowerCase() : "";
+  if (tag === "input" || tag === "textarea" || tag === "select") return;
+  const k = ev.key.toLowerCase();
+  if (k === " " || k === "x") {
+    if (activeLeadDroneId) ev.preventDefault();
+    stopAllTeleop();
+    return;
+  }
+  if (!TELEOP_KEYS.has(k)) return;
+  if (activeLeadDroneId) ev.preventDefault();
+  if (ev.repeat) return;
+  heldKeys.add(k);
+  syncTeleopLoop();
+});
+window.addEventListener("keyup", (ev) => {
+  const k = ev.key.toLowerCase();
+  if (!heldKeys.delete(k)) return;
+  syncTeleopLoop();
+});
+window.addEventListener("blur", stopAllTeleop);
+
 async function cancelMission() {
   try {
     const res = await fetch("/api/cancel", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
@@ -588,7 +711,10 @@ function updateUI(st) {
   });
 
   const leadId = m.lead_drone_id || null;
+  activeLeadDroneId = leadId;
   document.getElementById("leadBadge").textContent = leadId ? `DRONE ${leadId} (${m.lead_drone_state || ""})` : "NONE (Waypoint)";
+  const lstate = m.lead_drone_state || "IDLE";
+  document.getElementById("teleopState").textContent = lstate;
   document.getElementById("reasonText").textContent = m.reason || "-";
   const cen = m.center_world_enu || [0, 0];
   document.getElementById("centerEnu").textContent = `(${cen[0].toFixed(2)}, ${cen[1].toFixed(2)}) m`;

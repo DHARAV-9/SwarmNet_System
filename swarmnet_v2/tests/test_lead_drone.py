@@ -292,6 +292,43 @@ def test_teleop_deadman_geofence_and_stale_freeze_no_auto_promotion() -> None:
     assert ctrl.state == LEAD_STATE_IDLE
 
 
+def test_lead_clearance_brake_slows_when_follower_ahead() -> None:
+    """Lead drone slows smoothly instead of closing into a lagging downstream follower."""
+    ctrl = LeadDroneController(LeadDroneConfig(max_speed_mps=1.5, max_accel_mps2=0.75))
+    ctrl.select_lead(1, measured_pos=(0.0, 0.0, 2.5), altitude_m=2.5)
+    ctrl.set_goal(20.0, 0.0)
+    # Ramp up normally with clear 2.0 m spacing first
+    t = 1.0
+    for _ in range(12):
+        t += 0.1
+        out_free = ctrl.step(
+            dt_s=0.1,
+            now_mono=t,
+            preset="line",
+            spacing_m=2.0,
+            altitude_m=2.5,
+            active_ids=(1, 2),
+            live_positions={1: (0.0, 0.0, 2.5), 2: (2.2, 0.0, 2.5)},
+            live_velocities={1: (0.0, 0.0, 0.0), 2: (0.0, 0.0, 0.0)},
+        )
+    assert out_free.speed_mps >= 0.85
+
+    # Now place follower 2 dangerously close ahead (1.20 m) -> lead decelerates smoothly toward 0
+    for _ in range(15):
+        t += 0.1
+        out_braked = ctrl.step(
+            dt_s=0.1,
+            now_mono=t,
+            preset="line",
+            spacing_m=2.0,
+            altitude_m=2.5,
+            active_ids=(1, 2),
+            live_positions={1: (0.0, 0.0, 2.5), 2: (1.20, 0.0, 2.5)},
+            live_velocities={1: (0.0, 0.0, 0.0), 2: (0.0, 0.0, 0.0)},
+        )
+    assert out_braked.speed_mps <= 0.1
+
+
 def test_health_monitor_drone_stale_reason() -> None:
     """Verify HealthMonitor.drone_stale_reason detects stale specific lead drone without affecting peers."""
     mon = HealthMonitor(3, stale_timeout_s=1.5)

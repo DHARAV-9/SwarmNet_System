@@ -29,10 +29,12 @@ class LeadDroneConfig:
     goal_tolerance_m: float = 0.30
     deadman_timeout_s: float = 0.50
     geofence_radius_m: float = 150.0
-    filter_alpha_pos: float = 0.45
-    filter_alpha_vel: float = 0.30
-    ff_deadband_mps: float = 0.08
+    filter_alpha_pos: float = 0.70
+    filter_alpha_vel: float = 0.65
+    ff_deadband_mps: float = 0.03
     max_ff_speed_mps: float = 2.0
+    follower_brake_start_m: float = 1.70
+    follower_brake_stop_m: float = 1.25
     transit_clearance_m: float = 1.6
     transit_altitude_lift_m: float = 1.6
     transit_climb_gate_m: float = 1.15
@@ -255,7 +257,44 @@ class LeadDroneController:
             else:
                 self.filtered_vel = (raw_v[0], raw_v[1], float(raw_v[2]))
 
-    def _step_lead_kinematics(self, dt_s: float, now_mono: float, max_follower_radius_m: float) -> None:
+    def _compute_follower_clearance_scale(
+        self,
+        lead_id: int,
+        follower_ids: tuple[int, ...],
+        live_positions: Mapping[int, Vector3],
+        des_dir_xy: tuple[float, float],
+    ) -> float:
+        """Slow lead drone smoothly when approaching inside clearance envelope of an active follower."""
+        lead_pos = live_positions.get(lead_id)
+        dir_norm = hypot(*des_dir_xy)
+        if lead_pos is None or dir_norm <= 1e-6:
+            return 1.0
+        ux, uy = des_dir_xy[0] / dir_norm, des_dir_xy[1] / dir_norm
+        scale = 1.0
+        soft_m = self.config.follower_brake_start_m
+        hard_m = self.config.follower_brake_stop_m
+        for fid in follower_ids:
+            fpos = live_positions.get(fid)
+            if fpos is None:
+                continue
+            rx = fpos[0] - lead_pos[0]
+            ry = fpos[1] - lead_pos[1]
+            d_xy = hypot(rx, ry)
+            if d_xy >= soft_m:
+                continue
+            closing = (rx * ux + ry * uy) / max(d_xy, 1e-6)
+            if closing > 0.25:
+                s = max(0.0, min(1.0, (d_xy - hard_m) / max(soft_m - hard_m, 1e-3)))
+                scale = min(scale, s)
+        return scale
+
+    def _step_lead_kinematics(
+        self,
+        dt_s: float,
+        now_mono: float,
+        max_follower_radius_m: float,
+        lead_speed_scale: float = 1.0,
+    ) -> None:
         cfg = self.config
         if self.state == LEAD_STATE_STALE:
             self.cmd_vx = 0.0
@@ -277,7 +316,7 @@ class LeadDroneController:
             if dist > 1e-9:
                 half_step = 0.5 * cfg.max_accel_mps2 * dt_s
                 v_brake = max(0.0, -half_step + sqrt(half_step * half_step + 2.0 * cfg.max_accel_mps2 * dist))
-                target_spd = min(cfg.max_speed_mps, v_brake)
+                target_spd = min(cfg.max_speed_mps * lead_speed_scale, v_brake)
                 des_vx = (dx / dist) * target_spd
                 des_vy = (dy / dist) * target_spd
         elif self.state == LEAD_STATE_TELEOP:
@@ -290,7 +329,8 @@ class LeadDroneController:
                     self.reason = f"lead drone {self.lead_drone_id} deadman stop (>{cfg.deadman_timeout_s:.2f}s idle)"
                     return
             else:
-                des_vx, des_vy = self.teleop_target_vxy
+                des_vx = self.teleop_target_vxy[0] * lead_speed_scale
+                des_vy = self.teleop_target_vxy[1] * lead_speed_scale
         else:
             des_vx, des_vy = 0.0, 0.0
 
@@ -356,7 +396,14 @@ class LeadDroneController:
             center_y=0.0,
         )
         max_follower_r = max((hypot(s.x, s.y) for s in zero_follower_slots), default=0.0)
-        self._step_lead_kinematics(dt_s, now_mono, max_follower_r)
+        if self.state == LEAD_STATE_GOAL and self.goal_xy is not None:
+            des_dir = (self.goal_xy[0] - self.cmd_x, self.goal_xy[1] - self.cmd_y)
+        elif self.state == LEAD_STATE_TELEOP:
+            des_dir = self.teleop_target_vxy
+        else:
+            des_dir = (0.0, 0.0)
+        lead_speed_scale = self._compute_follower_clearance_scale(lead_id, follower_ids, live_positions, des_dir)
+        self._step_lead_kinematics(dt_s, now_mono, max_follower_r, lead_speed_scale=lead_speed_scale)
 
         anchor_x, anchor_y, _ = self.filtered_pos
         follower_slots_world = [

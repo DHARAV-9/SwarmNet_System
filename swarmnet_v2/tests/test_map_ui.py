@@ -158,6 +158,10 @@ def test_map_http_handler_routes_and_zero_bind() -> None:
         assert code == 200
         assert "Leaflet" in html
         assert "L.map" in html
+        assert "/api/teleop" in html
+        assert "keydown" in html
+        assert "blur" in html
+        assert "150" in html
 
         code, body_state = _dispatch(handler_cls, b"GET /api/state HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n")
         assert code == 200
