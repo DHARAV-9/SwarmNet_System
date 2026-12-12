@@ -1,0 +1,9 @@
+SwarmNet v2 Step 2 Lead-Drone Control Verification
+n_drones=5 pre_kill_gz_min_sep=1.564m post_kill_alive_gz_min_sep=2.791m raw_all_including_killed_wreck_min_sep=1.207m safety_min_sep_violations=0 rtf=1.000 gz_rtf=0.980
+mavros: starts=5 deaths=0 respawns=0
+click_to_go: +8.0m in 11.58s max_spd=1.277m/s max_acc=0.401m/s^2 final_err=0.269m sync_min_sep=1.551m (samples=1978 max_skew=0.0163s)
+geofence: 200m=REJECTED_GEOFENCE 149m=REJECTED_GEOFENCE
+teleop_deadman: north=3.379m max_acc=0.401m/s^2 decel_start=0.330s full_stop=2.930s sync_min_sep=1.622m post_drift=0.052m
+stale_lead: detect=1.652s state=LEAD_STALE_FROZEN lead_id=1 auto_promoted=False target_drift=0.00000m
+filter_jitter_live: before(0.45/0.30) jitter_rms=0.00190m hover_rms=0.05442m | after(0.70/0.65) jitter_rms=0.00230m hover_rms=0.04976m
+filter_jitter_replay: 0.45/0.30_rms=0.00188m -> 0.70/0.65_rms=0.00199m
