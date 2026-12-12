@@ -43,12 +43,20 @@ def build_instances(n_drones: int, grid_width: int = DEFAULT_GRID_WIDTH,
             for target in grid_targets(n_drones, grid_width, spacing_m, altitude_m)]
 
 
-def px4_command(directory: Path, drone: DroneInstance) -> tuple[dict[str, str], list[str]]:
+def px4_command(
+    directory: Path,
+    drone: DroneInstance,
+    *,
+    camera_drone_id: int = 0,
+) -> tuple[dict[str, str], list[str]]:
     route = drone.route
     east, north, up = drone.spawn_xyz
+    use_camera = camera_drone_id > 0 and route.drone_id == camera_drone_id
     environment = {
         **os.environ,
         "PX4_INSTANCE": str(route.instance),
+        "PX4_SYS_AUTOSTART": "4010" if use_camera else "4001",
+        "PX4_SIM_MODEL": "gz_x500_mono_cam" if use_camera else "gz_x500",
         "PX4_GZ_MODEL_POSE": f"{east},{north},{up},0,0,0",
         "SWARM_STATE_DIR": str(directory / route.state_dir),
         "SWARM_OFFBOARD_PORT": str(route.offboard_port),
@@ -94,12 +102,18 @@ def check_running(processes: dict[int, subprocess.Popen], *, keep_alive_on_loss:
             raise RuntimeError("All PX4 vehicles exited")
 
 
-def spawn(fleet: list[DroneInstance], directory: Path, *, keep_alive_on_loss: bool = False) -> None:
+def spawn(
+    fleet: list[DroneInstance],
+    directory: Path,
+    *,
+    keep_alive_on_loss: bool = False,
+    camera_drone_id: int = 0,
+) -> None:
     processes: dict[int, subprocess.Popen] = {}
     try:
         for drone in fleet:
             route = drone.route
-            env, command = px4_command(directory, drone)
+            env, command = px4_command(directory, drone, camera_drone_id=camera_drone_id)
             path = directory / f"vehicle_{route.drone_id}.log"
             with path.open("xb") as output:
                 processes[route.drone_id] = subprocess.Popen(
@@ -149,6 +163,12 @@ def main() -> None:
         action="store_true",
         help="Keep remaining PX4 instances alive if one instance exits after boot",
     )
+    parser.add_argument(
+        "--camera-drone-id",
+        type=int,
+        default=0,
+        help="1-based drone ID to spawn with gz_x500_mono_cam (0 disables camera model)",
+    )
     args = parser.parse_args()
     try:
         fleet = build_instances(args.n, args.grid_width, args.spacing, args.altitude)
@@ -168,7 +188,12 @@ def main() -> None:
     print(f"Planned fleet: {directory / 'swarm_manifest.json'}", flush=True)
     signal.signal(signal.SIGTERM, stop_on_signal)
     try:
-        spawn(fleet, directory, keep_alive_on_loss=args.keep_alive_on_loss)
+        spawn(
+            fleet,
+            directory,
+            keep_alive_on_loss=args.keep_alive_on_loss,
+            camera_drone_id=args.camera_drone_id,
+        )
     except KeyboardInterrupt:
         pass
 

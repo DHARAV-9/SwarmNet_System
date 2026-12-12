@@ -13,7 +13,7 @@ import time
 from gz.msgs10 import pose_v_pb2, world_stats_pb2
 from gz.transport13 import Node
 
-MODEL_PATTERN = re.compile(r"^x500_(\d+)$")
+MODEL_PATTERN = re.compile(r"^x500(?:_mono_cam)?_(\d+)$")
 
 
 class TruthState:
