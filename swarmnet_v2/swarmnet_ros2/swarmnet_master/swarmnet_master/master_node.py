@@ -3,24 +3,26 @@
 from __future__ import annotations
 
 import json
+import math
 from math import isfinite
 import time
 
 from rcl_interfaces.msg import SetParametersResult
 import rclpy
+from rclpy.clock import Clock, ClockType
 from rclpy.node import Node
 from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
 from std_msgs.msg import String
 from swarmnet_msgs.msg import DesiredDronePose, DesiredFormation, DroneState
 
 from swarmnet_follower.fault_injector import FaultInjector, FaultSpec
-from swarmnet_master.assignment import assign_hungarian, reassign_formation
+from swarmnet_master.assignment import assign_hungarian
 from swarmnet_master.formation import (
     DEFAULT_ALTITUDE_M,
     DEFAULT_GRID_WIDTH,
     DEFAULT_SPACING_M,
+    FormationSlot,
     FormationTarget,
-    formation_targets,
     formation_type_code,
     normalize_preset,
     preset_slots,
@@ -28,6 +30,7 @@ from swarmnet_master.formation import (
 from swarmnet_master.health_monitor import HealthMonitor, HealthSnapshot
 from swarmnet_master.routing import validate_fleet_size
 from swarmnet_master.safety import SafetyMonitor, SafetyTickReport
+from swarmnet_master.virtual_leader import VirtualLeader, VirtualLeaderConfig, LeaderStep
 
 
 class MasterNode(Node):
@@ -46,6 +49,15 @@ class MasterNode(Node):
         self.declare_parameter("recovery_hold_s", 0.5)
         self.declare_parameter("min_separation_m", 1.2)
         self.declare_parameter("max_speed_mps", 3.0)
+        self.declare_parameter("leader_max_speed_mps", 1.5)
+        self.declare_parameter("leader_max_accel_mps2", 0.75)
+        self.declare_parameter("goal_tolerance_m", 0.5)
+        self.declare_parameter("error_slowdown_m", 1.0)
+        self.declare_parameter("error_pause_m", 2.5)
+        self.declare_parameter("pause_timeout_s", 10.0)
+        self.declare_parameter("mission_goal_x", 0.0)
+        self.declare_parameter("mission_goal_y", 0.0)
+        self.declare_parameter("mission_goal_seq", 0)
 
         self.n_drones = int(self.get_parameter("n_drones").value)
         validate_fleet_size(self.n_drones)
@@ -58,11 +70,28 @@ class MasterNode(Node):
             min_separation_m=float(self.get_parameter("min_separation_m").value),
             max_speed_mps=float(self.get_parameter("max_speed_mps").value),
         )
+        self.virtual_leader = VirtualLeader(
+            VirtualLeaderConfig(
+                max_speed_mps=float(self.get_parameter("leader_max_speed_mps").value),
+                max_accel_mps2=float(self.get_parameter("leader_max_accel_mps2").value),
+                goal_tolerance_m=float(self.get_parameter("goal_tolerance_m").value),
+                error_slowdown_m=float(self.get_parameter("error_slowdown_m").value),
+                error_pause_m=float(self.get_parameter("error_pause_m").value),
+                pause_timeout_s=float(self.get_parameter("pause_timeout_s").value),
+            )
+        )
 
         self._targets: tuple[FormationTarget, ...] = ()
+        self._slot_indices: dict[int, int] = {}
         self._assigned_signature: tuple | None = None
+        self._mission_assign_epoch: int = 0
+        self._last_goal_seq: int = int(self.get_parameter("mission_goal_seq").value)
+        self._last_published_center: tuple[float, float] = (0.0, 0.0)
+        self._last_tick_mono: float = time.monotonic()
         self._last_health_signature: tuple | None = None
         self._last_safety_report = SafetyTickReport((), None, None, None, None)
+        self._last_leader_step: LeaderStep | None = None
+        self._last_max_drone_error_m: float | None = None
         self._dirty = True
         self._recent_events: list[dict] = []
         self.fault_injector = FaultInjector()
@@ -83,13 +112,15 @@ class MasterNode(Node):
         self.publisher = self.create_publisher(DesiredFormation, "/swarm/desired_formation", qos)
         self.health_publisher = self.create_publisher(String, "/swarm/fleet_health", qos)
         self.safety_publisher = self.create_publisher(String, "/swarm/safety_status", qos)
+        self.mission_status_publisher = self.create_publisher(String, "/swarm/mission_status", qos)
         self.fault_stats_publisher = self.create_publisher(String, "/swarm/master_fault_stats", 10)
         self.create_subscription(String, "/swarm/fault_config", self._on_fault_config, qos)
         self.add_on_set_parameters_callback(self._on_parameters_set)
 
+        steady = Clock(clock_type=ClockType.STEADY_TIME)
         self._on_tick()
-        self.create_timer(0.1, self._on_tick)
-        self.create_timer(1.0, self._publish_periodic)
+        self.create_timer(0.1, self._on_tick, clock=steady)
+        self.create_timer(1.0, self._publish_periodic, clock=steady)
 
     def _on_fault_config(self, msg: String) -> None:
         try:
@@ -131,6 +162,9 @@ class MasterNode(Node):
             "rebalance_on_loss": bool(self.get_parameter("rebalance_on_loss").value),
             "min_separation_m": float(self.get_parameter("min_separation_m").value),
             "max_speed_mps": float(self.get_parameter("max_speed_mps").value),
+            "mission_goal_x": float(self.get_parameter("mission_goal_x").value),
+            "mission_goal_y": float(self.get_parameter("mission_goal_y").value),
+            "mission_goal_seq": int(self.get_parameter("mission_goal_seq").value),
         }
         formation_keys = {"formation_preset", "grid_width", "spacing_m", "altitude_m", "use_hungarian", "rebalance_on_loss"}
         formation_changed = False
@@ -144,8 +178,13 @@ class MasterNode(Node):
             gw = int(values["grid_width"])
             sp = float(values["spacing_m"])
             alt = float(values["altitude_m"])
+            gx = float(values["mission_goal_x"])
+            gy = float(values["mission_goal_y"])
+            gseq = int(values["mission_goal_seq"])
             if gw < 1 or not isfinite(sp) or sp <= 0 or not isfinite(alt) or alt <= 0:
                 raise ValueError("grid_width, spacing_m, and altitude_m must be finite and positive")
+            if not (isfinite(gx) and isfinite(gy)):
+                raise ValueError("mission_goal_x and mission_goal_y must be finite")
             self.safety_monitor.update_limits(
                 min_separation_m=float(values["min_separation_m"]),
                 max_speed_mps=float(values["max_speed_mps"]),
@@ -153,13 +192,33 @@ class MasterNode(Node):
         except (TypeError, ValueError) as exc:
             return SetParametersResult(successful=False, reason=str(exc))
 
+        if gseq != self._last_goal_seq:
+            self._last_goal_seq = gseq
+            self._start_world_goal(float(values["mission_goal_x"]), float(values["mission_goal_y"]))
         if formation_changed:
             self._dirty = True
         return SetParametersResult(successful=True)
 
+    def _start_world_goal(self, goal_x: float, goal_y: float) -> None:
+        now_mono = time.monotonic()
+        self.virtual_leader.set_goal(goal_x, goal_y, now_mono=now_mono)
+        self._mission_assign_epoch += 1
+        self._dirty = True
+        self.get_logger().info(f"MISSION_GOAL_WORLD target=({goal_x:.2f}, {goal_y:.2f})")
+
+    def _max_tracking_error_m(self, live_positions: dict[int, tuple[float, float, float]]) -> float | None:
+        errors = [
+            math.dist(live_positions[t.drone_id], t.xyz)
+            for t in self._targets
+            if t.drone_id in live_positions
+        ]
+        return max(errors) if errors else None
+
     def _on_tick(self) -> None:
         now_mono = time.monotonic()
         now_wall = time.time()
+        dt_s = max(0.0, min(0.25, now_mono - self._last_tick_mono))
+        self._last_tick_mono = now_mono
         snapshot = self.health_monitor.evaluate(now_mono, now_wall)
 
         for ev in snapshot.newly_lost:
@@ -209,11 +268,26 @@ class MasterNode(Node):
         if safety_report.violations:
             self._publish_safety(safety_report, now_wall)
 
-        self._recompute_and_publish(snapshot)
+        max_err = self._max_tracking_error_m(snapshot.healthy_positions)
+        self._last_max_drone_error_m = max_err
+        was_active = self.virtual_leader.active
+        leader_step = self.virtual_leader.step(dt_s=dt_s, now_mono=now_mono, max_drone_error_m=max_err)
+        self._last_leader_step = leader_step
+        if leader_step.changed_state:
+            self.get_logger().info(
+                f"MISSION_STATE state={leader_step.state} center=({leader_step.center_xy[0]:.2f}, {leader_step.center_xy[1]:.2f}) "
+                f"reason={leader_step.reason}"
+            )
+            self._publish_mission_status(leader_step, now_wall)
+        elif was_active:
+            self._publish_mission_status(leader_step, now_wall)
 
-    def _recompute_and_publish(self, snapshot: HealthSnapshot) -> None:
+        self._recompute_and_publish(snapshot, leader_step)
+
+    def _recompute_and_publish(self, snapshot: HealthSnapshot, leader_step: LeaderStep) -> None:
         preset, grid_width, spacing_m, altitude_m, use_hungarian, rebalance_on_loss = self._config()
         live_positions = snapshot.healthy_positions
+        cx, cy = leader_step.center_xy
 
         if rebalance_on_loss:
             active_ids = snapshot.active_for_assignment_ids
@@ -223,52 +297,91 @@ class MasterNode(Node):
             active_ids = tuple(range(1, self.n_drones + 1))
             fleet_key = ("all", len(live_positions) == self.n_drones)
 
-        sig = (preset, grid_width, spacing_m, altitude_m, use_hungarian, rebalance_on_loss, fleet_key)
-        if not self._dirty and sig == self._assigned_signature:
+        sig = (
+            preset,
+            grid_width,
+            spacing_m,
+            altitude_m,
+            use_hungarian,
+            rebalance_on_loss,
+            fleet_key,
+            self._mission_assign_epoch,
+        )
+        need_reassign = self._dirty or sig != self._assigned_signature
+        center_moved = math.hypot(cx - self._last_published_center[0], cy - self._last_published_center[1]) > 1e-4
+        if not need_reassign and not center_moved:
             return
 
-        previous_xyz = {t.drone_id: t.xyz for t in self._targets}
         if not active_ids:
             self._targets = ()
+            self._slot_indices = {}
             total_cost = 0.0
-        elif use_hungarian and live_positions:
-            slots = preset_slots(
-                preset,
-                len(active_ids),
-                spacing_m=spacing_m,
-                altitude_m=altitude_m,
-                grid_width=grid_width,
-            )
-            fallback_by_id = {did: slot.xyz for did, slot in zip(active_ids, slots)}
-            pos_map = {
-                did: live_positions.get(did, previous_xyz.get(did, fallback_by_id[did]))
-                for did in active_ids
-            }
-            res = assign_hungarian(pos_map, slots)
-            self._targets = res.targets
-            total_cost = res.total_cost_m
         else:
-            slots = preset_slots(
+            zero_slots = preset_slots(
                 preset,
                 len(active_ids),
                 spacing_m=spacing_m,
                 altitude_m=altitude_m,
                 grid_width=grid_width,
+                center_x=0.0,
+                center_y=0.0,
             )
-            self._targets = tuple(
-                FormationTarget(drone_id=did, x=s.x, y=s.y, z=s.z, yaw=s.yaw)
-                for did, s in zip(active_ids, slots)
-            )
-            total_cost = 0.0
+            shifted_slots = [
+                FormationSlot(x=cx + s.x, y=cy + s.y, z=s.z, yaw=s.yaw)
+                for s in zero_slots
+            ]
+            if need_reassign:
+                if use_hungarian and live_positions:
+                    fallback_by_id = {did: slot.xyz for did, slot in zip(active_ids, shifted_slots)}
+                    previous_xyz = {t.drone_id: t.xyz for t in self._targets}
+                    pos_map = {
+                        did: live_positions.get(did, previous_xyz.get(did, fallback_by_id[did]))
+                        for did in active_ids
+                    }
+                    res = assign_hungarian(pos_map, shifted_slots)
+                    used: set[int] = set()
+                    new_indices: dict[int, int] = {}
+                    for tgt in res.targets:
+                        best_idx = min(
+                            (i for i in range(len(shifted_slots)) if i not in used),
+                            key=lambda i: math.dist(tgt.xyz, shifted_slots[i].xyz),
+                        )
+                        used.add(best_idx)
+                        new_indices[tgt.drone_id] = best_idx
+                    self._slot_indices = new_indices
+                    self._targets = res.targets
+                    total_cost = res.total_cost_m
+                else:
+                    self._slot_indices = {did: idx for idx, did in enumerate(active_ids)}
+                    self._targets = tuple(
+                        FormationTarget(drone_id=did, x=s.x, y=s.y, z=s.z, yaw=s.yaw)
+                        for did, s in zip(active_ids, shifted_slots)
+                    )
+                    total_cost = 0.0
+            else:
+                self._targets = tuple(
+                    FormationTarget(
+                        drone_id=did,
+                        x=cx + zero_slots[self._slot_indices[did]].x,
+                        y=cy + zero_slots[self._slot_indices[did]].y,
+                        z=zero_slots[self._slot_indices[did]].z,
+                        yaw=zero_slots[self._slot_indices[did]].yaw,
+                    )
+                    for did in active_ids
+                    if did in self._slot_indices and self._slot_indices[did] < len(zero_slots)
+                )
+                total_cost = 0.0
 
         self._assigned_signature = sig
         self._dirty = False
-        self.get_logger().info(
-            f"ASSIGNMENT preset={preset} hungarian={use_hungarian} "
-            f"assigned={len(self._targets)}/{self.n_drones} live={len(live_positions)} "
-            f"lost={list(snapshot.lost_ids)} cost={total_cost:.3f}m "
-            f"targets={[(t.drone_id, round(t.x, 2), round(t.y, 2)) for t in self._targets]}"
-        )
+        self._last_published_center = (cx, cy)
+        if need_reassign:
+            self.get_logger().info(
+                f"ASSIGNMENT preset={preset} hungarian={use_hungarian} "
+                f"center=({cx:.2f}, {cy:.2f}) assigned={len(self._targets)}/{self.n_drones} "
+                f"live={len(live_positions)} lost={list(snapshot.lost_ids)} cost={total_cost:.3f}m "
+                f"targets={[(t.drone_id, round(t.x, 2), round(t.y, 2)) for t in self._targets]}"
+            )
         self._publish_formation(preset)
 
     def _publish_periodic(self) -> None:
@@ -279,7 +392,24 @@ class MasterNode(Node):
         self._publish_formation(preset)
         self._publish_health(snapshot, now_wall)
         self._publish_safety(self._last_safety_report, now_wall)
+        if self._last_leader_step is not None:
+            self._publish_mission_status(self._last_leader_step, now_wall)
         self.fault_stats_publisher.publish(String(data=json.dumps(self.fault_injector.stats_dict())))
+
+    def _publish_mission_status(self, step: LeaderStep, now_wall: float) -> None:
+        payload = {
+            "wall_time_s": now_wall,
+            "state": step.state,
+            "reason": step.reason,
+            "center_world_enu": [round(step.center_xy[0], 4), round(step.center_xy[1], 4)],
+            "goal_world_enu": [round(step.goal_xy[0], 4), round(step.goal_xy[1], 4)] if step.goal_xy else None,
+            "speed_mps": round(step.speed_mps, 4),
+            "dist_remaining_m": round(step.dist_remaining_m, 4),
+            "speed_scale": round(step.speed_scale, 4),
+            "max_drone_error_m": round(self._last_max_drone_error_m, 4) if self._last_max_drone_error_m is not None else None,
+            "error_pause_elapsed_s": round(step.error_pause_elapsed_s, 3),
+        }
+        self.mission_status_publisher.publish(String(data=json.dumps(payload)))
 
     def _publish_safety(self, report: SafetyTickReport, now_wall: float) -> None:
         payload = self.safety_monitor.to_payload(report, now_wall)

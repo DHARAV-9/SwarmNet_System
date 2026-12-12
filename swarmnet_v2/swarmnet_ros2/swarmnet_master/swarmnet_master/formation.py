@@ -70,15 +70,20 @@ def preset_slots(
     spacing_m: float = DEFAULT_SPACING_M,
     altitude_m: float = DEFAULT_ALTITUDE_M,
     grid_width: int = DEFAULT_GRID_WIDTH,
+    center_x: float = 0.0,
+    center_y: float = 0.0,
 ) -> list[FormationSlot]:
-    """Generate world-ENU formation slots for a preset with >= spacing_m separation."""
+    """Generate world-ENU formation slots around (center_x, center_y) with >= spacing_m separation."""
     normalized = normalize_preset(preset)
     validate_fleet_size(n_slots)
     if grid_width < 1 or not isfinite(spacing_m) or spacing_m <= 0:
         raise ValueError("grid width and spacing must be positive")
     if not isfinite(altitude_m) or altitude_m <= 0:
         raise ValueError("hover altitude must be finite and positive")
+    if not isfinite(center_x) or not isfinite(center_y):
+        raise ValueError("formation center coordinates must be finite")
 
+    cx, cy = float(center_x), float(center_y)
     if normalized == "grid":
         n_rows = (n_slots + grid_width - 1) // grid_width
         slots: list[FormationSlot] = []
@@ -87,8 +92,8 @@ def preset_slots(
             row_width = min(grid_width, n_slots - row * grid_width)
             slots.append(
                 FormationSlot(
-                    x=(col - (row_width - 1) / 2.0) * spacing_m,
-                    y=(row - (n_rows - 1) / 2.0) * spacing_m,
+                    x=cx + (col - (row_width - 1) / 2.0) * spacing_m,
+                    y=cy + (row - (n_rows - 1) / 2.0) * spacing_m,
                     z=altitude_m,
                 )
             )
@@ -97,8 +102,8 @@ def preset_slots(
     if normalized == "line":
         return [
             FormationSlot(
-                x=(idx - (n_slots - 1) / 2.0) * spacing_m,
-                y=0.0,
+                x=cx + (idx - (n_slots - 1) / 2.0) * spacing_m,
+                y=cy,
                 z=altitude_m,
             )
             for idx in range(n_slots)
@@ -114,19 +119,19 @@ def preset_slots(
             side = -1.0 if idx % 2 == 1 else 1.0
             raw_xy.append((side * arm_rank * step, -arm_rank * step))
         mean_y = sum(y for _, y in raw_xy) / len(raw_xy)
-        return [FormationSlot(x=x, y=y - mean_y, z=altitude_m) for x, y in raw_xy]
+        return [FormationSlot(x=cx + x, y=cy + (y - mean_y), z=altitude_m) for x, y in raw_xy]
 
     # circle: choose radius so adjacent chord distance is exact spacing_m.
     if n_slots == 1:
-        return [FormationSlot(x=0.0, y=0.0, z=altitude_m)]
+        return [FormationSlot(x=cx, y=cy, z=altitude_m)]
     radius = spacing_m / (2.0 * math.sin(pi / n_slots))
     slots = []
     for idx in range(n_slots):
         theta = (pi / 2.0) - (2.0 * pi * idx) / n_slots
         slots.append(
             FormationSlot(
-                x=radius * cos(theta),
-                y=radius * sin(theta),
+                x=cx + radius * cos(theta),
+                y=cy + radius * sin(theta),
                 z=altitude_m,
             )
         )
@@ -140,14 +145,18 @@ def formation_targets(
     grid_width: int = DEFAULT_GRID_WIDTH,
     spacing_m: float = DEFAULT_SPACING_M,
     altitude_m: float = DEFAULT_ALTITUDE_M,
+    center_x: float = 0.0,
+    center_y: float = 0.0,
 ) -> list[FormationTarget]:
     """Assign drone IDs 1..n_drones sequentially onto a preset's slots."""
     slots = preset_slots(
         preset,
-        n_drones,
+        n_slots=n_drones,
         spacing_m=spacing_m,
         altitude_m=altitude_m,
         grid_width=grid_width,
+        center_x=center_x,
+        center_y=center_y,
     )
     return [
         FormationTarget(drone_id=idx + 1, x=slot.x, y=slot.y, z=slot.z, yaw=slot.yaw)

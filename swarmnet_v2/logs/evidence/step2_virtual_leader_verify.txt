@@ -1,0 +1,16 @@
+=== clean_sim: ensuring compose services are up ===
+WARNING: Error loading config file: open /Users/dharavbhatt/.docker/config.json: operation not permitted
+unknown shorthand flag: 'd' in -d
+
+Usage:  docker [OPTIONS] COMMAND [ARG...]
+
+Run 'docker --help' for more information
+Traceback (most recent call last):
+  File "/Users/dharavbhatt/swaram_net/swarmnet_v2/scripts/step2_virtual_leader_verify.py", line 161, in <module>
+    raise SystemExit(main())
+                     ^^^^^^
+  File "/Users/dharavbhatt/swaram_net/swarmnet_v2/scripts/step2_virtual_leader_verify.py", line 32, in main
+    subprocess.run(["bash", str(SCRIPTS_DIR / "clean_sim.sh")], cwd=str(REPO_ROOT), check=True)
+  File "/opt/homebrew/Cellar/python@3.11/3.11.14_2/Frameworks/Python.framework/Versions/3.11/lib/python3.11/subprocess.py", line 571, in run
+    raise CalledProcessError(retcode, process.args,
+subprocess.CalledProcessError: Command '['bash', '/Users/dharavbhatt/swaram_net/swarmnet_v2/scripts/clean_sim.sh']' returned non-zero exit status 125.
