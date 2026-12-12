@@ -29,6 +29,8 @@ def _bridges(context):
                     }
                 ],
                 output="screen",
+                respawn=True,
+                respawn_delay=1.5,
             )
         )
     return actions

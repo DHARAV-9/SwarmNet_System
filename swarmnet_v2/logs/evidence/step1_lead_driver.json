@@ -1,0 +1,420 @@
+{
+  "publisher_checks": {
+    "before": {
+      "desired_formation_publishers": [
+        "/master"
+      ],
+      "per_drone": {
+        "1": {
+          "setpoint_raw_publishers": [
+            "/follower_1"
+          ],
+          "setpoint_position_publishers": [],
+          "total": 1
+        },
+        "2": {
+          "setpoint_raw_publishers": [
+            "/follower_2"
+          ],
+          "setpoint_position_publishers": [],
+          "total": 1
+        },
+        "3": {
+          "setpoint_raw_publishers": [
+            "/follower_3"
+          ],
+          "setpoint_position_publishers": [],
+          "total": 1
+        },
+        "4": {
+          "setpoint_raw_publishers": [
+            "/follower_4"
+          ],
+          "setpoint_position_publishers": [],
+          "total": 1
+        },
+        "5": {
+          "setpoint_raw_publishers": [
+            "/follower_5"
+          ],
+          "setpoint_position_publishers": [],
+          "total": 1
+        }
+      }
+    },
+    "lead_1": {
+      "desired_formation_publishers": [
+        "/master"
+      ],
+      "per_drone": {
+        "1": {
+          "setpoint_raw_publishers": [
+            "/follower_1"
+          ],
+          "setpoint_position_publishers": [],
+          "total": 1
+        },
+        "2": {
+          "setpoint_raw_publishers": [
+            "/follower_2"
+          ],
+          "setpoint_position_publishers": [],
+          "total": 1
+        },
+        "3": {
+          "setpoint_raw_publishers": [
+            "/follower_3"
+          ],
+          "setpoint_position_publishers": [],
+          "total": 1
+        },
+        "4": {
+          "setpoint_raw_publishers": [
+            "/follower_4"
+          ],
+          "setpoint_position_publishers": [],
+          "total": 1
+        },
+        "5": {
+          "setpoint_raw_publishers": [
+            "/follower_5"
+          ],
+          "setpoint_position_publishers": [],
+          "total": 1
+        }
+      }
+    },
+    "lead_3": {
+      "desired_formation_publishers": [
+        "/master"
+      ],
+      "per_drone": {
+        "1": {
+          "setpoint_raw_publishers": [
+            "/follower_1"
+          ],
+          "setpoint_position_publishers": [],
+          "total": 1
+        },
+        "2": {
+          "setpoint_raw_publishers": [
+            "/follower_2"
+          ],
+          "setpoint_position_publishers": [],
+          "total": 1
+        },
+        "3": {
+          "setpoint_raw_publishers": [
+            "/follower_3"
+          ],
+          "setpoint_position_publishers": [],
+          "total": 1
+        },
+        "4": {
+          "setpoint_raw_publishers": [
+            "/follower_4"
+          ],
+          "setpoint_position_publishers": [],
+          "total": 1
+        },
+        "5": {
+          "setpoint_raw_publishers": [
+            "/follower_5"
+          ],
+          "setpoint_position_publishers": [],
+          "total": 1
+        }
+      }
+    }
+  },
+  "lead_1_response": {
+    "ok": true,
+    "lead_drone_id": 1
+  },
+  "lead_3_response": {
+    "ok": true,
+    "lead_drone_id": 3
+  },
+  "phase_lead_1": {
+    "lead_id": 1,
+    "duration_s": 6.0,
+    "samples": 494,
+    "min_sep_3d_m": 1.7858479628244694,
+    "min_sep_xy_m": 0.6058062072507245,
+    "min_pair_3d": [
+      2,
+      3
+    ],
+    "final_lead_error_m": 0.019818564992553515,
+    "final_fleet_rms_m": 0.0918773046610894,
+    "final_positions": {
+      "1": [
+        -2.0225247918667795,
+        -0.9951404730842114,
+        2.4998780297851564
+      ],
+      "2": [
+        0.0005100826458930979,
+        -1.0266050075898496,
+        2.48995213470459
+      ],
+      "3": [
+        -2.1418995816955566,
+        -2.9218592639923093,
+        2.5777994878997803
+      ],
+      "4": [
+        -2.01048013722229,
+        0.9916464208427668,
+        2.489180255340576
+      ],
+      "5": [
+        -4.0922204212036135,
+        -0.9278931815567016,
+        2.569059180267334
+      ]
+    },
+    "final_targets": {
+      "1": [
+        -2.0188199608626367,
+        -1.0146092909440996,
+        2.5
+      ],
+      "2": [
+        -0.02281411259828836,
+        -0.9952590948872289,
+        2.5
+      ],
+      "3": [
+        -2.0228141125982884,
+        -2.9952590948872286,
+        2.5
+      ],
+      "4": [
+        -2.0228141125982884,
+        1.0047409051127711,
+        2.5
+      ],
+      "5": [
+        -4.022814112598288,
+        -0.9952590948872289,
+        2.5
+      ]
+    },
+    "mission_status": {
+      "wall_time_s": 1797074588.4312434,
+      "control_mode": "lead_drone",
+      "lead_drone_id": 1,
+      "lead_drone_state": "LEAD_HOLD",
+      "lead_commanded_enu": [
+        -2.0188,
+        -1.0146
+      ],
+      "lead_filtered_pos": [
+        -2.0228,
+        -0.9953,
+        2.4989
+      ],
+      "lead_filtered_vel": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "state": "LEAD_HOLD",
+      "reason": "lead drone 1 selected at (-2.02, -1.01)",
+      "center_world_enu": [
+        -2.0228,
+        -0.9953
+      ],
+      "goal_world_enu": null,
+      "center_latlon": [
+        47.39796212618819,
+        8.54613677766982
+      ],
+      "goal_latlon": null,
+      "world_geo_origin": {
+        "lat0_deg": 47.39797107801902,
+        "lon0_deg": 8.546163573462561,
+        "alt0_m": 47.476899094504276
+      },
+      "drone_latlons": {
+        "1": [
+          47.397962127258644,
+          8.546136781512873,
+          49.977
+        ],
+        "2": [
+          47.39796184425507,
+          8.546163580219515,
+          49.967
+        ],
+        "3": [
+          47.397944807090994,
+          8.546135078584104,
+          50.062
+        ],
+        "4": [
+          47.39797998092603,
+          8.546136956177047,
+          49.967
+        ],
+        "5": [
+          47.39796273210254,
+          8.54610936470124,
+          50.046
+        ]
+      },
+      "geofence_radius_m": 150.0,
+      "stale_timeout_s": 1.5,
+      "speed_mps": 0.0,
+      "dist_remaining_m": 0.0,
+      "speed_scale": 1.0,
+      "max_drone_error_m": 0.1711,
+      "error_pause_elapsed_s": 0.0
+    }
+  },
+  "phase_lead_3": {
+    "lead_id": 3,
+    "duration_s": 12.0,
+    "samples": 978,
+    "min_sep_3d_m": 1.45516150316729,
+    "min_sep_xy_m": 0.19390516361743282,
+    "min_pair_3d": [
+      1,
+      3
+    ],
+    "final_lead_error_m": 0.013553813409916389,
+    "final_fleet_rms_m": 0.028806918776815016,
+    "final_positions": {
+      "1": [
+        -2.133146549672127,
+        -4.937581299530029,
+        2.499787907562256
+      ],
+      "2": [
+        -0.11771441151332855,
+        -2.949439445701599,
+        2.510049867248535
+      ],
+      "3": [
+        -2.155398364807129,
+        -2.922481417274475,
+        2.498950410675049
+      ],
+      "4": [
+        -2.1344927266769407,
+        -0.9119429563369751,
+        2.514984059738159
+      ],
+      "5": [
+        -4.150991554626465,
+        -2.9440638024749757,
+        2.5017247667388918
+      ]
+    },
+    "final_targets": {
+      "1": [
+        -2.1565518735132008,
+        -4.928065719861346,
+        2.5
+      ],
+      "2": [
+        -0.15655187351320077,
+        -2.9280657198613453,
+        2.5
+      ],
+      "3": [
+        -2.1418995816955566,
+        -2.9218592639923093,
+        2.5
+      ],
+      "4": [
+        -2.1565518735132008,
+        -0.9280657198613453,
+        2.5
+      ],
+      "5": [
+        -4.156551873513201,
+        -2.9280657198613453,
+        2.5
+      ]
+    },
+    "mission_status": {
+      "wall_time_s": 1797074600.5314574,
+      "control_mode": "lead_drone",
+      "lead_drone_id": 3,
+      "lead_drone_state": "LEAD_HOLD",
+      "lead_commanded_enu": [
+        -2.1419,
+        -2.9219
+      ],
+      "lead_filtered_pos": [
+        -2.1566,
+        -2.9281,
+        2.499
+      ],
+      "lead_filtered_vel": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "state": "LEAD_HOLD",
+      "reason": "lead drone 3 selected at (-2.14, -2.92)",
+      "center_world_enu": [
+        -2.1566,
+        -2.9281
+      ],
+      "goal_world_enu": null,
+      "center_latlon": [
+        47.397944741617245,
+        8.54613500608325
+      ],
+      "goal_latlon": null,
+      "world_geo_origin": {
+        "lat0_deg": 47.39797107801902,
+        "lon0_deg": 8.546163573462561,
+        "alt0_m": 47.476899094504276
+      },
+      "drone_latlons": {
+        "1": [
+          47.3979266671078,
+          8.546135316149265,
+          49.977
+        ],
+        "2": [
+          47.39794454938591,
+          8.546162014125661,
+          49.987
+        ],
+        "3": [
+          47.39794476622603,
+          8.546135019782914,
+          49.976
+        ],
+        "4": [
+          47.39796289643138,
+          8.54613530736645,
+          49.993
+        ],
+        "5": [
+          47.39794459772374,
+          8.546108586190998,
+          49.979
+        ]
+      },
+      "geofence_radius_m": 150.0,
+      "stale_timeout_s": 1.5,
+      "speed_mps": 0.0,
+      "dist_remaining_m": 0.0,
+      "speed_scale": 1.0,
+      "max_drone_error_m": 0.0452,
+      "error_pause_elapsed_s": 0.0
+    }
+  },
+  "follower_slot_radii_around_lead_3_m": [
+    2.006259961526948,
+    1.9853574092539075,
+    1.993847382894142,
+    2.014661851780725
+  ]
+}
