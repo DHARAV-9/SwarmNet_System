@@ -59,6 +59,34 @@ def run_fg(service: str, inner_cmd: str, timeout: float = 240.0) -> None:
         raise RuntimeError(f"Command in {service} failed with exit code {proc.returncode}: {inner_cmd}")
 
 
+def count_mavros_logs(
+    *,
+    service: str = "ros2_nodes",
+    log_path: str = "/tmp/step7_mavros.log",
+    n_drones: int = 5,
+) -> dict[str, int]:
+    """Count MAVROS process deaths and respawns from a container launch log."""
+    res = subprocess.run(
+        _docker_cmd(
+            service,
+            f"grep -E 'process has died|respawning process|process started with pid' {log_path} 2>/dev/null || true",
+        ),
+        capture_output=True,
+        text=True,
+    )
+    lines = [ln for ln in res.stdout.splitlines() if ln.strip()]
+    starts = sum(1 for ln in lines if "process started with pid" in ln)
+    deaths = sum(1 for ln in lines if "process has died" in ln)
+    respawn_msgs = sum(1 for ln in lines if "respawning process" in ln)
+    respawns = max(respawn_msgs, max(0, starts - n_drones))
+    return {
+        "mavros_starts": starts,
+        "mavros_deaths": deaths,
+        "mavros_respawn_msgs": respawn_msgs,
+        "mavros_respawns": respawns,
+    }
+
+
 def dump_logs(services_and_names: list[tuple[str, str]]) -> None:
     for service, name in services_and_names:
         out = subprocess.run(

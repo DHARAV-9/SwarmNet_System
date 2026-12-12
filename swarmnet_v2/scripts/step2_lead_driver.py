@@ -43,6 +43,7 @@ class Step2LeadDriver(Node):
         self.mission_status: dict | None = None
         self.status_history: list[tuple[float, dict]] = []
         self.health_payload: dict | None = None
+        self.safety_events: list[dict] = []
         self.formation_targets: dict[int, tuple[float, float, float]] = {}
         self.drone_states: dict[int, tuple[float, DroneState]] = {}
 
@@ -53,6 +54,7 @@ class Step2LeadDriver(Node):
         )
         self.create_subscription(String, "/swarm/mission_status", self._on_status, latched)
         self.create_subscription(String, "/swarm/fleet_health", self._on_health, latched)
+        self.create_subscription(String, "/swarm/safety_status", self._on_safety, latched)
         self.create_subscription(DesiredFormation, "/swarm/desired_formation", self._on_formation, latched)
         for did in range(1, n_drones + 1):
             self.create_subscription(
@@ -69,6 +71,9 @@ class Step2LeadDriver(Node):
 
     def _on_health(self, msg: String) -> None:
         self.health_payload = json.loads(msg.data)
+
+    def _on_safety(self, msg: String) -> None:
+        self.safety_events.append(json.loads(msg.data))
 
     def _on_formation(self, msg: DesiredFormation) -> None:
         self.formation_targets = {
@@ -93,19 +98,28 @@ class Step2LeadDriver(Node):
         while time.monotonic() < end:
             rclpy.spin_once(self, timeout_sec=0.05)
 
-    def min_sep_3d(self, active_ids: tuple[int, ...]) -> float | None:
+    def min_sep_3d(self, active_ids: tuple[int, ...], max_skew_s: float = 0.04) -> tuple[float, float] | None:
+        """Compute 3D pairwise min separation only when all DroneState timestamps lie within <= max_skew_s."""
         pts: dict[int, tuple[float, float, float]] = {}
+        stamps: list[float] = []
         for did in active_ids:
             e = self.drone_states.get(did)
             if e is None:
                 return None
             st = e[1]
+            ts = float(st.timestamp)
+            if ts <= 0.0:
+                return None
             pts[did] = (float(st.x), float(st.y), float(st.z))
+            stamps.append(ts)
+        skew = max(stamps) - min(stamps)
+        if skew > max_skew_s:
+            return None
         best = float("inf")
         for i in range(len(active_ids)):
             for j in range(i + 1, len(active_ids)):
                 best = min(best, dist(pts[active_ids[i]], pts[active_ids[j]]))
-        return best
+        return best, skew
 
 
 def main() -> int:
@@ -137,10 +151,15 @@ def main() -> int:
             timeout_s=10.0,
             desc="lead_drone_id=1 LEAD_HOLD",
         )
+        # Allow rearrange transition to settle (6s), then record a 5s stationary LEAD_HOLD hover window
+        node.spin_for(6.0)
+        hover_start_wall = time.time()
         node.spin_for(5.0)
+        hover_end_wall = time.time()
+        lead1_hover_st = dict(node.mission_status or lead1_init)
 
-        # Case A: Click-to-go (+8.0 m East) for Lead Drone 1 with speed & accel bounds
-        x0, y0 = lead1_init["lead_commanded_enu"]
+        # Case A: Click-to-go (+8.0 m East) for Lead Drone 1 with 1.5 m/s, 0.4 m/s^2 limits & >=1.2 m sep
+        x0, y0 = lead1_hover_st["lead_commanded_enu"]
         gx, gy = x0 + 8.0, y0
         goal_lat, goal_lon, _ = ref.world_enu_to_latlon(gx, gy, 0.0)
         code_g, resp_g = _http_json(f"{args.map_url}/api/goal", {"lat": goal_lat, "lon": goal_lon})
@@ -149,14 +168,19 @@ def main() -> int:
         hist_start = len(node.status_history)
         goal_start_mono = time.monotonic()
         min_sep_goal = float("inf")
+        sync_sep_samples = 0
+        max_sync_skew = 0.0
         saw_moving = False
-        deadline = time.monotonic() + 30.0
+        deadline = time.monotonic() + 35.0
         while time.monotonic() < deadline:
-            rclpy.spin_once(node, timeout_sec=0.05)
+            rclpy.spin_once(node, timeout_sec=0.005)
             ms = node.mission_status or {}
-            sep = node.min_sep_3d(all_ids)
-            if sep is not None:
-                min_sep_goal = min(min_sep_goal, sep)
+            sep_res = node.min_sep_3d(all_ids, max_skew_s=0.04)
+            if sep_res is not None:
+                sep_m, skew_s = sep_res
+                sync_sep_samples += 1
+                max_sync_skew = max(max_sync_skew, skew_s)
+                min_sep_goal = min(min_sep_goal, sep_m)
             if ms.get("state") == "LEAD_MOVING_TO_GOAL":
                 saw_moving = True
             cmd = ms.get("lead_commanded_enu") or [x0, y0]
@@ -188,14 +212,15 @@ def main() -> int:
         lead1_pos = node.drone_states[1][1]
         lead1_goal_err = hypot(float(lead1_pos.x) - gx, float(lead1_pos.y) - gy)
         node.spin_for(1.5)
+        assert sync_sep_samples >= 20, f"Too few synchronized separation samples (<=0.04s): {sync_sep_samples}"
         assert max_cmd_speed <= 1.55, f"Commanded speed exceeded 1.5 m/s limit: {max_cmd_speed}"
-        assert max_cmd_accel <= 1.05, f"Commanded accel exceeded 0.75 m/s^2 limit: {max_cmd_accel}"
+        assert max_cmd_accel <= 0.55, f"Commanded accel exceeded 0.4 m/s^2 limit: {max_cmd_accel}"
         assert lead1_goal_err <= 0.65, f"Lead 1 did not converge to click-to-go target: err={lead1_goal_err}"
-        assert min_sep_goal > 1.0, f"Min separation violated during click-to-go: {min_sep_goal}"
+        assert min_sep_goal >= 1.2, f"Synchronized min separation < 1.2 m during click-to-go: {min_sep_goal}"
         print(
             f"[step2] Case A CLICK_TO_GO verified: moved=8.0m in {goal_elapsed:.2f}s "
             f"max_spd={max_cmd_speed:.3f}m/s max_acc={max_cmd_accel:.3f}m/s^2 "
-            f"err={lead1_goal_err:.3f}m min_sep={min_sep_goal:.3f}m",
+            f"err={lead1_goal_err:.3f}m sync_min_sep={min_sep_goal:.3f}m (samples={sync_sep_samples} max_skew={max_sync_skew:.4f}s)",
             flush=True,
         )
 
@@ -221,32 +246,45 @@ def main() -> int:
         node.wait_until(lambda s: s.get("state") == "LEAD_HOLD", timeout_s=5.0, desc="reset before teleop")
         print(f"[step2] Case B GEOFENCE verified: 200m={rej200['reason']} | 149m={rej149['reason']}", flush=True)
 
-        # Case C: Teleop (0, +1.2 m/s North at 150ms interval for 2.4s) then abrupt silence -> 0.5s deadman stop
+        # Case C: Teleop (0, +1.2 m/s North at 150ms interval for 3.6s) then abrupt silence -> 0.5s deadman stop
         tele_start_pos = (float(node.drone_states[1][1].x), float(node.drone_states[1][1].y))
-        tele_until = time.monotonic() + 2.4
+        tele_until = time.monotonic() + 3.6
         last_post_wall = 0.0
+        min_sep_teleop = float("inf")
+        tele_sync_samples = 0
+        tele_hist_start = len(node.status_history)
         while time.monotonic() < tele_until:
             c_t, r_t = _http_json(f"{args.map_url}/api/teleop", {"vx": 0.0, "vy": 1.2})
             assert c_t == 200 and r_t.get("ok"), f"Teleop HTTP failed: {r_t}"
             last_post_wall = time.time()
-            node.spin_for(0.15)
+            tick_end = time.monotonic() + 0.15
+            while time.monotonic() < tick_end:
+                rclpy.spin_once(node, timeout_sec=0.005)
+                sep_t = node.min_sep_3d(all_ids, max_skew_s=0.04)
+                if sep_t is not None:
+                    tele_sync_samples += 1
+                    min_sep_teleop = min(min_sep_teleop, sep_t[0])
 
         deadman_check_start = time.time()
         saw_teleop = any(
-            m.get("state") == "LEAD_TELEOP" for ts, m in node.status_history if ts >= deadman_check_start - 3.0
+            m.get("state") == "LEAD_TELEOP" for ts, m in node.status_history if ts >= deadman_check_start - 4.0
         )
         assert saw_teleop, "Never observed LEAD_TELEOP state during active teleop"
 
         decel_latency_s = None
         prev_spd = None
         stop_wall = None
-        deadline = time.monotonic() + 6.0
+        deadline = time.monotonic() + 6.5
         while time.monotonic() < deadline:
-            rclpy.spin_once(node, timeout_sec=0.05)
+            rclpy.spin_once(node, timeout_sec=0.005)
+            sep_t = node.min_sep_3d(all_ids, max_skew_s=0.04)
+            if sep_t is not None:
+                tele_sync_samples += 1
+                min_sep_teleop = min(min_sep_teleop, sep_t[0])
             ms = node.mission_status or {}
             spd = float(ms.get("speed_mps", 0.0))
             now_w = time.time()
-            if prev_spd is not None and decel_latency_s is None and (now_w - last_post_wall) > 0.25 and spd < prev_spd - 0.03:
+            if prev_spd is not None and decel_latency_s is None and (now_w - last_post_wall) > 0.25 and spd < prev_spd - 0.025:
                 decel_latency_s = now_w - last_post_wall
             prev_spd = spd
             if ms.get("state") == "LEAD_DEADMAN_STOPPED" and spd == 0.0:
@@ -256,6 +294,18 @@ def main() -> int:
             raise TimeoutError(f"Deadman stop did not engage cleanly: {node.mission_status}")
         deadman_full_stop_s = stop_wall - last_post_wall
 
+        tele_msgs = [
+            (ts, m) for ts, m in node.status_history[tele_hist_start:]
+            if m.get("lead_drone_id") == 1
+        ]
+        max_tele_accel = 0.0
+        for idx in range(1, len(tele_msgs)):
+            t_prev, m_prev = tele_msgs[idx - 1]
+            t_cur, m_cur = tele_msgs[idx]
+            dt = max(t_cur - t_prev, 0.10)
+            acc = abs(float(m_cur.get("speed_mps", 0.0)) - float(m_prev.get("speed_mps", 0.0))) / dt
+            max_tele_accel = max(max_tele_accel, acc)
+
         node.spin_for(1.5)
         tele_end_pos = (float(node.drone_states[1][1].x), float(node.drone_states[1][1].y))
         north_moved_m = tele_end_pos[1] - tele_start_pos[1]
@@ -263,12 +313,17 @@ def main() -> int:
         tele_settled_pos = (float(node.drone_states[1][1].x), float(node.drone_states[1][1].y))
         post_stop_drift_m = hypot(tele_settled_pos[0] - tele_end_pos[0], tele_settled_pos[1] - tele_end_pos[1])
         assert north_moved_m >= 1.5, f"Lead drone moved too little during teleop: {north_moved_m:.3f}m"
-        assert deadman_full_stop_s <= 3.0, f"Deadman full stop took too long: {deadman_full_stop_s:.3f}s"
-        assert post_stop_drift_m <= 0.20, f"Lead drifted after deadman stop: {post_stop_drift_m:.3f}m"
+        assert max_tele_accel <= 0.55, f"Teleop accel exceeded 0.4 m/s^2 limit: {max_tele_accel}"
+        assert decel_latency_s is not None and decel_latency_s <= 0.85, f"Deadman decel trigger too slow: {decel_latency_s}"
+        assert deadman_full_stop_s <= 4.5, f"Deadman full stop took too long: {deadman_full_stop_s:.3f}s"
+        assert post_stop_drift_m <= 0.25, f"Lead drifted after deadman stop: {post_stop_drift_m:.3f}m"
+        assert tele_sync_samples >= 20 and min_sep_teleop >= 1.2, (
+            f"Teleop sync min_sep violated: {min_sep_teleop} (samples={tele_sync_samples})"
+        )
         print(
             f"[step2] Case C TELEOP_DEADMAN verified: north_moved={north_moved_m:.3f}m "
-            f"decel_latency={decel_latency_s}s full_stop={deadman_full_stop_s:.3f}s "
-            f"post_stop_drift={post_stop_drift_m:.3f}m",
+            f"max_acc={max_tele_accel:.3f}m/s^2 decel_latency={decel_latency_s:.3f}s "
+            f"full_stop={deadman_full_stop_s:.3f}s sync_min_sep={min_sep_teleop:.3f}m",
             flush=True,
         )
 
@@ -319,7 +374,23 @@ def main() -> int:
             flush=True,
         )
 
+        safety_min_sep_violations = [
+            v
+            for ev in node.safety_events
+            for v in (ev.get("violations") or [])
+            if v.get("kind") == "MIN_SEPARATION"
+        ]
+        assert not safety_min_sep_violations, (
+            f"SafetyMonitor recorded MIN_SEPARATION violations: {safety_min_sep_violations[:5]}"
+        )
+
         report = {
+            "hover_window": {
+                "start_wall_s": hover_start_wall,
+                "end_wall_s": hover_end_wall,
+                "lead_drone_id": 1,
+            },
+            "safety_min_sep_violations": len(safety_min_sep_violations),
             "click_to_go": {
                 "start_enu": [x0, y0],
                 "goal_enu": [gx, gy],
@@ -327,7 +398,9 @@ def main() -> int:
                 "max_cmd_speed_mps": max_cmd_speed,
                 "max_cmd_accel_mps2": max_cmd_accel,
                 "final_lead_error_m": lead1_goal_err,
-                "min_sep_3d_m": min_sep_goal,
+                "sync_min_sep_3d_m": min_sep_goal,
+                "sync_samples": sync_sep_samples,
+                "max_sync_skew_s": max_sync_skew,
             },
             "geofence": {
                 "goal_200m": {"state": rej200["state"], "reason": rej200["reason"]},
@@ -335,9 +408,12 @@ def main() -> int:
             },
             "teleop_deadman": {
                 "north_moved_m": north_moved_m,
+                "max_cmd_accel_mps2": max_tele_accel,
                 "decel_start_latency_s": decel_latency_s,
                 "deadman_full_stop_s": deadman_full_stop_s,
                 "post_stop_drift_m": post_stop_drift_m,
+                "sync_min_sep_3d_m": min_sep_teleop,
+                "sync_samples": tele_sync_samples,
             },
             "stale_lead_freeze": {
                 "kill_wall_s": kill_wall_s,

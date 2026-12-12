@@ -1,0 +1,68 @@
+{
+  "hover_window": {
+    "start_wall_s": 1797076481.4755135,
+    "end_wall_s": 1797076486.4760985,
+    "lead_drone_id": 1
+  },
+  "safety_min_sep_violations": 0,
+  "click_to_go": {
+    "start_enu": [
+      -1.9845,
+      -0.9961
+    ],
+    "goal_enu": [
+      6.0155,
+      -0.9961
+    ],
+    "elapsed_s": 11.991267254999912,
+    "max_cmd_speed_mps": 1.2279,
+    "max_cmd_accel_mps2": 0.40100000000000025,
+    "final_lead_error_m": 0.2623014025800437,
+    "sync_min_sep_3d_m": 1.6232577729825564,
+    "sync_samples": 1686,
+    "max_sync_skew_s": 0.019400358200073242
+  },
+  "geofence": {
+    "goal_200m": {
+      "state": "REJECTED_GEOFENCE",
+      "reason": "goal distance 200.00m exceeds geofence radius 150.00m"
+    },
+    "goal_149m": {
+      "state": "REJECTED_GEOFENCE",
+      "reason": "formation slot 2 radius 151.00m exceeds geofence radius 150.00m"
+    }
+  },
+  "teleop_deadman": {
+    "north_moved_m": 2.879193726927042,
+    "max_cmd_accel_mps2": 0.4039999999999999,
+    "decel_start_latency_s": 0.5904693603515625,
+    "deadman_full_stop_s": 2.790743589401245,
+    "post_stop_drift_m": 0.10016843484595801,
+    "sync_min_sep_3d_m": 1.6493973494370262,
+    "sync_samples": 836
+  },
+  "stale_lead_freeze": {
+    "kill_wall_s": 1797076509.06223,
+    "detect_latency_s": 1.0550682544708252,
+    "pre_kill_cmd_enu": [
+      6.0155,
+      1.7906
+    ],
+    "frozen_cmd_enu": [
+      6.0155,
+      1.7906
+    ],
+    "lead_drone_id_after_kill": 1,
+    "auto_promoted": false,
+    "state": "LEAD_STALE_FROZEN",
+    "reason": "drone 1 status=LOST (alive=False,comms_healthy=False,nonfinite_pose)",
+    "max_target_drift_m": 0.0,
+    "health_states": {
+      "1": "LOST",
+      "2": "HEALTHY",
+      "3": "HEALTHY",
+      "4": "HEALTHY",
+      "5": "HEALTHY"
+    }
+  }
+}
