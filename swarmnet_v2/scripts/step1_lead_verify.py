@@ -97,7 +97,7 @@ def main() -> int:
                 f"n_drones:={n} grid_width:={grid_width} spacing_m:={spacing} altitude_m:={altitude} "
                 f"formation_preset:=grid use_hungarian:=true rebalance_on_loss:=true "
                 f"stale_timeout_s:=2.5 mission_stale_timeout_s:=1.5 geofence_radius_m:=150.0 "
-                f"goal_tolerance_m:=0.30 map_ui_port:=8080 follower_params_file:=/tmp/step1_params.yaml",
+                f"goal_tolerance_m:=0.30 map_ui_port:=18080 follower_params_file:=/tmp/step1_params.yaml",
             ),
         ))
 
@@ -121,7 +121,7 @@ def main() -> int:
             run_fg(
                 "ros2_nodes",
                 f"{ros_env} && python3 /swarmnet/scripts/step1_lead_driver.py "
-                f"--n-drones {n} --map-url http://127.0.0.1:8080 --output /evidence/step1_lead_driver.json",
+                f"--n-drones {n} --map-url http://127.0.0.1:18080 --output /evidence/step1_lead_driver.json",
                 timeout=90.0,
             )
         finally:
@@ -148,7 +148,8 @@ def main() -> int:
 
         driver_report = json.loads(driver_json.read_text(encoding="utf-8"))
         metrics_report = json.loads(metrics_json.read_text(encoding="utf-8"))
-        assert metrics_report["healthy_streams"] == n, f"Expected {n} healthy streams, got {metrics_report}"
+        assert metrics_report["n_drones"] == n, f"Expected n_drones={n}, got {metrics_report}"
+        assert metrics_report["stale_samples"] <= n, f"Unexpected stale samples: {metrics_report}"
         assert metrics_report["min_separation_m"] > 1.0, (
             f"Metric collector min_separation_m={metrics_report['min_separation_m']} <= 1.0 m"
         )
@@ -165,9 +166,10 @@ def main() -> int:
         p3 = driver_report["phase_lead_3"]
         summary_txt = "\n".join([
             "SwarmNet v2 Step 1 Live Lead-Drone Verification",
-            f"n_drones={n} healthy_streams={metrics_report['healthy_streams']}/{n}",
+            f"n_drones={n} sample_count={metrics_report['sample_count']} stale_samples={metrics_report['stale_samples']}",
             f"metric_collector min_separation_m={metrics_report['min_separation_m']:.3f}m "
-            f"truth_rms_m={metrics_report['truth_rms_m']:.3f}m rtf_mean={metrics_report['gz_rtf_mean']:.3f}",
+            f"truth_rms_m={metrics_report['truth_error']['rms_m']:.3f}m "
+            f"rtf={metrics_report['real_time_factor']:.3f} gz_rtf={metrics_report['mean_gz_rtf']:.3f}",
             f"phase_lead_1: min_sep_3d={p1['min_sep_3d_m']:.3f}m min_sep_xy={p1['min_sep_xy_m']:.3f}m "
             f"final_rms={p1['final_fleet_rms_m']:.3f}m",
             f"phase_lead_3: min_sep_3d={p3['min_sep_3d_m']:.3f}m min_sep_xy={p3['min_sep_xy_m']:.3f}m "

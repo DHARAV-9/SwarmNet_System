@@ -225,11 +225,11 @@ def main() -> int:
             flush=True,
         )
 
-        lead3_tgt = phase3["final_targets"]["3"]
+        lead3_tgt = phase3["final_targets"][3]
         follower_dists_to_lead3 = [
             hypot(t[0] - lead3_tgt[0], t[1] - lead3_tgt[1])
             for did, t in phase3["final_targets"].items()
-            if did != "3"
+            if did != 3
         ]
         assert phase1["min_sep_3d_m"] > 1.0, f"Lead 1 min_sep_3d={phase1['min_sep_3d_m']:.3f}m <= 1.0 m"
         assert phase3["min_sep_3d_m"] > 1.0, f"Lead 3 min_sep_3d={phase3['min_sep_3d_m']:.3f}m <= 1.0 m"

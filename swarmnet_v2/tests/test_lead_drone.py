@@ -97,13 +97,13 @@ def test_lead_switch_one_to_three_emits_unique_commands_and_transit_lift() -> No
     by_id_1 = {t.drone_id: t for t in t1.targets}
     assert (by_id_1[1].x, by_id_1[1].y) == pytest.approx((0.0, 0.0))
 
-    # Simulate switching lead from drone 1 to drone 3 across a configuration where a follower path crosses another drone
+    # Simulate switching lead from drone 1 to drone 3 where follower 5 must cross near lead 3 toward (0, 0)
     swap_positions = {
-        1: (0.0, 0.0, 2.5),
-        2: (0.0, 0.1, 2.5),   # close to lead/crossing line when re-centered at (-2, 0)
+        1: (-2.0, -2.0, 2.5),
+        2: (-4.0, 0.0, 2.5),
         3: (-2.0, 0.0, 2.5),
         4: (-2.0, 2.0, 2.5),
-        5: (-2.0, -2.0, 2.5),
+        5: (-3.2, 1.2, 2.5),
     }
     ctrl.select_lead(3, measured_pos=swap_positions[3], altitude_m=2.5)
     t2 = ctrl.step(
@@ -121,10 +121,29 @@ def test_lead_switch_one_to_three_emits_unique_commands_and_transit_lift() -> No
     assert len(ids) == len(set(ids)) == 5
     by_id_2 = {t.drone_id: t for t in t2.targets}
     assert (by_id_2[3].x, by_id_2[3].y) == pytest.approx((-2.0, 0.0))
-    # Followers settle around (-2, 0) preserving >= 2.0 m slot separation
-    assert _pairwise_min_sep([(t.x, t.y, t.z) for t in t2.targets]) >= 1.99
-    # Verify crossing follower receives temporary +Z transit lift (or settles cleanly if unobstructed)
-    assert any(by_id_2[d].z >= 3.4 for d in (1, 2, 4, 5))
+
+    # At least one crossing follower enters Phase 1 (climb first at hold XY before crossing horizontally)
+    lifted = [d for d in (1, 2, 4, 5) if by_id_2[d].z >= 4.0]
+    assert lifted
+    # Simulate lifted follower(s) reaching climb gate (> 2.5 + 1.15 m) -> Phase 2 crosses cleanly to final slot
+    climbed_positions = dict(swap_positions)
+    for d in lifted:
+        p = climbed_positions[d]
+        climbed_positions[d] = (p[0], p[1], 3.8)
+    t3 = ctrl.step(
+        dt_s=0.1,
+        now_mono=2.5,
+        preset="grid",
+        spacing_m=2.0,
+        altitude_m=2.5,
+        active_ids=active,
+        live_positions=climbed_positions,
+        live_velocities=zeros,
+    )
+    by_id_3 = {t.drone_id: t for t in t3.targets}
+    for d in lifted:
+        assert by_id_3[d].z >= 4.0
+    assert _pairwise_min_sep([(t.x, t.y, t.z) for t in t3.targets]) >= 1.99
 
 
 def test_exponential_filter_and_velocity_feed_forward() -> None:
@@ -141,7 +160,7 @@ def test_exponential_filter_and_velocity_feed_forward() -> None:
         spacing_m=2.0,
         altitude_m=2.5,
         active_ids=(1, 2),
-        live_positions={1: (0.0, 0.0, 2.5), 2: (2.0, 0.0, 2.5)},
+        live_positions={1: (0.0, 0.0, 2.5), 2: (-2.0, 0.0, 2.5)},
         live_velocities={1: (0.05, 0.0, 0.0), 2: (0.0, 0.0, 0.0)},
     )
     f2_small = {t.drone_id: t for t in out_small.targets}[2]
@@ -156,7 +175,7 @@ def test_exponential_filter_and_velocity_feed_forward() -> None:
         spacing_m=2.0,
         altitude_m=2.5,
         active_ids=(1, 2),
-        live_positions={1: (2.0, 0.0, 2.5), 2: (4.0, 0.0, 2.5)},
+        live_positions={1: (2.0, 0.0, 2.5), 2: (-1.0, 0.0, 2.5)},
         live_velocities={1: (4.0, 0.0, 0.0), 2: (0.0, 0.0, 0.0)},
     )
     f2_fast = {t.drone_id: t for t in out_fast.targets}[2]

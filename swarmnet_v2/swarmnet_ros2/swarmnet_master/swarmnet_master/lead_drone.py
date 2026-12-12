@@ -33,8 +33,10 @@ class LeadDroneConfig:
     filter_alpha_vel: float = 0.30
     ff_deadband_mps: float = 0.08
     max_ff_speed_mps: float = 2.0
-    transit_clearance_m: float = 1.4
-    transit_altitude_lift_m: float = 1.0
+    transit_clearance_m: float = 1.6
+    transit_altitude_lift_m: float = 1.6
+    transit_climb_gate_m: float = 1.15
+    transit_stagger_m: float = 0.50
     transit_settle_xy_m: float = 0.55
 
     def __post_init__(self) -> None:
@@ -119,7 +121,7 @@ class LeadDroneController:
         # Preserve follower slot assignment across steady/moving lead frames unless lead/preset/health changes
         self._follower_slot_indices: dict[int, int] = {}
         self._assignment_sig: tuple | None = None
-        self._lifted_followers: set[int] = set()
+        self._lifted_followers: dict[int, tuple[float, float, float]] = {}
         self._role_epoch: int = 0
 
     def clear_lead(self) -> None:
@@ -382,8 +384,9 @@ class LeadDroneController:
                 self._follower_slot_indices = {did: idx for idx, did in enumerate(follower_ids)}
             self._assignment_sig = sig
 
-            # Check role-switch 2D chord conflicts against other vehicles; apply temporary +Z transit lift
+            # Check role-switch 2D chord conflicts against other vehicles; hold XY until climbed above transit_climb_gate_m
             self._lifted_followers.clear()
+            lift_rank = 0
             for did, slot_idx in self._follower_slot_indices.items():
                 cur = live_positions.get(did)
                 if cur is None:
@@ -395,11 +398,13 @@ class LeadDroneController:
                     if other_id == did:
                         continue
                     if (
-                        abs(cur[2] - other_pos[2]) < 0.8
+                        abs(cur[2] - other_pos[2]) < 1.0
                         and _segment_point_distance_2d(cur[0], cur[1], tgt_s.x, tgt_s.y, other_pos[0], other_pos[1])
                         < self.config.transit_clearance_m
                     ):
-                        self._lifted_followers.add(did)
+                        lift_m = self.config.transit_altitude_lift_m + lift_rank * self.config.transit_stagger_m
+                        self._lifted_followers[did] = (float(cur[0]), float(cur[1]), lift_m)
+                        lift_rank += 1
                         break
 
         ff_vx = self.filtered_vel[0] if self.state != LEAD_STATE_STALE else 0.0
@@ -427,24 +432,40 @@ class LeadDroneController:
             if slot_idx is None or slot_idx >= len(follower_slots_world):
                 continue
             slot = follower_slots_world[slot_idx]
+            x_cmd = slot.x
+            y_cmd = slot.y
             z_cmd = slot.z
+            d_ff_vx = ff_vx
+            d_ff_vy = ff_vy
+            d_ff_en = ff_enabled
             if did in self._lifted_followers:
+                hold_x, hold_y, lift_m = self._lifted_followers[did]
                 cur = live_positions.get(did)
-                if cur is None or hypot(slot.x - cur[0], slot.y - cur[1]) > self.config.transit_settle_xy_m:
-                    z_cmd += self.config.transit_altitude_lift_m
+                if cur is None:
+                    z_cmd = slot.z + lift_m
+                elif cur[2] < slot.z + self.config.transit_climb_gate_m and hypot(slot.x - cur[0], slot.y - cur[1]) > self.config.transit_settle_xy_m:
+                    # Phase 1: climb straight up above peer altitude before crossing horizontally
+                    x_cmd = hold_x
+                    y_cmd = hold_y
+                    z_cmd = slot.z + lift_m
+                    d_ff_vx, d_ff_vy, d_ff_en = 0.0, 0.0, False
+                elif hypot(slot.x - cur[0], slot.y - cur[1]) > self.config.transit_settle_xy_m:
+                    # Phase 2: translate horizontally while maintaining safe overhead clearance
+                    z_cmd = slot.z + lift_m
                 else:
-                    self._lifted_followers.discard(did)
+                    # Phase 3: above target slot; descend cleanly to formation altitude
+                    self._lifted_followers.pop(did, None)
             commands.append(
                 DroneCommandPose(
                     drone_id=did,
-                    x=slot.x,
-                    y=slot.y,
+                    x=x_cmd,
+                    y=y_cmd,
                     z=z_cmd,
                     yaw=slot.yaw,
-                    vx=ff_vx,
-                    vy=ff_vy,
+                    vx=d_ff_vx,
+                    vy=d_ff_vy,
                     vz=0.0,
-                    velocity_ff=ff_enabled,
+                    velocity_ff=d_ff_en,
                 )
             )
 
