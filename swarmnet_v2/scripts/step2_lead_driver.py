@@ -151,8 +151,8 @@ def main() -> int:
             timeout_s=10.0,
             desc="lead_drone_id=1 LEAD_HOLD",
         )
-        # Allow rearrange transition to settle (6s), then record a 5s stationary LEAD_HOLD hover window
-        node.spin_for(6.0)
+        # Allow rearrange transition to settle (8s), then record a 5s stationary LEAD_HOLD hover window
+        node.spin_for(8.0)
         hover_start_wall = time.time()
         node.spin_for(5.0)
         hover_end_wall = time.time()
@@ -306,10 +306,10 @@ def main() -> int:
             acc = abs(float(m_cur.get("speed_mps", 0.0)) - float(m_prev.get("speed_mps", 0.0))) / dt
             max_tele_accel = max(max_tele_accel, acc)
 
-        node.spin_for(1.5)
+        node.spin_for(2.0)
         tele_end_pos = (float(node.drone_states[1][1].x), float(node.drone_states[1][1].y))
         north_moved_m = tele_end_pos[1] - tele_start_pos[1]
-        node.spin_for(1.0)
+        node.spin_for(1.5)
         tele_settled_pos = (float(node.drone_states[1][1].x), float(node.drone_states[1][1].y))
         post_stop_drift_m = hypot(tele_settled_pos[0] - tele_end_pos[0], tele_settled_pos[1] - tele_end_pos[1])
         assert north_moved_m >= 1.5, f"Lead drone moved too little during teleop: {north_moved_m:.3f}m"

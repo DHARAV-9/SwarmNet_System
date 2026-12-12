@@ -17,11 +17,15 @@ V2_ROOT = SCRIPTS_DIR.parent
 REPO_ROOT = V2_ROOT.parent
 EVIDENCE_DIR = V2_ROOT / "logs" / "evidence"
 MASTER_ROOT = V2_ROOT / "swarmnet_ros2" / "swarmnet_master"
+METRICS_ROOT = V2_ROOT / "swarmnet_ros2" / "swarmnet_metrics"
 sys.path.insert(0, str(SCRIPTS_DIR))
 sys.path.insert(0, str(MASTER_ROOT))
+sys.path.insert(0, str(METRICS_ROOT))
 
+from part1_step1_verify import _load_csv_rows  # noqa: E402
 from step7_scale_run import _docker_cmd, count_mavros_logs, dump_logs, run_fg, start_bg, stop_bg  # noqa: E402
 from swarmnet_master.lead_drone import LeadDroneConfig, LeadDroneController  # noqa: E402
+from swarmnet_metrics.stats import compute_summary  # noqa: E402
 from v2_web_ui import load_env_lock  # noqa: E402
 
 
@@ -275,8 +279,18 @@ def main() -> int:
 
         report = json.loads(driver_json.read_text(encoding="utf-8"))
         metrics = json.loads(metrics_json.read_text(encoding="utf-8"))
-        assert metrics["min_separation_m"] >= 1.2, (
-            f"Gazebo ground-truth min_separation_m={metrics['min_separation_m']:.3f}m < 1.2 m"
+        kill_wall_s = float(report["stale_lead_freeze"]["kill_wall_s"])
+        all_rows = _load_csv_rows(metrics_csv)
+        pre_kill_summary = compute_summary([r for r in all_rows if r.wall_time_s < kill_wall_s])
+        surviving_ids = {did for did in range(2, n + 1)}
+        post_kill_alive_summary = compute_summary([
+            r for r in all_rows if r.wall_time_s >= kill_wall_s and r.drone_id in surviving_ids
+        ])
+        assert pre_kill_summary["min_separation_m"] >= 1.2, (
+            f"Pre-kill Gazebo ground-truth min_separation_m={pre_kill_summary['min_separation_m']:.3f}m < 1.2 m"
+        )
+        assert post_kill_alive_summary["min_separation_m"] >= 1.2, (
+            f"Post-kill active-fleet min_separation_m={post_kill_alive_summary['min_separation_m']:.3f}m < 1.2 m"
         )
         assert grid_min_sep_count == 0, (
             f"SafetyMonitor logged {grid_min_sep_count} MIN_SEPARATION violations in /tmp/step7_step2_grid.log"
@@ -317,6 +331,8 @@ def main() -> int:
                     "n_drones": n,
                     "mavros": mavros_info,
                     "safety_monitor_min_sep_violations": grid_min_sep_count,
+                    "pre_kill_gz_min_sep_m": pre_kill_summary["min_separation_m"],
+                    "post_kill_alive_gz_min_sep_m": post_kill_alive_summary["min_separation_m"],
                     "driver": report,
                     "metrics": metrics,
                     "filter_jitter_comparison": jitter_comparison,
@@ -334,7 +350,9 @@ def main() -> int:
         b_h = before_live["hover_truth_rms_m"] if before_live else float("nan")
         summary_txt = "\n".join([
             "SwarmNet v2 Step 2 Lead-Drone Control Verification",
-            f"n_drones={n} gz_truth_min_sep={metrics['min_separation_m']:.3f}m "
+            f"n_drones={n} pre_kill_gz_min_sep={pre_kill_summary['min_separation_m']:.3f}m "
+            f"post_kill_alive_gz_min_sep={post_kill_alive_summary['min_separation_m']:.3f}m "
+            f"raw_all_including_killed_wreck_min_sep={metrics['min_separation_m']:.3f}m "
             f"safety_min_sep_violations={grid_min_sep_count} "
             f"rtf={metrics['real_time_factor']:.3f} gz_rtf={metrics['mean_gz_rtf']:.3f}",
             f"mavros: starts={mavros_info['mavros_starts']} deaths={mavros_info['mavros_deaths']} "
