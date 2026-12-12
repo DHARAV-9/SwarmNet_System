@@ -34,6 +34,8 @@ mavlink stream -u "$gcs_local" -s LOCAL_POSITION_NED -r 20
 mavlink stream -u "$gcs_local" -s GLOBAL_POSITION_INT -r 10
 mavlink stream -u "$offboard_local" -s LOCAL_POSITION_NED -r 20
 mavlink stream -u "$offboard_local" -s BATTERY_STATUS -r 2
+mavlink stream -u "$offboard_local" -s GLOBAL_POSITION_INT -r 5
+mavlink stream -u "$offboard_local" -s HOME_POSITION -r 1
 uxrce_dds_client stop
 uxrce_dds_client start -t udp -h "$SWARM_ROS_IP" -p 8888 -n "drone_$vehicle_id"
 mavlink boot_complete
