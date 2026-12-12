@@ -8,7 +8,7 @@ from math import cos, isfinite, isnan, sin
 
 import rclpy
 from geometry_msgs.msg import PoseStamped, TwistStamped
-from mavros_msgs.msg import State
+from mavros_msgs.msg import PositionTarget, State
 from rcl_interfaces.msg import ParameterDescriptor
 from rclpy.clock import Clock, ClockType
 from rclpy.node import Node
@@ -63,6 +63,8 @@ class FollowerNode(Node):
         self._battery_frozen = False
         self._last_behavior_state = self.loiter.state
         self.desired: tuple[float, float, float, float] | None = None
+        self.desired_velocity: tuple[float, float, float] = (0.0, 0.0, 0.0)
+        self.desired_velocity_ff: bool = False
         formation_qos = QoSProfile(
             depth=1,
             durability=DurabilityPolicy.TRANSIENT_LOCAL,
@@ -94,8 +96,8 @@ class FollowerNode(Node):
         self.create_subscription(BatteryState, f"{namespace}/battery", self.on_battery, qos_profile_sensor_data)
         self.create_subscription(State, f"{namespace}/state", self.on_connection, qos_profile_sensor_data)
         self.setpoint_publisher = self.create_publisher(
-            PoseStamped,
-            f"{namespace}/setpoint_position/local",
+            PositionTarget,
+            f"{namespace}/setpoint_raw/local",
             10,
         )
         self.state_publisher = self.create_publisher(
@@ -142,8 +144,15 @@ class FollowerNode(Node):
         for target in message.targets:
             if target.drone_id == self.drone_id:
                 desired = float(target.x), float(target.y), float(target.z), float(target.yaw)
+                vel = float(target.vx), float(target.vy), float(target.vz)
                 if all(map(isfinite, desired)):
                     self.desired = desired
+                    if bool(target.velocity_ff) and all(map(isfinite, vel)):
+                        self.desired_velocity = vel
+                        self.desired_velocity_ff = True
+                    else:
+                        self.desired_velocity = (0.0, 0.0, 0.0)
+                        self.desired_velocity_ff = False
                     self.loiter.on_desired_received(desired, now_mono)
                 return
 
@@ -186,12 +195,34 @@ class FollowerNode(Node):
         if self.fault_injector.should_drop_offboard_tx(self.drone_id, now_mono):
             return
         x, y, z, yaw = step.target
-        message = PoseStamped()
+        lx, ly, lz = self.frame.world_to_local((x, y, z))
+        message = PositionTarget()
         message.header.stamp = self.get_clock().now().to_msg()
         message.header.frame_id = self.local_frame_id
-        message.pose.position.x, message.pose.position.y, message.pose.position.z = self.frame.world_to_local((x, y, z))
-        message.pose.orientation.z = sin(yaw / 2)
-        message.pose.orientation.w = cos(yaw / 2)
+        message.coordinate_frame = PositionTarget.FRAME_LOCAL_NED
+        message.position.x = lx
+        message.position.y = ly
+        message.position.z = lz
+        message.yaw = float(yaw)
+        base_mask = (
+            PositionTarget.IGNORE_AFX
+            | PositionTarget.IGNORE_AFY
+            | PositionTarget.IGNORE_AFZ
+            | PositionTarget.IGNORE_YAW_RATE
+        )
+        if step.state == "NORMAL" and self.desired_velocity_ff:
+            vx, vy, vz = self.desired_velocity
+            message.type_mask = base_mask
+            message.velocity.x = vx
+            message.velocity.y = vy
+            message.velocity.z = vz
+        else:
+            message.type_mask = (
+                base_mask
+                | PositionTarget.IGNORE_VX
+                | PositionTarget.IGNORE_VY
+                | PositionTarget.IGNORE_VZ
+            )
         self.setpoint_publisher.publish(message)
 
     def publish_state(self) -> None:

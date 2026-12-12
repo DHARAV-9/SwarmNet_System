@@ -202,18 +202,28 @@ class HealthMonitor:
             newly_recovered=tuple(newly_recovered),
         )
 
-    def first_stale_drone(self, now_mono: float, stale_timeout_s: float) -> tuple[int, str] | None:
-        """Return (drone_id, reason) for the first missing/unhealthy/stale vehicle under stale_timeout_s."""
+    def drone_stale_reason(self, drone_id: int, now_mono: float, stale_timeout_s: float) -> str | None:
+        """Return human-readable stale/unhealthy reason for one drone_id, or None if healthy."""
         if not isfinite(stale_timeout_s) or stale_timeout_s <= 0.0:
             raise ValueError("stale_timeout_s must be finite and positive")
-        for drone_id, rec in sorted(self._records.items()):
-            if rec.status == HEALTH_LOST:
-                return drone_id, f"drone {drone_id} status=LOST ({rec.last_reason})"
-            if rec.last_healthy_at is None:
-                return drone_id, f"drone {drone_id} never reported healthy telemetry"
-            age = now_mono - rec.last_healthy_at
-            if age >= stale_timeout_s:
-                return drone_id, f"drone {drone_id} telemetry stale ({age:.2f}s >= {stale_timeout_s:.2f}s)"
-            if not rec.last_msg_alive or not rec.last_msg_comms_healthy:
-                return drone_id, f"drone {drone_id} unhealthy ({rec.last_reason})"
+        rec = self._records.get(drone_id)
+        if rec is None:
+            return f"unknown drone {drone_id}"
+        if rec.status == HEALTH_LOST:
+            return f"drone {drone_id} status=LOST ({rec.last_reason})"
+        if rec.last_healthy_at is None:
+            return f"drone {drone_id} never reported healthy telemetry"
+        age = now_mono - rec.last_healthy_at
+        if age >= stale_timeout_s:
+            return f"drone {drone_id} telemetry stale ({age:.2f}s >= {stale_timeout_s:.2f}s)"
+        if not rec.last_msg_alive or not rec.last_msg_comms_healthy:
+            return f"drone {drone_id} unhealthy ({rec.last_reason})"
+        return None
+
+    def first_stale_drone(self, now_mono: float, stale_timeout_s: float) -> tuple[int, str] | None:
+        """Return (drone_id, reason) for the first missing/unhealthy/stale vehicle under stale_timeout_s."""
+        for drone_id in sorted(self._records):
+            reason = self.drone_stale_reason(drone_id, now_mono, stale_timeout_s)
+            if reason is not None:
+                return drone_id, reason
         return None

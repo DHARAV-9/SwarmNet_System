@@ -8,6 +8,7 @@ from math import isfinite
 from pathlib import Path
 import time
 
+from geometry_msgs.msg import Twist
 from mavros_msgs.msg import HomePosition
 from rcl_interfaces.msg import SetParametersResult
 import rclpy
@@ -29,11 +30,19 @@ from swarmnet_master.formation import (
     FormationSlot,
     FormationTarget,
     formation_type_code,
+    lead_follower_slots,
     normalize_preset,
     preset_slots,
 )
 from swarmnet_master.geo import WorldGeoReference
 from swarmnet_master.health_monitor import HealthMonitor, HealthSnapshot
+from swarmnet_master.lead_drone import (
+    DroneCommandPose,
+    LEAD_STATE_STALE,
+    LeadDroneConfig,
+    LeadDroneController,
+    LeadTickOutput,
+)
 from swarmnet_master.mission_guard import GeofenceConfig, check_geofence
 from swarmnet_master.routing import validate_fleet_size
 from swarmnet_master.safety import SafetyMonitor, SafetyTickReport
@@ -69,6 +78,10 @@ class MasterNode(Node):
         self.declare_parameter("geo_ref_drone_id", 1)
         self.declare_parameter("geo_ref_origin_world_enu", [0.0, 0.0, 0.0])
         self.declare_parameter("follower_params_file", "")
+        self.declare_parameter("lead_drone_id", 0)
+        self.declare_parameter("lead_deadman_timeout_s", 0.50)
+        self.declare_parameter("lead_filter_alpha_pos", 0.45)
+        self.declare_parameter("lead_filter_alpha_vel", 0.30)
         self.declare_parameter("mission_goal_x", 0.0)
         self.declare_parameter("mission_goal_y", 0.0)
         self.declare_parameter("mission_goal_seq", 0)
@@ -100,11 +113,23 @@ class MasterNode(Node):
             max_altitude_m=float(self.get_parameter("geofence_max_altitude_m").value),
         )
         self.mission_stale_timeout_s = float(self.get_parameter("mission_stale_timeout_s").value)
+        self.lead_drone = LeadDroneController(
+            LeadDroneConfig(
+                max_speed_mps=float(self.get_parameter("leader_max_speed_mps").value),
+                max_accel_mps2=float(self.get_parameter("leader_max_accel_mps2").value),
+                goal_tolerance_m=float(self.get_parameter("goal_tolerance_m").value),
+                deadman_timeout_s=float(self.get_parameter("lead_deadman_timeout_s").value),
+                geofence_radius_m=self.geofence.radius_m,
+                filter_alpha_pos=float(self.get_parameter("lead_filter_alpha_pos").value),
+                filter_alpha_vel=float(self.get_parameter("lead_filter_alpha_vel").value),
+            )
+        )
         self.geo_ref_drone_id = int(self.get_parameter("geo_ref_drone_id").value)
         self.geo_ref_origin_world_enu = self._load_geo_ref_origin()
         self.geo_ref: WorldGeoReference | None = None
 
         self._targets: tuple[FormationTarget, ...] = ()
+        self._lead_commands: tuple[DroneCommandPose, ...] = ()
         self._slot_indices: dict[int, int] = {}
         self._assigned_signature: tuple | None = None
         self._mission_assign_epoch: int = 0
@@ -114,8 +139,10 @@ class MasterNode(Node):
         self._last_health_signature: tuple | None = None
         self._last_safety_report = SafetyTickReport((), None, None, None, None)
         self._last_leader_step: LeaderStep | None = None
+        self._last_lead_tick: LeadTickOutput | None = None
         self._last_max_drone_error_m: float | None = None
         self._last_health_snapshot: HealthSnapshot | None = None
+        self._lead_reject_reason: str | None = None
         self._dirty = True
         self._recent_events: list[dict] = []
         self.fault_injector = FaultInjector()
@@ -146,6 +173,7 @@ class MasterNode(Node):
             qos_profile_sensor_data,
         )
         self.create_subscription(NavSatFix, "/swarm/goal", self._on_geo_goal, 10)
+        self.create_subscription(Twist, "/swarm/lead_teleop", self._on_lead_teleop, 10)
         self.create_subscription(Empty, "/swarm/goal/cancel", self._on_cancel_msg, 10)
         self.create_service(Trigger, "/swarm/cancel", self._on_cancel_srv)
         self.add_on_set_parameters_callback(self._on_parameters_set)
@@ -193,16 +221,18 @@ class MasterNode(Node):
 
     def _on_geo_goal(self, msg: NavSatFix) -> None:
         if self.geo_ref is None:
-            self.virtual_leader.reject_goal("PX4 HomePosition not received yet")
-            step = self.virtual_leader.step(dt_s=0.0, now_mono=time.monotonic(), max_drone_error_m=self._last_max_drone_error_m)
-            self._last_leader_step = step
-            self._publish_mission_status(step, time.time())
+            if self.lead_drone.lead_drone_id is not None:
+                self._lead_reject_reason = "PX4 HomePosition not received yet"
+            else:
+                self.virtual_leader.reject_goal("PX4 HomePosition not received yet")
+            self._emit_status_now()
             return
         if not (isfinite(msg.latitude) and isfinite(msg.longitude)):
-            self.virtual_leader.reject_goal("Non-finite /swarm/goal latitude/longitude")
-            step = self.virtual_leader.step(dt_s=0.0, now_mono=time.monotonic(), max_drone_error_m=self._last_max_drone_error_m)
-            self._last_leader_step = step
-            self._publish_mission_status(step, time.time())
+            if self.lead_drone.lead_drone_id is not None:
+                self._lead_reject_reason = "Non-finite /swarm/goal latitude/longitude"
+            else:
+                self.virtual_leader.reject_goal("Non-finite /swarm/goal latitude/longitude")
+            self._emit_status_now()
             return
         gx, gy, _ = self.geo_ref.latlon_to_world_enu(msg.latitude, msg.longitude, None)
         self.get_logger().info(
@@ -210,7 +240,36 @@ class MasterNode(Node):
         )
         self._start_world_goal(gx, gy)
 
+    def _on_lead_teleop(self, msg: Twist) -> None:
+        if self.lead_drone.lead_drone_id is None:
+            self.get_logger().warning("Ignoring /swarm/lead_teleop: no lead drone selected")
+            return
+        now_mono = time.monotonic()
+        stale_reason = self.health_monitor.drone_stale_reason(
+            self.lead_drone.lead_drone_id,
+            now_mono,
+            self.mission_stale_timeout_s,
+        )
+        if stale_reason is not None:
+            self.lead_drone.freeze_stale(stale_reason)
+            self._emit_status_now()
+            return
+        self._lead_reject_reason = None
+        ok, reason = self.lead_drone.set_teleop(
+            float(msg.linear.x),
+            float(msg.linear.y),
+            now_mono=now_mono,
+        )
+        if not ok:
+            self.get_logger().warning(f"LEAD_TELEOP_REJECTED {reason}")
+
     def _handle_cancel(self, reason: str) -> str:
+        if self.lead_drone.lead_drone_id is not None:
+            self._lead_reject_reason = None
+            self.lead_drone.cancel(reason)
+            self._emit_status_now()
+            self.get_logger().info(f"LEAD_DRONE_CANCEL state={self.lead_drone.state} reason={reason}")
+            return self.lead_drone.state
         self.virtual_leader.cancel(reason)
         step = self.virtual_leader.step(dt_s=0.0, now_mono=time.monotonic(), max_drone_error_m=self._last_max_drone_error_m)
         self._last_leader_step = step
@@ -270,14 +329,18 @@ class MasterNode(Node):
             "mission_goal_x": float(self.get_parameter("mission_goal_x").value),
             "mission_goal_y": float(self.get_parameter("mission_goal_y").value),
             "mission_goal_seq": int(self.get_parameter("mission_goal_seq").value),
+            "lead_drone_id": int(self.get_parameter("lead_drone_id").value),
         }
         formation_keys = {"formation_preset", "grid_width", "spacing_m", "altitude_m", "use_hungarian", "rebalance_on_loss"}
         formation_changed = False
+        lead_param_seen = False
         for p in params:
             if p.name in values:
                 values[p.name] = p.value
             if p.name in formation_keys:
                 formation_changed = True
+            if p.name == "lead_drone_id":
+                lead_param_seen = True
         try:
             normalize_preset(str(values["formation_preset"]))
             gw = int(values["grid_width"])
@@ -286,10 +349,20 @@ class MasterNode(Node):
             gx = float(values["mission_goal_x"])
             gy = float(values["mission_goal_y"])
             gseq = int(values["mission_goal_seq"])
+            new_lead_id = int(values["lead_drone_id"])
             if gw < 1 or not isfinite(sp) or sp <= 0 or not isfinite(alt) or alt <= 0:
                 raise ValueError("grid_width, spacing_m, and altitude_m must be finite and positive")
             if not (isfinite(gx) and isfinite(gy)):
                 raise ValueError("mission_goal_x and mission_goal_y must be finite")
+            if not (0 <= new_lead_id <= self.n_drones):
+                raise ValueError(f"lead_drone_id must be in [0, {self.n_drones}], got {new_lead_id}")
+            if lead_param_seen and new_lead_id > 0:
+                snap = self._last_health_snapshot or self.health_monitor.evaluate(time.monotonic(), time.time())
+                stale_reason = self.health_monitor.drone_stale_reason(
+                    new_lead_id, time.monotonic(), self.mission_stale_timeout_s
+                )
+                if stale_reason is not None or new_lead_id not in snap.healthy_positions:
+                    raise ValueError(f"Cannot select lead drone {new_lead_id}: {stale_reason or 'no healthy pose'}")
             self.safety_monitor.update_limits(
                 min_separation_m=float(values["min_separation_m"]),
                 max_speed_mps=float(values["max_speed_mps"]),
@@ -297,6 +370,8 @@ class MasterNode(Node):
         except (TypeError, ValueError) as exc:
             return SetParametersResult(successful=False, reason=str(exc))
 
+        if lead_param_seen:
+            self._apply_lead_selection(new_lead_id, float(values["altitude_m"]))
         if gseq != self._last_goal_seq:
             self._last_goal_seq = gseq
             self._start_world_goal(float(values["mission_goal_x"]), float(values["mission_goal_y"]))
@@ -304,31 +379,97 @@ class MasterNode(Node):
             self._dirty = True
         return SetParametersResult(successful=True)
 
+    def _apply_lead_selection(self, new_lead_id: int, altitude_m: float) -> None:
+        self._lead_reject_reason = None
+        if new_lead_id == 0:
+            if self.lead_drone.lead_drone_id is not None:
+                cx, cy = self.lead_drone.filtered_pos[0], self.lead_drone.filtered_pos[1]
+                self.lead_drone.clear_lead()
+                self._lead_commands = ()
+                self._last_lead_tick = None
+                self.virtual_leader.center_x = cx
+                self.virtual_leader.center_y = cy
+                self.virtual_leader.goal_xy = None
+                self.virtual_leader.speed_mps = 0.0
+                self.virtual_leader.state = "IDLE"
+                self.virtual_leader.reason = "returned to waypoint mission mode"
+                self._dirty = True
+                self._emit_status_now()
+                self.get_logger().info("LEAD_DRONE_CLEARED -> waypoint mode")
+            return
+
+        now_mono = time.monotonic()
+        snap = self._last_health_snapshot or self.health_monitor.evaluate(now_mono, time.time())
+        pos = snap.healthy_positions[new_lead_id]
+        vel = snap.healthy_velocities.get(new_lead_id, (0.0, 0.0, 0.0))
+        if self.virtual_leader.active:
+            self.virtual_leader.cancel("switched to lead-drone mode")
+        self.lead_drone.select_lead(new_lead_id, measured_pos=pos, measured_vel=vel, altitude_m=altitude_m)
+        self._dirty = True
+        self.get_logger().info(
+            f"LEAD_DRONE_SELECTED lead_drone_id={new_lead_id} at=({pos[0]:.2f}, {pos[1]:.2f}, {pos[2]:.2f})"
+        )
+        self._on_tick()
+
     def _start_world_goal(self, goal_x: float, goal_y: float) -> bool:
         now_mono = time.monotonic()
         preset, grid_width, spacing_m, altitude_m, _use_h, _reb = self._config()
-        slots = preset_slots(
-            preset,
-            self.n_drones,
-            spacing_m=spacing_m,
-            altitude_m=altitude_m,
-            grid_width=grid_width,
-            center_x=0.0,
-            center_y=0.0,
-        )
+        if self.lead_drone.lead_drone_id is not None:
+            lead_slot, follower_slots = lead_follower_slots(
+                preset,
+                self.n_drones - 1,
+                spacing_m=spacing_m,
+                altitude_m=altitude_m,
+                center_x=0.0,
+                center_y=0.0,
+            )
+            offsets = [(lead_slot.x, lead_slot.y), *((s.x, s.y) for s in follower_slots)]
+        else:
+            slots = preset_slots(
+                preset,
+                self.n_drones,
+                spacing_m=spacing_m,
+                altitude_m=altitude_m,
+                grid_width=grid_width,
+                center_x=0.0,
+                center_y=0.0,
+            )
+            offsets = [(s.x, s.y) for s in slots]
+
         fence_ok, fence_reason = check_geofence(
             (goal_x, goal_y),
-            [(s.x, s.y) for s in slots],
+            offsets,
             altitude_m,
             self.geofence,
         )
         if not fence_ok:
-            self.virtual_leader.reject_goal(fence_reason)
-            step = self.virtual_leader.step(dt_s=0.0, now_mono=now_mono, max_drone_error_m=self._last_max_drone_error_m)
-            self._last_leader_step = step
-            self._publish_mission_status(step, time.time())
+            if self.lead_drone.lead_drone_id is not None:
+                self._lead_reject_reason = fence_reason
+                self._emit_status_now()
+            else:
+                self.virtual_leader.reject_goal(fence_reason)
+                step = self.virtual_leader.step(dt_s=0.0, now_mono=now_mono, max_drone_error_m=self._last_max_drone_error_m)
+                self._last_leader_step = step
+                self._publish_mission_status(step, time.time())
             self.get_logger().warning(f"MISSION_REJECTED_GEOFENCE ({goal_x:.2f}, {goal_y:.2f}): {fence_reason}")
             return False
+
+        if self.lead_drone.lead_drone_id is not None:
+            lead_stale = self.health_monitor.drone_stale_reason(
+                self.lead_drone.lead_drone_id,
+                now_mono,
+                self.mission_stale_timeout_s,
+            )
+            if lead_stale is not None:
+                self.lead_drone.freeze_stale(lead_stale)
+                self._emit_status_now()
+                self.get_logger().warning(f"LEAD_BLOCKED_STALE {lead_stale}")
+                return False
+            self._lead_reject_reason = None
+            ok, reason = self.lead_drone.set_goal(goal_x, goal_y)
+            self._emit_status_now()
+            self.get_logger().info(f"LEAD_DRONE_GOAL ({goal_x:.2f}, {goal_y:.2f}) ok={ok} {reason}")
+            return ok
 
         stale = self.health_monitor.first_stale_drone(now_mono, self.mission_stale_timeout_s)
         if stale is not None:
@@ -414,6 +555,41 @@ class MasterNode(Node):
 
         max_err = self._max_tracking_error_m(snapshot.healthy_positions)
         self._last_max_drone_error_m = max_err
+
+        if self.lead_drone.lead_drone_id is not None:
+            preset, _gw, spacing_m, altitude_m, use_hungarian, rebalance_on_loss = self._config()
+            lead_id = self.lead_drone.lead_drone_id
+            stale_reason = self.health_monitor.drone_stale_reason(lead_id, now_mono, self.mission_stale_timeout_s)
+            if stale_reason is not None and self.lead_drone.state != LEAD_STATE_STALE:
+                self.lead_drone.freeze_stale(stale_reason)
+                self.get_logger().warning(f"LEAD_DRONE_STALE_FROZEN {stale_reason}")
+            if rebalance_on_loss:
+                active_ids = tuple(sorted(set(snapshot.active_for_assignment_ids) | {lead_id}))
+            else:
+                active_ids = tuple(range(1, self.n_drones + 1))
+
+            lead_out = self.lead_drone.step(
+                dt_s=dt_s,
+                now_mono=now_mono,
+                preset=preset,
+                spacing_m=spacing_m,
+                altitude_m=altitude_m,
+                active_ids=active_ids,
+                live_positions=snapshot.healthy_positions,
+                live_velocities=snapshot.healthy_velocities,
+                use_hungarian=use_hungarian,
+            )
+            self._last_lead_tick = lead_out
+            self._lead_commands = lead_out.targets
+            self._targets = tuple(
+                FormationTarget(drone_id=c.drone_id, x=c.x, y=c.y, z=c.z, yaw=c.yaw)
+                for c in lead_out.targets
+            )
+            self._publish_formation(preset)
+            if lead_out.changed_state or self.lead_drone.state != LEAD_STATE_STALE:
+                self._publish_mission_status(self._last_leader_step, now_wall)
+            return
+
         was_active = self.virtual_leader.active
         if was_active:
             stale = self.health_monitor.first_stale_drone(now_mono, self.mission_stale_timeout_s)
@@ -431,6 +607,7 @@ class MasterNode(Node):
         elif was_active:
             self._publish_mission_status(leader_step, now_wall)
 
+        self._lead_commands = ()
         self._recompute_and_publish(snapshot, leader_step)
 
     def _recompute_and_publish(self, snapshot: HealthSnapshot, leader_step: LeaderStep) -> None:
@@ -542,11 +719,41 @@ class MasterNode(Node):
         self._publish_formation(preset)
         self._publish_health(snapshot, now_wall)
         self._publish_safety(self._last_safety_report, now_wall)
-        if self._last_leader_step is not None:
+        if self._last_leader_step is not None or self._last_lead_tick is not None:
             self._publish_mission_status(self._last_leader_step, now_wall)
         self.fault_stats_publisher.publish(String(data=json.dumps(self.fault_injector.stats_dict())))
 
-    def _publish_mission_status(self, step: LeaderStep, now_wall: float) -> None:
+    def _emit_status_now(self) -> None:
+        self._publish_mission_status(self._last_leader_step, time.time())
+
+    def _publish_mission_status(self, step: LeaderStep | None, now_wall: float) -> None:
+        in_lead_mode = self.lead_drone.lead_drone_id is not None
+        lt = self._last_lead_tick
+        if in_lead_mode:
+            active_state = (
+                "REJECTED_GEOFENCE"
+                if self._lead_reject_reason is not None and self.lead_drone.state != LEAD_STATE_STALE
+                else self.lead_drone.state
+            )
+            active_reason = self._lead_reject_reason or self.lead_drone.reason
+            center_xy = (self.lead_drone.filtered_pos[0], self.lead_drone.filtered_pos[1])
+            goal_xy = self.lead_drone.goal_xy
+            speed_mps = lt.speed_mps if lt is not None else 0.0
+            dist_rem = lt.dist_remaining_m if lt is not None else 0.0
+            speed_scale = 1.0
+            pause_elapsed = 0.0
+        else:
+            if step is None:
+                return
+            active_state = step.state
+            active_reason = step.reason
+            center_xy = step.center_xy
+            goal_xy = step.goal_xy
+            speed_mps = step.speed_mps
+            dist_rem = step.dist_remaining_m
+            speed_scale = step.speed_scale
+            pause_elapsed = step.error_pause_elapsed_s
+
         center_latlon = None
         goal_latlon = None
         world_origin_dict = None
@@ -557,10 +764,10 @@ class MasterNode(Node):
                 "lon0_deg": self.geo_ref.lon0_deg,
                 "alt0_m": self.geo_ref.alt0_m,
             }
-            clat, clon, _ = self.geo_ref.world_enu_to_latlon(step.center_xy[0], step.center_xy[1], 0.0)
+            clat, clon, _ = self.geo_ref.world_enu_to_latlon(center_xy[0], center_xy[1], 0.0)
             center_latlon = [clat, clon]
-            if step.goal_xy is not None:
-                glat, glon, _ = self.geo_ref.world_enu_to_latlon(step.goal_xy[0], step.goal_xy[1], 0.0)
+            if goal_xy is not None:
+                glat, glon, _ = self.geo_ref.world_enu_to_latlon(goal_xy[0], goal_xy[1], 0.0)
                 goal_latlon = [glat, glon]
             if self._last_health_snapshot is not None:
                 for did, pos in sorted(self._last_health_snapshot.healthy_positions.items()):
@@ -569,21 +776,27 @@ class MasterNode(Node):
 
         payload = {
             "wall_time_s": now_wall,
-            "state": step.state,
-            "reason": step.reason,
-            "center_world_enu": [round(step.center_xy[0], 4), round(step.center_xy[1], 4)],
-            "goal_world_enu": [round(step.goal_xy[0], 4), round(step.goal_xy[1], 4)] if step.goal_xy else None,
+            "control_mode": "lead_drone" if in_lead_mode else "waypoint",
+            "lead_drone_id": self.lead_drone.lead_drone_id,
+            "lead_drone_state": self.lead_drone.state if in_lead_mode else None,
+            "lead_commanded_enu": [round(self.lead_drone.cmd_x, 4), round(self.lead_drone.cmd_y, 4)] if in_lead_mode else None,
+            "lead_filtered_pos": [round(v, 4) for v in self.lead_drone.filtered_pos] if in_lead_mode else None,
+            "lead_filtered_vel": [round(v, 4) for v in self.lead_drone.filtered_vel] if in_lead_mode else None,
+            "state": active_state,
+            "reason": active_reason,
+            "center_world_enu": [round(center_xy[0], 4), round(center_xy[1], 4)],
+            "goal_world_enu": [round(goal_xy[0], 4), round(goal_xy[1], 4)] if goal_xy else None,
             "center_latlon": center_latlon,
             "goal_latlon": goal_latlon,
             "world_geo_origin": world_origin_dict,
             "drone_latlons": drone_latlons,
             "geofence_radius_m": self.geofence.radius_m,
             "stale_timeout_s": self.mission_stale_timeout_s,
-            "speed_mps": round(step.speed_mps, 4),
-            "dist_remaining_m": round(step.dist_remaining_m, 4),
-            "speed_scale": round(step.speed_scale, 4),
+            "speed_mps": round(speed_mps, 4),
+            "dist_remaining_m": round(dist_rem, 4),
+            "speed_scale": round(speed_scale, 4),
             "max_drone_error_m": round(self._last_max_drone_error_m, 4) if self._last_max_drone_error_m is not None else None,
-            "error_pause_elapsed_s": round(step.error_pause_elapsed_s, 3),
+            "error_pause_elapsed_s": round(pause_elapsed, 3),
         }
         self.mission_status_publisher.publish(String(data=json.dumps(payload)))
 
@@ -606,16 +819,32 @@ class MasterNode(Node):
     def _publish_formation(self, preset: str) -> None:
         message = DesiredFormation()
         message.formation_type = formation_type_code(preset)
-        message.targets = [
-            DesiredDronePose(
-                drone_id=target.drone_id,
-                x=target.x,
-                y=target.y,
-                z=target.z,
-                yaw=target.yaw,
-            )
-            for target in self._targets
-        ]
+        if self._lead_commands:
+            message.targets = [
+                DesiredDronePose(
+                    drone_id=c.drone_id,
+                    x=c.x,
+                    y=c.y,
+                    z=c.z,
+                    yaw=c.yaw,
+                    vx=c.vx,
+                    vy=c.vy,
+                    vz=c.vz,
+                    velocity_ff=c.velocity_ff,
+                )
+                for c in self._lead_commands
+            ]
+        else:
+            message.targets = [
+                DesiredDronePose(
+                    drone_id=target.drone_id,
+                    x=target.x,
+                    y=target.y,
+                    z=target.z,
+                    yaw=target.yaw,
+                )
+                for target in self._targets
+            ]
         self.publisher.publish(message)
 
 

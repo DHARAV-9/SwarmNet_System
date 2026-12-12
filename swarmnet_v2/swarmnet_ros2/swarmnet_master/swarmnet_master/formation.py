@@ -138,6 +138,80 @@ def preset_slots(
     return slots
 
 
+def lead_follower_slots(
+    preset: str,
+    n_followers: int,
+    *,
+    spacing_m: float = DEFAULT_SPACING_M,
+    altitude_m: float = DEFAULT_ALTITUDE_M,
+    center_x: float = 0.0,
+    center_y: float = 0.0,
+) -> tuple[FormationSlot, list[FormationSlot]]:
+    """Reserve (center_x, center_y) for the lead drone and generate n_followers slots around it.
+
+    Every slot is guaranteed >= spacing_m from the center and from every other follower slot
+    (matching the preset's geometry around the lead drone).
+    """
+    normalized = normalize_preset(preset)
+    if n_followers < 0:
+        raise ValueError(f"n_followers must be non-negative, got {n_followers!r}")
+    if not isfinite(spacing_m) or spacing_m <= 0:
+        raise ValueError("spacing must be positive")
+    if not isfinite(altitude_m) or altitude_m <= 0:
+        raise ValueError("hover altitude must be finite and positive")
+    if not isfinite(center_x) or not isfinite(center_y):
+        raise ValueError("formation center coordinates must be finite")
+
+    cx, cy = float(center_x), float(center_y)
+    lead_slot = FormationSlot(x=cx, y=cy, z=altitude_m)
+    if n_followers == 0:
+        return lead_slot, []
+
+    if normalized == "grid":
+        lattice: list[tuple[int, int]] = []
+        ring = 1
+        while len(lattice) < n_followers:
+            candidates = [
+                (ix, iy)
+                for ix in range(-ring, ring + 1)
+                for iy in range(-ring, ring + 1)
+                if max(abs(ix), abs(iy)) == ring
+            ]
+            candidates.sort(key=lambda xy: (xy[0] * xy[0] + xy[1] * xy[1], abs(xy[1]), xy[0], xy[1]))
+            lattice.extend(candidates)
+            ring += 1
+        slots = [
+            FormationSlot(x=cx + ix * spacing_m, y=cy + iy * spacing_m, z=altitude_m)
+            for ix, iy in lattice[:n_followers]
+        ]
+        return lead_slot, slots
+
+    if normalized == "line":
+        slots = []
+        for idx in range(n_followers):
+            rank = (idx // 2) + 1
+            side = 1.0 if idx % 2 == 0 else -1.0
+            slots.append(FormationSlot(x=cx + side * rank * spacing_m, y=cy, z=altitude_m))
+        return lead_slot, slots
+
+    if normalized == "v":
+        step = spacing_m / sqrt(2.0)
+        slots = []
+        for idx in range(n_followers):
+            arm_rank = (idx // 2) + 1
+            side = -1.0 if idx % 2 == 0 else 1.0
+            slots.append(FormationSlot(x=cx + side * arm_rank * step, y=cy - arm_rank * step, z=altitude_m))
+        return lead_slot, slots
+
+    # circle: place followers evenly on ring >= spacing_m around lead drone
+    radius = spacing_m if n_followers == 1 else max(spacing_m, spacing_m / (2.0 * math.sin(pi / n_followers)))
+    slots = []
+    for idx in range(n_followers):
+        theta = (pi / 2.0) - (2.0 * pi * idx) / n_followers
+        slots.append(FormationSlot(x=cx + radius * cos(theta), y=cy + radius * sin(theta), z=altitude_m))
+    return lead_slot, slots
+
+
 def formation_targets(
     preset: str,
     n_drones: int,

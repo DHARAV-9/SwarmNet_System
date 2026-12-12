@@ -15,7 +15,7 @@ import time
 
 import rclpy
 from geometry_msgs.msg import PoseStamped
-from mavros_msgs.msg import State
+from mavros_msgs.msg import PositionTarget, State
 from mavros_msgs.srv import CommandBool, SetMode
 from rclpy.node import Node
 from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy, qos_profile_sensor_data
@@ -247,6 +247,12 @@ class FleetCommanderNode(Node):
                 partial(self._on_setpoint, vehicle),
                 10,
             )
+            self.create_subscription(
+                PositionTarget,
+                f"{prefix}/setpoint_raw/local",
+                partial(self._on_setpoint_raw, vehicle),
+                10,
+            )
             self.mode_clients[drone_id] = self.create_client(SetMode, f"{prefix}/set_mode")
             self.arm_clients[drone_id] = self.create_client(CommandBool, f"{prefix}/cmd/arming")
 
@@ -281,6 +287,11 @@ class FleetCommanderNode(Node):
 
     def _on_setpoint(self, vehicle: FleetVehicle, msg: PoseStamped) -> None:
         pt = (float(msg.pose.position.x), float(msg.pose.position.y), float(msg.pose.position.z))
+        if all(map(isfinite, pt)):
+            vehicle.observed_setpoint = pt
+
+    def _on_setpoint_raw(self, vehicle: FleetVehicle, msg: PositionTarget) -> None:
+        pt = (float(msg.position.x), float(msg.position.y), float(msg.position.z))
         if all(map(isfinite, pt)):
             vehicle.observed_setpoint = pt
 
