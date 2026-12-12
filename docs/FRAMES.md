@@ -35,4 +35,12 @@ and
    - `latlon_to_world_enu(lat, lon, alt)` converts geodetic to ECEF and projects into the world ENU frame at `(lat0_deg, lon0_deg, alt0_m)`.
 
 ## 3. Gazebo World Bounds & SITL Verification
-- Pending live Step 1 verification run from `clean_sim.sh` (filled below after run).
+Verified live from `clean_sim.sh` (`N=2` PX4 SITL, MAVROS2, Gazebo Harmonic `default.sdf`, evidence in [step1_frames_verify.json](file:///Users/dharavbhatt/swaram_net/swarmnet_v2/logs/evidence/step1_frames_verify.json) and [step1_frames_verify.txt](file:///Users/dharavbhatt/swaram_net/swarmnet_v2/logs/evidence/step1_frames_verify.txt)):
+
+- **Gazebo World Extent:** Collision `<plane>` (`normal 0 0 1`) + visual ground plane `500.0 m × 500.0 m` (`half_extent_m = 250.0 m`), exceeding the `150.0 m` mission geofence radius.
+- **Solved World Origin (`from_px4_home` via Drone 1):**
+  `lat0 = 47.39797121 deg`, `lon0 = 8.54616374 deg`, `alt0 = 47.4869 m` (matching `default.sdf` `spherical_coordinates` `[47.39797106, 8.54616374, 0.0]` horizontally within `~1.7 cm`; PX4 `HomePosition.geo.altitude` and MAVROS `NavSatFix.altitude` both use WGS-84 ellipsoid height with `0.012–0.027 m` agreement).
+- **Measured Errors (target `< 0.5 m`):**
+  - Known world point `(50.0, -35.0, 12.5)` through `World ENU -> Lat/Lon -> Local ENU -> PX4 NED -> back`: **`3.42e-10 m`**.
+  - Live Vehicle 1 `NavSatFix` vs Gazebo GT horizontal error: **`0.0164 m`**; local ENU round-trip vs GT: **`0.0198 m`**.
+  - Live Vehicle 2 `NavSatFix` vs Gazebo GT horizontal error: **`0.0489 m`**; local ENU round-trip vs GT: **`0.0114 m`**.
