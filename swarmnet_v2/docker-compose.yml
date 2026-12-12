@@ -49,6 +49,8 @@ services:
       - ./config:/ros2_ws/src/swarmnet/config:ro
       - ./scripts:/swarmnet/scripts:ro
       - ./logs/evidence:/evidence
+    ports:
+      - "127.0.0.1:${MAP_UI_PORT:-8080}:8080"
     networks:
       - swarm_net
     command: ["sleep", "infinity"]

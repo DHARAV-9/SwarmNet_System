@@ -16,5 +16,10 @@ setup(
     ],
     install_requires=["setuptools"],
     zip_safe=True,
-    entry_points={"console_scripts": ["master_node = swarmnet_master.master_node:main"]},
+    entry_points={
+        "console_scripts": [
+            "master_node = swarmnet_master.master_node:main",
+            "map_ui_node = swarmnet_master.map_ui_node:main",
+        ]
+    },
 )

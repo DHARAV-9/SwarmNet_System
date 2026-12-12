@@ -1,0 +1,156 @@
+"""Unit and HTTP route tests for the ROS2 container Leaflet Map UI node."""
+
+from __future__ import annotations
+
+import io
+import json
+from pathlib import Path
+import py_compile
+import sys
+
+import pytest
+
+
+MASTER_ROOT = Path(__file__).resolve().parent.parent / "swarmnet_ros2" / "swarmnet_master"
+if str(MASTER_ROOT) not in sys.path:
+    sys.path.insert(0, str(MASTER_ROOT))
+
+from swarmnet_master.geo import WorldGeoReference  # noqa: E402
+from swarmnet_master.map_ui_node import (  # noqa: E402
+    MapUIState,
+    make_map_http_server,
+    validate_goal_payload,
+)
+
+
+class _KeepOpenBytesIO(io.BytesIO):
+    def close(self) -> None:
+        self.flush()
+
+
+class _FakeSocket:
+    def __init__(self, raw_request: bytes) -> None:
+        self._in = io.BytesIO(raw_request)
+        self.out = _KeepOpenBytesIO()
+
+    def makefile(self, mode: str, *_args: object, **_kwargs: object) -> io.BytesIO:
+        return self._in if "r" in mode else self.out
+
+    def sendall(self, data: bytes) -> None:
+        self.out.write(data)
+
+    def close(self) -> None:
+        return
+
+
+def _dispatch(handler_cls: type, raw: bytes) -> tuple[int, bytes]:
+    sock = _FakeSocket(raw)
+    handler_cls(sock, ("127.0.0.1", 12345), None)
+    head, _, body = sock.out.getvalue().partition(b"\r\n\r\n")
+    code = int(head.split(b"\r\n", 1)[0].decode("ascii").split(" ", 2)[1])
+    return code, body
+
+
+def _post_bytes(path: str, payload: dict) -> bytes:
+    body = json.dumps(payload).encode("utf-8")
+    return (
+        f"POST {path} HTTP/1.1\r\nHost: localhost\r\n"
+        f"Content-Type: application/json\r\nContent-Length: {len(body)}\r\n"
+        f"Connection: close\r\n\r\n"
+    ).encode("ascii") + body
+
+
+class _FakeBackend:
+    def __init__(self) -> None:
+        self.goals: list[tuple[float, float]] = []
+        self.cancelled = False
+        self.params: list[dict] = []
+
+    def get_state(self) -> dict:
+        return {"n_drones": 5, "mission": {"state": "IDLE"}, "drones": {}}
+
+    def send_goal(self, lat_deg: float, lon_deg: float) -> dict:
+        self.goals.append((lat_deg, lon_deg))
+        return {"ok": True, "lat": lat_deg, "lon": lon_deg}
+
+    def cancel_mission(self) -> dict:
+        self.cancelled = True
+        return {"ok": True, "message": "leader state=CANCELLED"}
+
+    def set_params(self, params: dict) -> dict:
+        if params.get("formation_preset") == "bad":
+            raise ValueError("Unsupported formation_preset")
+        self.params.append(params)
+        return {"ok": True}
+
+
+def test_map_ui_node_compiles_cleanly() -> None:
+    """Verify map_ui_node.py compiles cleanly with Python syntax check."""
+    py_compile.compile(str(MASTER_ROOT / "swarmnet_master" / "map_ui_node.py"), doraise=True)
+
+
+def test_map_ui_state_projects_drones_to_latlon_and_error() -> None:
+    """MapUIState computes accurate drone GPS coordinates and error from ENU telemetry."""
+    ref = WorldGeoReference(47.397971, 8.546164, 47.45)
+    store = MapUIState(2)
+    store.update_mission_status({
+        "state": "MOVING",
+        "world_geo_origin": {"lat0_deg": ref.lat0_deg, "lon0_deg": ref.lon0_deg, "alt0_m": ref.alt0_m},
+    })
+    store.update_formation("circle", {1: [20.0, 0.0, 2.5, 0.0]})
+    store.update_drone_state(1, {"x": 20.0, "y": 0.0, "z": 2.5, "alive": True, "comms_healthy": True})
+    store.update_mavros_state(1, {"connected": True, "armed": True, "mode": "OFFBOARD"})
+
+    snap = store.snapshot()
+    d1 = snap["drones"]["1"]
+    assert snap["formation_preset"] == "circle"
+    assert d1["error_m"] == 0.0
+    assert d1["latlon"][0] == pytest.approx(ref.world_enu_to_latlon(20.0, 0.0, 2.5)[0], abs=1e-7)
+    assert d1["latlon"][1] == pytest.approx(ref.world_enu_to_latlon(20.0, 0.0, 2.5)[1], abs=1e-7)
+
+
+def test_validate_goal_payload_bounds() -> None:
+    """Reject missing or out-of-range lat/lon values cleanly."""
+    assert validate_goal_payload({"lat": 47.39, "lon": 8.54}) == (47.39, 8.54)
+    for bad in ({}, {"lat": 91.0, "lon": 8.0}, {"lat": 47.0, "lon": -181.0}, {"lat": float("nan"), "lon": 8.0}):
+        with pytest.raises(ValueError):
+            validate_goal_payload(bad)
+
+
+def test_map_http_handler_routes_and_zero_bind() -> None:
+    """Verify /, /api/state, /api/goal, /api/cancel, /api/params and 0.0.0.0 bind."""
+    fake = _FakeBackend()
+    server = make_map_http_server("0.0.0.0", 0, fake)
+    handler_cls = server.RequestHandlerClass
+    try:
+        assert server.server_address[0] == "0.0.0.0"
+
+        code, body_html = _dispatch(handler_cls, b"GET / HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n")
+        html = body_html.decode("utf-8")
+        assert code == 200
+        assert "Leaflet" in html
+        assert "L.map" in html
+
+        code, body_state = _dispatch(handler_cls, b"GET /api/state HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n")
+        assert code == 200
+        assert json.loads(body_state)["n_drones"] == 5
+
+        code, _ = _dispatch(handler_cls, _post_bytes("/api/goal", {"lat": 47.398, "lon": 8.546}))
+        assert code == 200
+        assert fake.goals == [(47.398, 8.546)]
+
+        code, _ = _dispatch(handler_cls, _post_bytes("/api/goal", {"lat": 200.0, "lon": 8.546}))
+        assert code == 400
+
+        code, _ = _dispatch(handler_cls, _post_bytes("/api/cancel", {}))
+        assert code == 200
+        assert fake.cancelled is True
+
+        code, _ = _dispatch(handler_cls, _post_bytes("/api/params", {"formation_preset": "v"}))
+        assert code == 200
+        assert fake.params == [{"formation_preset": "v"}]
+
+        code, _ = _dispatch(handler_cls, _post_bytes("/api/params", {"formation_preset": "bad"}))
+        assert code == 400
+    finally:
+        server.server_close()

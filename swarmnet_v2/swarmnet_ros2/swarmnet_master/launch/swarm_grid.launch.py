@@ -2,6 +2,7 @@
 
 from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument, OpaqueFunction
+from launch.conditions import IfCondition
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
 from launch_ros.parameter_descriptions import ParameterValue
@@ -68,6 +69,9 @@ def generate_launch_description() -> LaunchDescription:
             DeclareLaunchArgument("restore_hold_s", default_value="0.5"),
             DeclareLaunchArgument("descent_rate_mps", default_value="0.75"),
             DeclareLaunchArgument("follower_params_file", default_value=""),
+            DeclareLaunchArgument("enable_map_ui", default_value="true"),
+            DeclareLaunchArgument("map_ui_host", default_value="0.0.0.0"),
+            DeclareLaunchArgument("map_ui_port", default_value="8080"),
         Node(
             package="swarmnet_master",
             executable="master_node",
@@ -94,6 +98,18 @@ def generate_launch_description() -> LaunchDescription:
                     "geo_ref_drone_id": ParameterValue(LaunchConfiguration("geo_ref_drone_id"), value_type=int),
                     "follower_params_file": ParameterValue(LaunchConfiguration("follower_params_file"), value_type=str),
                 }],
+            output="screen",
+        ),
+        Node(
+            package="swarmnet_master",
+            executable="map_ui_node",
+            name="map_ui",
+            condition=IfCondition(LaunchConfiguration("enable_map_ui")),
+            parameters=[{
+                "n_drones": ParameterValue(n_drones, value_type=int),
+                "bind_host": ParameterValue(LaunchConfiguration("map_ui_host"), value_type=str),
+                "port": ParameterValue(LaunchConfiguration("map_ui_port"), value_type=int),
+            }],
             output="screen",
         ),
             OpaqueFunction(function=_followers),

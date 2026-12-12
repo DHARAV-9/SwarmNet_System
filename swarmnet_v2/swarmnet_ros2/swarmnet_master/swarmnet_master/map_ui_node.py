@@ -1,0 +1,870 @@
+#!/usr/bin/env python3
+"""Leaflet Map UI HTTP server running inside ros2_nodes container."""
+
+from __future__ import annotations
+
+from http import HTTPStatus
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import json
+import math
+from math import isfinite
+import queue
+import threading
+import time
+from typing import Any, Protocol
+
+from swarmnet_master.geo import WorldGeoReference
+
+DEFAULT_PORT = 8080
+DEFAULT_HOST = "0.0.0.0"
+PRESET_NAMES = {0: "grid", 1: "v", 2: "circle", 3: "line"}
+
+
+class MapBackendProtocol(Protocol):
+    """Interface exposed by MapUIBackend/MapUINode to HTTP handlers."""
+
+    def get_state(self) -> dict[str, Any]: ...
+    def send_goal(self, lat_deg: float, lon_deg: float) -> dict[str, Any]: ...
+    def cancel_mission(self) -> dict[str, Any]: ...
+    def set_params(self, params: dict[str, Any]) -> dict[str, Any]: ...
+
+
+class MapUIState:
+    """Thread-safe telemetry aggregator for the Leaflet Map UI."""
+
+    def __init__(self, n_drones: int) -> None:
+        self.n_drones = n_drones
+        self._lock = threading.Lock()
+        self.mission_status: dict[str, Any] = {
+            "state": "IDLE",
+            "reason": "waiting for /swarm/mission_status",
+            "center_world_enu": [0.0, 0.0],
+            "goal_world_enu": None,
+            "center_latlon": None,
+            "goal_latlon": None,
+            "world_geo_origin": None,
+            "geofence_radius_m": 150.0,
+            "speed_mps": 0.0,
+            "dist_remaining_m": 0.0,
+            "max_drone_error_m": None,
+            "error_pause_elapsed_s": 0.0,
+        }
+        self.health_payload: dict[str, Any] | None = None
+        self.safety_payload: dict[str, Any] | None = None
+        self.formation_preset: str = "grid"
+        self.targets: dict[int, list[float]] = {}
+        self.drone_states: dict[int, dict[str, Any]] = {}
+        self.mavros_states: dict[int, dict[str, Any]] = {}
+
+    def update_mission_status(self, payload: dict[str, Any]) -> None:
+        with self._lock:
+            self.mission_status = payload
+
+    def update_health(self, payload: dict[str, Any]) -> None:
+        with self._lock:
+            self.health_payload = payload
+
+    def update_safety(self, payload: dict[str, Any]) -> None:
+        with self._lock:
+            self.safety_payload = payload
+
+    def update_formation(self, preset: str, targets: dict[int, list[float]]) -> None:
+        with self._lock:
+            self.formation_preset = preset
+            self.targets = targets
+
+    def update_drone_state(self, drone_id: int, state: dict[str, Any]) -> None:
+        with self._lock:
+            self.drone_states[drone_id] = state
+
+    def update_mavros_state(self, drone_id: int, state: dict[str, Any]) -> None:
+        with self._lock:
+            self.mavros_states[drone_id] = state
+
+    def snapshot(self) -> dict[str, Any]:
+        with self._lock:
+            ms = dict(self.mission_status)
+            origin = ms.get("world_geo_origin")
+            geo_ref = (
+                WorldGeoReference(origin["lat0_deg"], origin["lon0_deg"], origin["alt0_m"])
+                if isinstance(origin, dict)
+                else None
+            )
+            health_states = (self.health_payload or {}).get("states") or {}
+            drones: dict[str, dict[str, Any]] = {}
+            for did in range(1, self.n_drones + 1):
+                ds = dict(self.drone_states.get(did, {}))
+                mv = dict(self.mavros_states.get(did, {}))
+                tgt = self.targets.get(did)
+                latlon = None
+                if geo_ref is not None and ds.get("x") is not None and ds.get("y") is not None:
+                    z = float(ds.get("z") or 0.0)
+                    lat, lon, alt = geo_ref.world_enu_to_latlon(float(ds["x"]), float(ds["y"]), z)
+                    latlon = [lat, lon, round(alt, 2)]
+                err = None
+                if tgt and ds.get("x") is not None and ds.get("y") is not None and ds.get("z") is not None:
+                    err = round(
+                        math.dist((float(ds["x"]), float(ds["y"]), float(ds["z"])), (tgt[0], tgt[1], tgt[2])),
+                        4,
+                    )
+                drones[str(did)] = {
+                    "drone_id": did,
+                    "state": ds,
+                    "mavros": mv,
+                    "latlon": latlon,
+                    "target_enu": tgt,
+                    "error_m": err,
+                    "health_status": health_states.get(str(did), "UNKNOWN"),
+                }
+
+            return {
+                "wall_time_s": time.time(),
+                "n_drones": self.n_drones,
+                "formation_preset": self.formation_preset,
+                "mission": ms,
+                "health": self.health_payload,
+                "safety": self.safety_payload,
+                "drones": drones,
+            }
+
+
+def validate_goal_payload(payload: dict[str, Any]) -> tuple[float, float]:
+    """Validate incoming lat/lon goal JSON coordinates."""
+    if "lat" not in payload or "lon" not in payload:
+        raise ValueError("lat and lon are required")
+    lat = float(payload["lat"])
+    lon = float(payload["lon"])
+    if not (isfinite(lat) and -90.0 <= lat <= 90.0):
+        raise ValueError(f"lat out of bounds [-90, 90]: {payload['lat']!r}")
+    if not (isfinite(lon) and -180.0 <= lon <= 180.0):
+        raise ValueError(f"lon out of bounds [-180, 180]: {payload['lon']!r}")
+    return lat, lon
+
+
+class MapHTTPHandler(BaseHTTPRequestHandler):
+    """HTTP server handler serving Leaflet HTML and mission control JSON APIs."""
+
+    backend: MapBackendProtocol
+
+    def log_message(self, format: str, *args: Any) -> None:
+        return
+
+    def _send_json(self, code: int, payload: dict[str, Any]) -> None:
+        body = json.dumps(payload).encode("utf-8")
+        self.send_response(code)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def do_GET(self) -> None:
+        if self.path == "/" or self.path.startswith("/?"):
+            html = LEAFLET_HTML.encode("utf-8")
+            self.send_response(HTTPStatus.OK)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("Content-Length", str(len(html)))
+            self.end_headers()
+            self.wfile.write(html)
+            return
+        if self.path == "/api/state":
+            self._send_json(HTTPStatus.OK, self.backend.get_state())
+            return
+        self._send_json(HTTPStatus.NOT_FOUND, {"ok": False, "error": "Not found"})
+
+    def do_POST(self) -> None:
+        try:
+            length = int(self.headers.get("Content-Length", "0"))
+            raw = self.rfile.read(length) if length > 0 else b"{}"
+            payload = json.loads(raw.decode("utf-8"))
+            if not isinstance(payload, dict):
+                raise ValueError("JSON body must be an object")
+        except (ValueError, json.JSONDecodeError) as exc:
+            self._send_json(HTTPStatus.BAD_REQUEST, {"ok": False, "error": f"Invalid JSON: {exc}"})
+            return
+
+        try:
+            if self.path == "/api/goal":
+                lat, lon = validate_goal_payload(payload)
+                self._send_json(HTTPStatus.OK, self.backend.send_goal(lat, lon))
+                return
+            if self.path == "/api/cancel":
+                self._send_json(HTTPStatus.OK, self.backend.cancel_mission())
+                return
+            if self.path == "/api/params":
+                self._send_json(HTTPStatus.OK, self.backend.set_params(payload))
+                return
+        except ValueError as exc:
+            self._send_json(HTTPStatus.BAD_REQUEST, {"ok": False, "error": str(exc)})
+            return
+        except Exception as exc:
+            self._send_json(HTTPStatus.CONFLICT, {"ok": False, "error": str(exc)})
+            return
+
+        self._send_json(HTTPStatus.NOT_FOUND, {"ok": False, "error": "Not found"})
+
+
+def make_map_http_server(host: str, port: int, backend: MapBackendProtocol) -> ThreadingHTTPServer:
+    """Create a ThreadingHTTPServer bound to host:port serving Leaflet Map UI."""
+
+    class _BoundHandler(MapHTTPHandler):
+        pass
+
+    _BoundHandler.backend = backend
+    ThreadingHTTPServer.allow_reuse_address = True
+    return ThreadingHTTPServer((host, port), _BoundHandler)
+
+
+LEAFLET_HTML = r"""<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SwarmNet v2.0 — Leaflet Fleet Map</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+<style>
+  :root {
+    --bg: #0b1120;
+    --panel: #111827;
+    --panel-2: #1f2937;
+    --border: #334155;
+    --text: #f1f5f9;
+    --muted: #94a3b8;
+    --cyan: #22d3ee;
+    --emerald: #22c55e;
+    --amber: #f59e0b;
+    --red: #ef4444;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+  }
+  .mono { font-family: ui-monospace, "SF Mono", Menlo, monospace; }
+  header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 10px 16px;
+    background: var(--panel);
+    border-bottom: 1px solid var(--border);
+  }
+  .brand { display: flex; align-items: center; gap: 10px; }
+  .brand h1 { margin: 0; font-size: 1rem; }
+  .badge {
+    padding: 3px 9px;
+    border-radius: 999px;
+    font-size: 0.74rem;
+    font-weight: 700;
+    border: 1px solid var(--border);
+    background: var(--panel-2);
+  }
+  .badge.ok { color: var(--emerald); border-color: rgba(34,197,94,0.5); }
+  .badge.warn { color: var(--amber); border-color: rgba(245,158,11,0.5); }
+  .badge.err { color: var(--red); border-color: rgba(239,68,68,0.5); }
+  .badge.info { color: var(--cyan); border-color: rgba(34,211,238,0.5); }
+  .layout {
+    flex: 1;
+    display: grid;
+    grid-template-columns: 1fr 370px;
+    min-height: 0;
+  }
+  @media (max-width: 960px) {
+    .layout { grid-template-columns: 1fr; grid-template-rows: 58vh 1fr; }
+  }
+  #map {
+    width: 100%;
+    height: 100%;
+    background: #070d19;
+    cursor: crosshair;
+  }
+  aside {
+    background: var(--panel);
+    border-left: 1px solid var(--border);
+    padding: 12px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .card {
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 10px 12px;
+  }
+  .card h2 {
+    margin: 0 0 8px;
+    font-size: 0.78rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--muted);
+  }
+  .kv { display: flex; justify-content: space-between; font-size: 0.8rem; margin: 3px 0; }
+  .kv span { color: var(--muted); }
+  .btn-row { display: flex; flex-wrap: wrap; gap: 6px; }
+  button {
+    cursor: pointer;
+    padding: 6px 10px;
+    border-radius: 7px;
+    border: 1px solid var(--border);
+    background: #0f172a;
+    color: var(--text);
+    font-size: 0.8rem;
+    font-weight: 600;
+  }
+  button:hover { border-color: var(--cyan); }
+  button.active { background: #0e7490; border-color: var(--cyan); }
+  button.danger { background: rgba(239,68,68,0.16); border-color: rgba(239,68,68,0.6); color: #fecaca; }
+  .drone-item {
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 7px 9px;
+    margin-bottom: 6px;
+    font-size: 0.77rem;
+    background: #0f172a;
+  }
+  .drone-item.lost { border-color: rgba(239,68,68,0.65); background: rgba(127,29,29,0.2); }
+  #toast {
+    position: fixed;
+    left: 16px;
+    bottom: 16px;
+    padding: 8px 12px;
+    border-radius: 8px;
+    background: #111827;
+    border: 1px solid var(--cyan);
+    font-size: 0.8rem;
+    display: none;
+    z-index: 1000;
+  }
+  .leaflet-tooltip.swarm-label {
+    background: rgba(15, 23, 42, 0.9);
+    border: 1px solid #334155;
+    color: #f8fafc;
+    font-family: ui-monospace, monospace;
+    font-size: 11px;
+    padding: 2px 5px;
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <h1>SwarmNet v2.0 — Leaflet Click-to-Go Map</h1>
+    <span id="missionBadge" class="badge info mono">IDLE</span>
+    <span id="presetBadge" class="badge mono">GRID</span>
+  </div>
+  <div class="mono" style="font-size:0.78rem;color:var(--cyan);">
+    Click anywhere on the map inside the geofence ring to fly the fleet
+  </div>
+</header>
+
+<div class="layout">
+  <div id="map"></div>
+  <aside>
+    <div class="card">
+      <h2>Mission Control</h2>
+      <div class="kv"><span>Status Reason</span><b id="reasonText" style="text-align:right;max-width:210px;">-</b></div>
+      <div class="kv"><span>Leader ENU</span><b id="leaderEnu" class="mono">-</b></div>
+      <div class="kv"><span>Remaining</span><b id="distRem" class="mono">-</b></div>
+      <div class="kv"><span>Leader Speed</span><b id="leaderSpd" class="mono">-</b></div>
+      <div class="kv"><span>Max Track Err</span><b id="maxErr" class="mono">-</b></div>
+      <div class="kv"><span>Min Separation</span><b id="minSep" class="mono">-</b></div>
+      <div class="kv"><span>Violations</span><b id="violCount" class="mono">0</b></div>
+      <div class="btn-row" style="margin-top:8px;">
+        <button class="danger" style="flex:1;" onclick="cancelMission()">Cancel Mission</button>
+        <button onclick="centerOnFleet()">Center Map</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Formation Preset (Hungarian Kept)</h2>
+      <div class="btn-row" id="presetBtns">
+        <button data-preset="grid" onclick="setPreset('grid')">Grid</button>
+        <button data-preset="v" onclick="setPreset('v')">V-Shape</button>
+        <button data-preset="circle" onclick="setPreset('circle')">Circle</button>
+        <button data-preset="line" onclick="setPreset('line')">Line</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Live Vehicles</h2>
+      <div id="droneList"></div>
+    </div>
+  </aside>
+</div>
+
+<div id="toast" class="mono"></div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+<script>
+let map = null;
+let mapCentered = false;
+let geofenceCircle = null;
+let homeMarker = null;
+let leaderMarker = null;
+let goalMarker = null;
+let routeLine = null;
+const droneMarkers = {};
+const droneTrails = {};
+const droneTrailCoords = {};
+
+function showToast(msg, isErr = false) {
+  const el = document.getElementById("toast");
+  el.textContent = msg;
+  el.style.borderColor = isErr ? "#ef4444" : "#22d3ee";
+  el.style.display = "block";
+  clearTimeout(window._t);
+  window._t = setTimeout(() => { el.style.display = "none"; }, 3500);
+}
+
+function initMapIfReady(lat, lon) {
+  if (map) return;
+  if (typeof L === "undefined") {
+    showToast("Leaflet library failed to load", true);
+    return;
+  }
+  map = L.map("map", { zoomControl: true }).setView([lat, lon], 18);
+  L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+    maxZoom: 21,
+    attribution: "&copy; OpenStreetMap contributors",
+  }).addTo(map);
+
+  map.on("click", async (ev) => {
+    const body = { lat: ev.latlng.lat, lon: ev.latlng.lng };
+    try {
+      const res = await fetch("/api/goal", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.ok) {
+        showToast(data.error || "Goal rejected", true);
+      } else {
+        showToast(`Goal sent: (${ev.latlng.lat.toFixed(6)}, ${ev.latlng.lng.toFixed(6)})`, false);
+      }
+      refreshState();
+    } catch (err) {
+      showToast("Failed to send goal: " + err, true);
+    }
+  });
+}
+
+async function cancelMission() {
+  try {
+    const res = await fetch("/api/cancel", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+    const data = await res.json();
+    showToast(data.message || "Cancel sent", !res.ok);
+    refreshState();
+  } catch (err) {
+    showToast("Cancel failed: " + err, true);
+  }
+}
+
+async function setPreset(preset) {
+  try {
+    const res = await fetch("/api/params", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ formation_preset: preset }),
+    });
+    const data = await res.json();
+    showToast(res.ok ? `Preset -> ${preset.toUpperCase()}` : (data.error || "Failed"), !res.ok);
+    refreshState();
+  } catch (err) {
+    showToast("Preset update failed: " + err, true);
+  }
+}
+
+function centerOnFleet() {
+  if (!map || !window._lastCenterLatLon) return;
+  map.setView(window._lastCenterLatLon, Math.max(map.getZoom(), 18));
+}
+
+function updateUI(st) {
+  const m = st.mission || {};
+  const mstate = m.state || "IDLE";
+  const badge = document.getElementById("missionBadge");
+  badge.textContent = mstate;
+  badge.className = "badge mono " + (
+    mstate === "ARRIVED" ? "ok" :
+    mstate === "MOVING" ? "info" :
+    (mstate.includes("REJECT") || mstate.includes("STALE") || mstate.includes("TIMEOUT")) ? "err" : "warn"
+  );
+  document.getElementById("presetBadge").textContent = (st.formation_preset || "grid").toUpperCase();
+  document.querySelectorAll("#presetBtns button").forEach((b) => {
+    b.classList.toggle("active", b.dataset.preset === st.formation_preset);
+  });
+
+  document.getElementById("reasonText").textContent = m.reason || "-";
+  const cen = m.center_world_enu || [0, 0];
+  document.getElementById("leaderEnu").textContent = `(${cen[0].toFixed(2)}, ${cen[1].toFixed(2)}) m`;
+  document.getElementById("distRem").textContent = m.dist_remaining_m != null ? `${m.dist_remaining_m.toFixed(2)} m` : "-";
+  document.getElementById("leaderSpd").textContent = m.speed_mps != null ? `${m.speed_mps.toFixed(2)} m/s` : "-";
+  document.getElementById("maxErr").textContent = m.max_drone_error_m != null ? `${m.max_drone_error_m.toFixed(3)} m` : "-";
+
+  const safety = st.safety || {};
+  const tick = safety.tick || {};
+  const cum = safety.cumulative || {};
+  document.getElementById("minSep").textContent = tick.min_separation_m != null ? `${tick.min_separation_m.toFixed(2)} m` : "-";
+  document.getElementById("violCount").textContent = String(cum.total_violations ?? 0);
+
+  const origin = m.world_geo_origin;
+  if (origin) {
+    initMapIfReady(origin.lat0_deg, origin.lon0_deg);
+    if (map) {
+      if (!mapCentered) {
+        map.setView([origin.lat0_deg, origin.lon0_deg], 18);
+        mapCentered = true;
+      }
+      const fenceR = m.geofence_radius_m || 150.0;
+      if (!geofenceCircle) {
+        geofenceCircle = L.circle([origin.lat0_deg, origin.lon0_deg], {
+          radius: fenceR,
+          color: "#38bdf8",
+          weight: 2,
+          dashArray: "6,6",
+          fillOpacity: 0.04,
+        }).addTo(map);
+        homeMarker = L.circleMarker([origin.lat0_deg, origin.lon0_deg], {
+          radius: 5,
+          color: "#94a3b8",
+          fillColor: "#cbd5e1",
+          fillOpacity: 0.9,
+        }).bindTooltip("Home Origin (0,0)", { className: "swarm-label" }).addTo(map);
+      } else {
+        geofenceCircle.setRadius(fenceR);
+      }
+      if (m.center_latlon) {
+        window._lastCenterLatLon = m.center_latlon;
+        if (!leaderMarker) {
+          leaderMarker = L.circleMarker(m.center_latlon, {
+            radius: 6,
+            color: "#22d3ee",
+            fillColor: "#06b6d4",
+            fillOpacity: 0.9,
+          }).bindTooltip("Virtual Leader", { className: "swarm-label" }).addTo(map);
+        } else {
+          leaderMarker.setLatLng(m.center_latlon);
+        }
+      }
+      if (m.goal_latlon && m.center_latlon) {
+        if (!goalMarker) {
+          goalMarker = L.circleMarker(m.goal_latlon, {
+            radius: 7,
+            color: "#f59e0b",
+            fillColor: "#fbbf24",
+            fillOpacity: 0.95,
+          }).bindTooltip("Goal Target", { className: "swarm-label" }).addTo(map);
+        } else {
+          goalMarker.setLatLng(m.goal_latlon);
+        }
+        if (!routeLine) {
+          routeLine = L.polyline([m.center_latlon, m.goal_latlon], {
+            color: "#fbbf24",
+            weight: 2,
+            dashArray: "5,5",
+          }).addTo(map);
+        } else {
+          routeLine.setLatLngs([m.center_latlon, m.goal_latlon]);
+        }
+      } else {
+        if (goalMarker) { map.removeLayer(goalMarker); goalMarker = null; }
+        if (routeLine) { map.removeLayer(routeLine); routeLine = null; }
+      }
+    }
+  }
+
+  let html = "";
+  const drones = st.drones || {};
+  for (const did of Object.keys(drones).sort((a, b) => Number(a) - Number(b))) {
+    const d = drones[did];
+    const ds = d.state || {};
+    const mv = d.mavros || {};
+    const isLost = d.health_status === "LOST" || ds.alive === false;
+    const color = isLost ? "#ef4444" : (mv.mode === "OFFBOARD" ? "#22c55e" : "#f59e0b");
+    if (map && d.latlon) {
+      const ll = [d.latlon[0], d.latlon[1]];
+      if (!droneTrails[did]) {
+        droneTrailCoords[did] = [ll];
+        droneTrails[did] = L.polyline(droneTrailCoords[did], { color, weight: 2, opacity: 0.45 }).addTo(map);
+      } else {
+        const pts = droneTrailCoords[did];
+        const prev = pts[pts.length - 1];
+        if (!prev || Math.hypot(prev[0] - ll[0], prev[1] - ll[1]) > 1e-6) {
+          pts.push(ll);
+          if (pts.length > 80) pts.shift();
+          droneTrails[did].setLatLngs(pts);
+        }
+      }
+      const label = `D${did} ${mv.mode || ""} z=${ds.z != null ? ds.z.toFixed(2) : "-"}m err=${d.error_m != null ? d.error_m.toFixed(2) : "-"}m`;
+      if (!droneMarkers[did]) {
+        droneMarkers[did] = L.circleMarker(ll, {
+          radius: 7,
+          color: "#0f172a",
+          weight: 2,
+          fillColor: color,
+          fillOpacity: 1.0,
+        }).bindTooltip(label, { permanent: true, direction: "right", offset: [8, 0], className: "swarm-label" }).addTo(map);
+      } else {
+        droneMarkers[did].setLatLng(ll).setStyle({ fillColor: color });
+        droneMarkers[did].setTooltipContent(label);
+      }
+    }
+    html += `<div class="drone-item ${isLost ? "lost" : ""}" data-drone="${did}">
+      <div style="display:flex;justify-content:space-between;font-weight:700;">
+        <span>Drone ${did}</span>
+        <span style="color:${color}">${isLost ? "LOST" : (mv.mode || d.health_status)}</span>
+      </div>
+      <div class="mono" style="color:var(--muted);margin-top:2px;">
+        ENU: ${ds.x != null ? `(${ds.x.toFixed(2)}, ${ds.y.toFixed(2)}, ${ds.z.toFixed(2)})` : "-"} | err=${d.error_m != null ? d.error_m.toFixed(3) + "m" : "-"}
+      </div>
+      <div class="mono" style="color:var(--muted);">
+        GPS: ${d.latlon ? `${d.latlon[0].toFixed(6)}, ${d.latlon[1].toFixed(6)}` : "waiting..."}
+      </div>
+    </div>`;
+  }
+  document.getElementById("droneList").innerHTML = html;
+}
+
+async function refreshState() {
+  try {
+    const res = await fetch("/api/state", { cache: "no-store" });
+    if (res.ok) updateUI(await res.json());
+  } catch (_err) {}
+}
+
+refreshState();
+setInterval(refreshState, 250);
+</script>
+</body>
+</html>
+"""
+
+
+class MapUINode:
+    """ROS2 node bridging /swarm/* topics & services with the container Leaflet HTTP server."""
+
+    def __init__(self) -> None:
+        from functools import partial
+        from mavros_msgs.msg import State as MavrosState
+        from rcl_interfaces.msg import Parameter, ParameterType, ParameterValue
+        from rcl_interfaces.srv import SetParameters
+        import rclpy
+        from rclpy.clock import Clock, ClockType
+        from rclpy.node import Node
+        from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy, qos_profile_sensor_data
+        from sensor_msgs.msg import NavSatFix
+        from std_msgs.msg import String
+        from std_srvs.srv import Trigger
+        from swarmnet_msgs.msg import DesiredFormation, DroneState
+
+        self._rclpy = rclpy
+        self._Parameter = Parameter
+        self._ParameterType = ParameterType
+        self._ParameterValue = ParameterValue
+        self._SetParameters = SetParameters
+        self._NavSatFix = NavSatFix
+        self._Trigger = Trigger
+
+        class _RosNode(Node):
+            pass
+
+        self.node = _RosNode("swarmnet_map_ui")
+        self.node.declare_parameter("n_drones", 5)
+        self.node.declare_parameter("bind_host", DEFAULT_HOST)
+        self.node.declare_parameter("port", DEFAULT_PORT)
+
+        n_drones = int(self.node.get_parameter("n_drones").value)
+        self.bind_host = str(self.node.get_parameter("bind_host").value)
+        self.port = int(self.node.get_parameter("port").value)
+        self.store = MapUIState(n_drones)
+        self._cmd_queue: queue.SimpleQueue[tuple[str, Any, threading.Event, dict[str, Any]]] = queue.SimpleQueue()
+
+        latched = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL, reliability=ReliabilityPolicy.RELIABLE)
+        self.node.create_subscription(String, "/swarm/mission_status", self._on_mission, latched)
+        self.node.create_subscription(String, "/swarm/fleet_health", self._on_health, latched)
+        self.node.create_subscription(String, "/swarm/safety_status", self._on_safety, latched)
+        self.node.create_subscription(DesiredFormation, "/swarm/desired_formation", self._on_formation, latched)
+        for did in range(1, n_drones + 1):
+            self.node.create_subscription(DroneState, f"/swarm/drone_{did}/state", partial(self._on_drone, did), 10)
+            self.node.create_subscription(
+                MavrosState, f"/drone_{did}/mavros/bridge/state", partial(self._on_mavros, did), qos_profile_sensor_data
+            )
+
+        self.goal_pub = self.node.create_publisher(NavSatFix, "/swarm/goal", 10)
+        self.cancel_client = self.node.create_client(Trigger, "/swarm/cancel")
+        self.param_client = self.node.create_client(SetParameters, "/master/set_parameters")
+        self.node.create_timer(0.05, self._drain_commands, clock=Clock(clock_type=ClockType.STEADY_TIME))
+
+        self.server = make_map_http_server(self.bind_host, self.port, self)
+        threading.Thread(target=self.server.serve_forever, name="map-ui-http", daemon=True).start()
+        self.node.get_logger().info(f"Leaflet Map UI listening on http://{self.bind_host}:{self.port}/")
+
+    def _on_mission(self, msg: Any) -> None:
+        try:
+            self.store.update_mission_status(json.loads(msg.data))
+        except json.JSONDecodeError:
+            pass
+
+    def _on_health(self, msg: Any) -> None:
+        try:
+            self.store.update_health(json.loads(msg.data))
+        except json.JSONDecodeError:
+            pass
+
+    def _on_safety(self, msg: Any) -> None:
+        try:
+            self.store.update_safety(json.loads(msg.data))
+        except json.JSONDecodeError:
+            pass
+
+    def _on_formation(self, msg: Any) -> None:
+        preset = PRESET_NAMES.get(int(msg.formation_type), str(msg.formation_type))
+        targets = {int(t.drone_id): [float(t.x), float(t.y), float(t.z), float(t.yaw)] for t in msg.targets}
+        self.store.update_formation(preset, targets)
+
+    def _on_drone(self, did: int, msg: Any) -> None:
+        clean = lambda v: round(float(v), 4) if isfinite(v) else None
+        self.store.update_drone_state(
+            did,
+            {
+                "x": clean(msg.x),
+                "y": clean(msg.y),
+                "z": clean(msg.z),
+                "vx": clean(msg.vx),
+                "vy": clean(msg.vy),
+                "vz": clean(msg.vz),
+                "alive": bool(msg.alive),
+                "comms_healthy": bool(msg.comms_healthy),
+            },
+        )
+
+    def _on_mavros(self, did: int, msg: Any) -> None:
+        self.store.update_mavros_state(did, {"connected": bool(msg.connected), "armed": bool(msg.armed), "mode": str(msg.mode)})
+
+    def get_state(self) -> dict[str, Any]:
+        return self.store.snapshot()
+
+    def _enqueue_and_wait(self, kind: str, payload: Any, timeout_s: float = 4.0) -> dict[str, Any]:
+        done = threading.Event()
+        holder: dict[str, Any] = {}
+        self._cmd_queue.put((kind, payload, done, holder))
+        if not done.wait(timeout=timeout_s):
+            raise TimeoutError(f"Timed out waiting for ROS2 thread ({kind})")
+        if "error" in holder:
+            raise RuntimeError(holder["error"])
+        return holder["result"]
+
+    def send_goal(self, lat_deg: float, lon_deg: float) -> dict[str, Any]:
+        return self._enqueue_and_wait("goal", (lat_deg, lon_deg))
+
+    def cancel_mission(self) -> dict[str, Any]:
+        return self._enqueue_and_wait("cancel", None)
+
+    def set_params(self, params: dict[str, Any]) -> dict[str, Any]:
+        if "formation_preset" in params:
+            preset = str(params["formation_preset"]).strip().lower()
+            if preset not in ("grid", "v", "circle", "line"):
+                raise ValueError(f"Unsupported formation_preset: {preset!r}")
+        return self._enqueue_and_wait("params", params)
+
+    def _drain_commands(self) -> None:
+        while True:
+            try:
+                kind, payload, done, holder = self._cmd_queue.get_nowait()
+            except queue.Empty:
+                break
+            if kind == "goal":
+                lat_deg, lon_deg = payload
+                msg = self._NavSatFix()
+                msg.latitude = float(lat_deg)
+                msg.longitude = float(lon_deg)
+                msg.altitude = float("nan")
+                self.goal_pub.publish(msg)
+                holder["result"] = {"ok": True, "lat": lat_deg, "lon": lon_deg}
+                done.set()
+            elif kind == "cancel":
+                if not self.cancel_client.service_is_ready():
+                    holder["error"] = "/swarm/cancel service unavailable"
+                    done.set()
+                    continue
+                fut = self.cancel_client.call_async(self._Trigger.Request())
+
+                def _on_cancel(f, d=done, h=holder) -> None:
+                    exc = f.exception()
+                    if exc is not None:
+                        h["error"] = str(exc)
+                    else:
+                        r = f.result()
+                        h["result"] = {"ok": bool(r.success), "message": r.message}
+                    d.set()
+
+                fut.add_done_callback(_on_cancel)
+            elif kind == "params":
+                if not self.param_client.service_is_ready():
+                    holder["error"] = "/master/set_parameters unavailable"
+                    done.set()
+                    continue
+                plist = []
+                for k, v in payload.items():
+                    p = self._Parameter(name=str(k))
+                    if isinstance(v, bool):
+                        p.value = self._ParameterValue(type=self._ParameterType.PARAMETER_BOOL, bool_value=v)
+                    elif isinstance(v, int):
+                        p.value = self._ParameterValue(type=self._ParameterType.PARAMETER_INTEGER, integer_value=v)
+                    elif isinstance(v, float):
+                        p.value = self._ParameterValue(type=self._ParameterType.PARAMETER_DOUBLE, double_value=v)
+                    else:
+                        p.value = self._ParameterValue(type=self._ParameterType.PARAMETER_STRING, string_value=str(v))
+                    plist.append(p)
+                fut = self.param_client.call_async(self._SetParameters.Request(parameters=plist))
+
+                def _on_params(f, d=done, h=holder) -> None:
+                    exc = f.exception()
+                    if exc is not None:
+                        h["error"] = str(exc)
+                    else:
+                        resp = f.result()
+                        bad = [r.reason for r in resp.results if not r.successful]
+                        if bad:
+                            h["error"] = "; ".join(bad)
+                        else:
+                            h["result"] = {"ok": True}
+                    d.set()
+
+                fut.add_done_callback(_on_params)
+
+    def spin_and_close(self) -> None:
+        try:
+            self._rclpy.spin(self.node)
+        finally:
+            self.server.shutdown()
+            self.server.server_close()
+            self.node.destroy_node()
+
+
+def main() -> None:
+    """Entry point for the ROS2 container Leaflet Map UI."""
+    import rclpy
+
+    rclpy.init()
+    ui_node = MapUINode()
+    try:
+        ui_node.spin_and_close()
+    finally:
+        if rclpy.ok():
+            rclpy.shutdown()
+
+
+if __name__ == "__main__":
+    main()
