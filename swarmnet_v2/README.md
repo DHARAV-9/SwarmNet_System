@@ -251,3 +251,18 @@ bash scripts/clean_sim.sh
      by commanding `spacing_m: 2.0 -> 0.85 -> 2.0` (`0` calm violations, `561`
      phase violations logged during close approach at `min_separation_m = 0.748 m`,
      `0` recovery violations; `121/121` host tests passing in `logs/evidence/part1_step3_tests.txt`).
+
+## Camera Streaming & Simulated Gazebo Camera Note
+
+- **Software rendering limitation (Gazebo):** The Gazebo camera inside
+  `px4_sitl` uses headless CPU Ogre2/`llvmpipe` software rendering (no GPU
+  passthrough in Docker Desktop on macOS) and is **limited to one camera drone
+  at ~`0.8` real time** when configured at `640x480`, `5 Hz` with shadows off
+  (`gz_rtf = 0.831` in standalone `N=5` Gazebo probe; `0.812` with 5 PX4
+  instances calibrated at idle; stock `1280x960 @ 30 Hz` with shadows dropped
+  `N=5` Gazebo RTF to `0.0087`). Do not combine simulated camera runs with fleet
+  scaling (`N > 5`) or fault-sweep runs.
+- **Step 5 status:** Live end-to-end streaming verification in
+  `scripts/step5_gz_camera_verify.py` is **not yet passing** (latest run failed in
+  `scripts/step4_camera_driver.py` on the `1.0 s` `/api/camera/stream` read
+  timeout while waiting for initial `ffmpeg` probe output).

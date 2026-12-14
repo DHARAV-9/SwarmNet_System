@@ -8,6 +8,7 @@ import io
 import json
 from pathlib import Path
 import subprocess
+import threading
 import time
 import urllib.request
 
@@ -134,6 +135,7 @@ def main() -> int:
 
         ros_frames_before = node.ros_frame_count
         stream_req = urllib.request.Request(f"{args.map_url}/api/camera/stream?id={args.drone_id}", method="GET")
+        frame_lock = threading.Lock()
         http_buf = bytearray()
         received_dims: list[tuple[int, int]] = []
         frame_stds: list[float] = []
@@ -143,32 +145,44 @@ def main() -> int:
         http_frame_times: list[float] = []
         ffmpeg_samples_on: list[int] = []
         active_streams_seen: list[int] = []
+        reader_error: list[BaseException] = []
+        stop_reader = threading.Event()
 
-        with urllib.request.urlopen(stream_req, timeout=1.0) as stream_resp:
-            assert stream_resp.status == 200
-            ctype = stream_resp.headers.get("Content-Type", "")
-            assert "multipart/x-mixed-replace" in ctype, f"Unexpected stream Content-Type: {ctype}"
+        stream_resp = urllib.request.urlopen(stream_req, timeout=8.0)
+        assert stream_resp.status == 200
+        ctype = stream_resp.headers.get("Content-Type", "")
+        assert "multipart/x-mixed-replace" in ctype, f"Unexpected stream Content-Type: {ctype}"
 
-            t_on_end = time.monotonic() + args.on_duration_s
-            last_probe = 0.0
-            while time.monotonic() < t_on_end:
-                rclpy.spin_once(node, timeout_sec=0.02)
-                try:
+        def _read_stream() -> None:
+            try:
+                while not stop_reader.is_set():
                     chunk = stream_resp.read1(32768)
-                except TimeoutError:
-                    chunk = b""
-                if chunk:
+                    if not chunk:
+                        break
                     http_buf.extend(chunk)
                     for jpg in extract_jpeg_frames(http_buf):
                         img = Image.open(io.BytesIO(jpg)).convert("RGB")
-                        received_dims.append((int(img.width), int(img.height)))
                         arr = np.asarray(img, dtype=np.float32)
-                        frame_stds.append(float(arr.std()))
-                        frame_means.append(float(arr.mean()))
-                        frame_mins.append(float(arr.min()))
-                        frame_maxs.append(float(arr.max()))
-                        http_frame_times.append(time.monotonic())
+                        with frame_lock:
+                            received_dims.append((int(img.width), int(img.height)))
+                            frame_stds.append(float(arr.std()))
+                            frame_means.append(float(arr.mean()))
+                            frame_mins.append(float(arr.min()))
+                            frame_maxs.append(float(arr.max()))
+                            http_frame_times.append(time.monotonic())
+            except Exception as exc:
+                if not stop_reader.is_set():
+                    reader_error.append(exc)
 
+        reader_thread = threading.Thread(target=_read_stream, daemon=True)
+        reader_thread.start()
+        try:
+            t_on_end = time.monotonic() + args.on_duration_s
+            last_probe = 0.0
+            while time.monotonic() < t_on_end:
+                if reader_error:
+                    raise reader_error[0]
+                rclpy.spin_once(node, timeout_sec=0.05)
                 now_m = time.monotonic()
                 if now_m - last_probe >= 1.0:
                     last_probe = now_m
@@ -178,6 +192,16 @@ def main() -> int:
                         active_streams_seen.append(int(st_on["camera"]["active_streams"]))
                     except Exception:
                         pass
+        finally:
+            stop_reader.set()
+            try:
+                stream_resp.close()
+            except Exception:
+                pass
+            reader_thread.join(timeout=2.0)
+
+        if reader_error:
+            raise reader_error[0]
 
         on_end_wall = time.time()
         ros_frames_on = node.ros_frame_count - ros_frames_before
