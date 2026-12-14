@@ -22,6 +22,7 @@ from swarmnet_master.camera_bridge_node import (  # noqa: E402
     OnDemandFFmpegCameraSource,
     build_ffmpeg_cmd,
     camera_compressed_topic,
+    capture_mjpeg_stream,
     ensure_jpeg_bounds,
     extract_jpeg_frames,
     parse_jpeg_dimensions,
@@ -215,3 +216,76 @@ def test_camera_stream_hub_enforces_single_viewer_and_fps_limit() -> None:
     hub.release_viewer(t2)
     assert demands[-1] == 0
     assert hub.status_snapshot()["active_streams"] == 0
+
+
+def test_capture_mjpeg_stream_timeouts_reconnect_and_ttff() -> None:
+    """First-frame uses 15s timeout, switches socket to 2s after frame 1, and reconnects cleanly."""
+    jpg = _make_sof0_jpeg(640, 480)
+    mjpeg_chunk = b"--frame\r\nContent-Type: image/jpeg\r\n\r\n" + jpg + b"\r\n"
+    opened_timeouts: list[float] = []
+    closed_resps: list[int] = []
+    sock_timeouts: list[float] = []
+
+    class FakeSock:
+        def settimeout(self, t: float) -> None:
+            sock_timeouts.append(t)
+
+        def shutdown(self, _how: int) -> None:
+            pass
+
+    class FakeRaw:
+        _sock = FakeSock()
+
+    class FakeFp:
+        raw = FakeRaw()
+
+    class FakeResp:
+        def __init__(self, idx: int, chunks: list[bytes | Exception]) -> None:
+            self.idx = idx
+            self.status = 200
+            self.headers = {"Content-Type": "multipart/x-mixed-replace; boundary=frame"}
+            self.fp = FakeFp()
+            self._chunks = list(chunks)
+
+        def read1(self, _n: int) -> bytes:
+            if not self._chunks:
+                time.sleep(0.05)
+                return b""
+            nxt = self._chunks.pop(0)
+            if isinstance(nxt, Exception):
+                raise nxt
+            return nxt
+
+        def close(self) -> None:
+            closed_resps.append(self.idx)
+
+    # Attempt 1: times out waiting for first frame; Attempt 2: yields frame 1 then times out per-read; Attempt 3: yields frame 2
+    plans: list[list[bytes | Exception]] = [
+        [TimeoutError("first-frame timeout")],
+        [mjpeg_chunk, TimeoutError("per-read timeout")],
+        [mjpeg_chunk, mjpeg_chunk],
+    ]
+
+    def fake_urlopen(req, timeout: float = 0.0):
+        opened_timeouts.append(timeout)
+        idx = len(opened_timeouts)
+        plan = plans[idx - 1] if idx - 1 < len(plans) else [mjpeg_chunk]
+        return FakeResp(idx, plan)
+
+    out = capture_mjpeg_stream(
+        "http://127.0.0.1:18080/api/camera/stream?id=1",
+        duration_s=0.35,
+        first_frame_timeout_s=15.0,
+        per_read_timeout_s=2.0,
+        urlopen_fn=fake_urlopen,
+        decode_fn=lambda _b: (640, 480, 18.5, 190.0, 10.0, 250.0),
+    )
+    assert opened_timeouts[0] == 15.0
+    assert opened_timeouts[1] == 15.0
+    assert opened_timeouts[2] == 2.0
+    assert 2.0 in sock_timeouts
+    assert out["stream_timeouts"] >= 2
+    assert out["stream_reconnects"] >= 2
+    assert out["time_to_first_frame_s"] is not None and out["time_to_first_frame_s"] > 0.0
+    assert len(out["http_frame_times"]) >= 3
+    assert set(closed_resps) >= {1, 2}

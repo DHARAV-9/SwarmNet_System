@@ -248,7 +248,8 @@ def main() -> int:
                 "ros2_nodes",
                 f"{ros_env} && python3 /swarmnet/scripts/step4_camera_driver.py "
                 f"--drone-id 1 --map-url http://127.0.0.1:18080 "
-                f"--off-duration-s 20 --on-duration-s 20 --min-pixel-std 1.0 "
+                f"--off-duration-s 20 --on-duration-s 20 "
+                f"--first-frame-timeout-s 15.0 --per-read-timeout-s 2.0 --min-pixel-std 1.0 "
                 f"--phase-file /evidence/step5_gz_camera_phases.json "
                 f"--output /evidence/step5_gz_camera_driver.json",
                 timeout=90.0,
@@ -310,6 +311,12 @@ def main() -> int:
         assert grid_min_sep_count == 0, f"SafetyMonitor logged {grid_min_sep_count} MIN_SEPARATION violations"
         assert off_w["ffmpeg_max_procs"] == 0, f"Unexpected ffmpeg during stream_off: {off_w}"
         assert off_w["ros_frames_published"] == 0, f"Unexpected ROS frames during stream_off: {off_w}"
+        assert abs(float(off_w["duration_s"]) - float(on_w["duration_s"])) <= 1.0, (
+            f"OFF and ON windows must have equal length: off={off_w['duration_s']}s on={on_w['duration_s']}s"
+        )
+        assert on_w["time_to_first_frame_s"] is not None and on_w["time_to_first_frame_s"] <= 15.0, (
+            f"Invalid time_to_first_frame_s: {on_w}"
+        )
         assert on_w["ffmpeg_max_procs"] == 1, f"Expected ffmpeg_max_procs==1 during stream_on: {on_w}"
         assert on_w["http_frames_received"] >= 25, f"Too few Gazebo camera frames streamed: {on_w}"
         assert 1 <= on_w["max_frame_width"] <= 640 and 1 <= on_w["max_frame_height"] <= 480, (
@@ -390,6 +397,9 @@ def main() -> int:
             "overall_metrics": metrics_report,
             "pre_gz_bridge": pre_gz_health,
             "post_stop_gz_bridge": post_stop_gz_health,
+            "time_to_first_frame_s": on_w["time_to_first_frame_s"],
+            "stream_timeouts": on_w["stream_timeouts"],
+            "stream_reconnects": on_w["stream_reconnects"],
             "driver": driver_report,
             "sampler_errors": sampler_errors,
             "stream_off": {"metrics": off_metrics, "resources": off_res},
@@ -405,6 +415,8 @@ def main() -> int:
         summary_lines = [
             "SwarmNet v2 Step 5 Live N=5 Gazebo Camera (gz_x500_mono_cam) Verification",
             f"camera_drone=1 model=gz_x500_mono_cam sensor=640x480@5Hz_noshadow topic={post_stop_gz_health['topic']}",
+            f"time_to_first_frame_s={on_w['time_to_first_frame_s']:.3f}s "
+            f"(first_frame_timeout=15.0s per_read_timeout=2.0s timeouts={on_w['stream_timeouts']} reconnects={on_w['stream_reconnects']})",
             f"scene_content: frames={on_w['http_frames_received']} max_dim={on_w['max_frame_width']}x{on_w['max_frame_height']} "
             f"min_pixel_std={on_w['min_pixel_std']:.2f} mean_pixel_std={on_w['mean_pixel_std']:.2f} "
             f"luma_mean={on_w['mean_pixel_luma']:.1f} range=[{on_w['pixel_min']:.0f},{on_w['pixel_max']:.0f}] "
@@ -413,12 +425,12 @@ def main() -> int:
             f"respawns={mavros_info['mavros_respawns']}",
             f"overall_gz_min_sep={metrics_report['min_separation_m']:.3f}m "
             f"safety_min_sep_violations={grid_min_sep_count}",
-            f"gz_cam_off (20s): ffmpeg_max={off_w['ffmpeg_max_procs']} ros_frames={off_w['ros_frames_published']} "
+            f"gz_cam_off ({off_w['duration_s']:.2f}s): ffmpeg_max={off_w['ffmpeg_max_procs']} ros_frames={off_w['ros_frames_published']} "
             f"rtf={off_metrics['real_time_factor']:.3f} gz_rtf={off_metrics['mean_gz_rtf']:.3f} "
             f"total_cpu_mean={off_res['total_cpu_mean_pct']:.1f}% "
             f"(px4={off_res['px4_cpu_mean_pct']:.1f}%, ros2={off_res['ros2_cpu_mean_pct']:.1f}%) "
             f"ram_peak={off_res['ram_peak_gib']:.3f} GiB",
-            f"gz_cam_on  (20s): ffmpeg_max={on_w['ffmpeg_max_procs']} active_streams={on_w['active_streams_max']} "
+            f"gz_cam_on  ({on_w['duration_s']:.2f}s): ffmpeg_max={on_w['ffmpeg_max_procs']} active_streams={on_w['active_streams_max']} "
             f"http_frames={on_w['http_frames_received']} fps={on_w['http_measured_fps']:.2f} "
             f"max_dim={on_w['max_frame_width']}x{on_w['max_frame_height']} "
             f"rtf={on_metrics['real_time_factor']:.3f} gz_rtf={on_metrics['mean_gz_rtf']:.3f} "

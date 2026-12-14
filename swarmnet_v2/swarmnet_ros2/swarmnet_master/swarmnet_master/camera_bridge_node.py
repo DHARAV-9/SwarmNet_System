@@ -6,11 +6,14 @@ from __future__ import annotations
 import io
 import os
 import shlex
+import socket
 import subprocess
 import threading
 import time
-from typing import Callable
+from typing import Any, Callable
+import urllib.error
 import urllib.parse
+import urllib.request
 
 ENV_CAMERA_URL = "SWARM_PHONE_CAMERA_URL"
 ENV_CAMERA_DRONE_ID = "SWARM_PHONE_CAMERA_DRONE_ID"
@@ -142,6 +145,194 @@ def extract_jpeg_frames(buffer: bytearray) -> list[bytes]:
         frames.append(bytes(buffer[: end + 2]))
         del buffer[: end + 2]
     return frames
+
+
+def decode_jpeg_stats(jpeg_bytes: bytes) -> tuple[int, int, float, float, float, float]:
+    """Decode JPEG bytes and return (width, height, std, mean, min, max)."""
+    import numpy as np  # type: ignore[import-not-found]
+    from PIL import Image  # type: ignore[import-not-found]
+
+    with Image.open(io.BytesIO(jpeg_bytes)) as img:
+        rgb = img.convert("RGB")
+        arr = np.asarray(rgb, dtype=np.float32)
+        return (
+            int(rgb.width),
+            int(rgb.height),
+            float(arr.std()),
+            float(arr.mean()),
+            float(arr.min()),
+            float(arr.max()),
+        )
+
+
+def _response_socket(resp: Any) -> Any | None:
+    raw = getattr(getattr(resp, "fp", None), "raw", None)
+    return getattr(raw, "_sock", None)
+
+
+def _close_stream_response(resp: Any) -> None:
+    if resp is None:
+        return
+    sock = _response_socket(resp)
+    if sock is not None:
+        try:
+            sock.shutdown(socket.SHUT_RDWR)
+        except Exception:
+            pass
+    try:
+        resp.close()
+    except Exception:
+        pass
+
+
+def capture_mjpeg_stream(
+    url: str,
+    *,
+    duration_s: float,
+    first_frame_timeout_s: float = 15.0,
+    per_read_timeout_s: float = 2.0,
+    tick_fn: Callable[[], None] | None = None,
+    poll_fn: Callable[[], None] | None = None,
+    poll_interval_s: float = 1.0,
+    urlopen_fn: Callable[..., Any] = urllib.request.urlopen,
+    decode_fn: Callable[[bytes], tuple[int, int, float, float, float, float]] = decode_jpeg_stats,
+    clock_fn: Callable[[], float] = time.monotonic,
+    sleep_fn: Callable[[float], None] = time.sleep,
+) -> dict[str, Any]:
+    """Capture MJPEG frames with long first-frame timeout, short per-read timeout, and reconnects."""
+    frame_lock = threading.Lock()
+    active_resp_lock = threading.Lock()
+    active_resp: Any = None
+    stop_ev = threading.Event()
+    fatal_errors: list[BaseException] = []
+
+    received_dims: list[tuple[int, int]] = []
+    frame_stds: list[float] = []
+    frame_means: list[float] = []
+    frame_mins: list[float] = []
+    frame_maxs: list[float] = []
+    http_frame_times: list[float] = []
+
+    t_open = clock_fn()
+    t_end = t_open + float(duration_s)
+    state: dict[str, Any] = {
+        "first_frame_mono_s": None,
+        "time_to_first_frame_s": None,
+        "stream_timeouts": 0,
+        "stream_reconnects": 0,
+    }
+
+    def _reader_loop() -> None:
+        nonlocal active_resp
+        attempt = 0
+        while not stop_ev.is_set() and clock_fn() < t_end:
+            if attempt > 0:
+                with frame_lock:
+                    state["stream_reconnects"] += 1
+            attempt += 1
+            with frame_lock:
+                has_first = state["first_frame_mono_s"] is not None
+            cur_timeout = float(per_read_timeout_s) if has_first else float(first_frame_timeout_s)
+            req = urllib.request.Request(url, method="GET")
+            resp = None
+            http_buf = bytearray()
+            try:
+                resp = urlopen_fn(req, timeout=cur_timeout)
+                status = int(getattr(resp, "status", 200))
+                if status != 200:
+                    raise RuntimeError(f"Unexpected HTTP status {status}")
+                headers = getattr(resp, "headers", None)
+                if headers is not None:
+                    ctype = headers.get("Content-Type", "")
+                    if "multipart/x-mixed-replace" not in ctype:
+                        raise RuntimeError(f"Unexpected stream Content-Type: {ctype}")
+                with active_resp_lock:
+                    active_resp = resp
+                while not stop_ev.is_set() and clock_fn() < t_end:
+                    read_fn = getattr(resp, "read1", None) or resp.read
+                    chunk = read_fn(32768)
+                    if not chunk:
+                        break
+                    http_buf.extend(chunk)
+                    for jpg in extract_jpeg_frames(http_buf):
+                        now_m = clock_fn()
+                        width, height, f_std, f_mean, f_min, f_max = decode_fn(jpg)
+                        just_got_first = False
+                        with frame_lock:
+                            if state["first_frame_mono_s"] is None:
+                                state["first_frame_mono_s"] = now_m
+                                state["time_to_first_frame_s"] = now_m - t_open
+                                just_got_first = True
+                            received_dims.append((width, height))
+                            frame_stds.append(f_std)
+                            frame_means.append(f_mean)
+                            frame_mins.append(f_min)
+                            frame_maxs.append(f_max)
+                            http_frame_times.append(now_m)
+                        if just_got_first:
+                            sock = _response_socket(resp)
+                            if sock is not None:
+                                try:
+                                    sock.settimeout(float(per_read_timeout_s))
+                                except Exception:
+                                    pass
+            except (TimeoutError, socket.timeout, OSError, urllib.error.URLError) as exc:
+                if stop_ev.is_set():
+                    break
+                if isinstance(exc, (TimeoutError, socket.timeout)) or "timed out" in str(exc).lower():
+                    with frame_lock:
+                        state["stream_timeouts"] += 1
+                if not stop_ev.is_set() and clock_fn() < t_end:
+                    sleep_fn(0.05)
+            except Exception as exc:
+                if not stop_ev.is_set():
+                    fatal_errors.append(exc)
+                break
+            finally:
+                with active_resp_lock:
+                    if active_resp is resp:
+                        active_resp = None
+                _close_stream_response(resp)
+
+    reader = threading.Thread(target=_reader_loop, daemon=True)
+    reader.start()
+    try:
+        last_poll = 0.0
+        while clock_fn() < t_end:
+            if fatal_errors:
+                raise fatal_errors[0]
+            if tick_fn is not None:
+                tick_fn()
+            else:
+                sleep_fn(0.02)
+            now_m = clock_fn()
+            if poll_fn is not None and (now_m - last_poll) >= poll_interval_s:
+                last_poll = now_m
+                poll_fn()
+    finally:
+        stop_ev.set()
+        with active_resp_lock:
+            resp_to_close = active_resp
+        _close_stream_response(resp_to_close)
+        reader.join(timeout=3.0)
+
+    if fatal_errors:
+        raise fatal_errors[0]
+
+    with frame_lock:
+        return {
+            "open_mono_s": t_open,
+            "first_frame_mono_s": state["first_frame_mono_s"],
+            "time_to_first_frame_s": state["time_to_first_frame_s"],
+            "stream_timeouts": state["stream_timeouts"],
+            "stream_reconnects": state["stream_reconnects"],
+            "received_dims": list(received_dims),
+            "frame_stds": list(frame_stds),
+            "frame_means": list(frame_means),
+            "frame_mins": list(frame_mins),
+            "frame_maxs": list(frame_maxs),
+            "http_frame_times": list(http_frame_times),
+        }
 
 
 def build_ffmpeg_cmd(

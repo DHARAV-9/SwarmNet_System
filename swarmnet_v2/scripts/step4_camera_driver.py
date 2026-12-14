@@ -4,23 +4,19 @@
 from __future__ import annotations
 
 import argparse
-import io
 import json
 from pathlib import Path
 import subprocess
-import threading
 import time
 import urllib.request
 
-import numpy as np
-from PIL import Image
 import rclpy
 from rclpy.node import Node
 from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
 from sensor_msgs.msg import CompressedImage
 from std_msgs.msg import Int32, String
 
-from swarmnet_master.camera_bridge_node import extract_jpeg_frames
+from swarmnet_master.camera_bridge_node import capture_mjpeg_stream
 
 
 def _http_json(url: str, payload: dict | None = None, timeout_s: float = 5.0) -> tuple[int, dict]:
@@ -87,6 +83,8 @@ def main() -> int:
     parser.add_argument("--map-url", default="http://127.0.0.1:18080")
     parser.add_argument("--off-duration-s", type=float, default=20.0)
     parser.add_argument("--on-duration-s", type=float, default=20.0)
+    parser.add_argument("--first-frame-timeout-s", type=float, default=15.0)
+    parser.add_argument("--per-read-timeout-s", type=float, default=2.0)
     parser.add_argument("--min-pixel-std", type=float, default=0.0)
     parser.add_argument("--phase-file", required=True)
     parser.add_argument("--output", required=True)
@@ -134,81 +132,48 @@ def main() -> int:
         )
 
         ros_frames_before = node.ros_frame_count
-        stream_req = urllib.request.Request(f"{args.map_url}/api/camera/stream?id={args.drone_id}", method="GET")
-        frame_lock = threading.Lock()
-        http_buf = bytearray()
-        received_dims: list[tuple[int, int]] = []
-        frame_stds: list[float] = []
-        frame_means: list[float] = []
-        frame_mins: list[float] = []
-        frame_maxs: list[float] = []
-        http_frame_times: list[float] = []
+        stream_url = f"{args.map_url}/api/camera/stream?id={args.drone_id}"
         ffmpeg_samples_on: list[int] = []
         active_streams_seen: list[int] = []
-        reader_error: list[BaseException] = []
-        stop_reader = threading.Event()
 
-        stream_resp = urllib.request.urlopen(stream_req, timeout=8.0)
-        assert stream_resp.status == 200
-        ctype = stream_resp.headers.get("Content-Type", "")
-        assert "multipart/x-mixed-replace" in ctype, f"Unexpected stream Content-Type: {ctype}"
-
-        def _read_stream() -> None:
+        def _poll_on() -> None:
+            ffmpeg_samples_on.append(_ffmpeg_proc_count())
             try:
-                while not stop_reader.is_set():
-                    chunk = stream_resp.read1(32768)
-                    if not chunk:
-                        break
-                    http_buf.extend(chunk)
-                    for jpg in extract_jpeg_frames(http_buf):
-                        img = Image.open(io.BytesIO(jpg)).convert("RGB")
-                        arr = np.asarray(img, dtype=np.float32)
-                        with frame_lock:
-                            received_dims.append((int(img.width), int(img.height)))
-                            frame_stds.append(float(arr.std()))
-                            frame_means.append(float(arr.mean()))
-                            frame_mins.append(float(arr.min()))
-                            frame_maxs.append(float(arr.max()))
-                            http_frame_times.append(time.monotonic())
-            except Exception as exc:
-                if not stop_reader.is_set():
-                    reader_error.append(exc)
-
-        reader_thread = threading.Thread(target=_read_stream, daemon=True)
-        reader_thread.start()
-        try:
-            t_on_end = time.monotonic() + args.on_duration_s
-            last_probe = 0.0
-            while time.monotonic() < t_on_end:
-                if reader_error:
-                    raise reader_error[0]
-                rclpy.spin_once(node, timeout_sec=0.05)
-                now_m = time.monotonic()
-                if now_m - last_probe >= 1.0:
-                    last_probe = now_m
-                    ffmpeg_samples_on.append(_ffmpeg_proc_count())
-                    try:
-                        _, st_on = _http_json(f"{args.map_url}/api/state", None, timeout_s=2.0)
-                        active_streams_seen.append(int(st_on["camera"]["active_streams"]))
-                    except Exception:
-                        pass
-        finally:
-            stop_reader.set()
-            try:
-                stream_resp.close()
+                _, st_on = _http_json(f"{args.map_url}/api/state", None, timeout_s=2.0)
+                active_streams_seen.append(int(st_on["camera"]["active_streams"]))
             except Exception:
                 pass
-            reader_thread.join(timeout=2.0)
 
-        if reader_error:
-            raise reader_error[0]
+        capture = capture_mjpeg_stream(
+            stream_url,
+            duration_s=args.on_duration_s,
+            first_frame_timeout_s=args.first_frame_timeout_s,
+            per_read_timeout_s=args.per_read_timeout_s,
+            tick_fn=lambda: rclpy.spin_once(node, timeout_sec=0.05),
+            poll_fn=_poll_on,
+            poll_interval_s=1.0,
+        )
 
         on_end_wall = time.time()
         ros_frames_on = node.ros_frame_count - ros_frames_before
+        received_dims = capture["received_dims"]
+        frame_stds = capture["frame_stds"]
+        frame_means = capture["frame_means"]
+        frame_mins = capture["frame_mins"]
+        frame_maxs = capture["frame_maxs"]
+        http_frame_times = capture["http_frame_times"]
+        time_to_first_frame_s = capture["time_to_first_frame_s"]
+        stream_timeouts = capture["stream_timeouts"]
+        stream_reconnects = capture["stream_reconnects"]
+
         measured_http_fps = (
             (len(http_frame_times) - 1) / max(1e-3, http_frame_times[-1] - http_frame_times[0])
             if len(http_frame_times) >= 2
             else 0.0
+        )
+
+        assert time_to_first_frame_s is not None and time_to_first_frame_s <= args.first_frame_timeout_s, (
+            f"Did not receive first frame within {args.first_frame_timeout_s}s: ttff={time_to_first_frame_s}"
         )
 
         assert len(http_frame_times) >= 20, f"Too few MJPEG HTTP frames received during {args.on_duration_s}s: {len(http_frame_times)}"
@@ -266,6 +231,11 @@ def main() -> int:
                 "mean_pixel_luma": mean_pixel_luma,
                 "pixel_min": pixel_min,
                 "pixel_max": pixel_max,
+                "time_to_first_frame_s": time_to_first_frame_s,
+                "stream_timeouts": stream_timeouts,
+                "stream_reconnects": stream_reconnects,
+                "first_frame_timeout_s": args.first_frame_timeout_s,
+                "per_read_timeout_s": args.per_read_timeout_s,
             },
             "post_stop": {
                 "ffmpeg_procs": ffmpeg_after_stop,
@@ -276,9 +246,10 @@ def main() -> int:
         phase_path.write_text(json.dumps({"phase": "DONE", **report}), encoding="utf-8")
         Path(args.output).write_text(json.dumps(report, indent=2), encoding="utf-8")
         print(
-            f"[step4] ON verified ({args.on_duration_s:.1f}s): http_frames={len(http_frame_times)} "
-            f"fps={measured_http_fps:.2f} max_dim={max_w}x{max_h} min_pixel_std={min_pixel_std:.2f} "
-            f"ffmpeg_after_stop={ffmpeg_after_stop}",
+            f"[step4] ON verified ({args.on_duration_s:.1f}s): ttff={time_to_first_frame_s:.2f}s "
+            f"http_frames={len(http_frame_times)} fps={measured_http_fps:.2f} "
+            f"max_dim={max_w}x{max_h} min_pixel_std={min_pixel_std:.2f} "
+            f"timeouts={stream_timeouts} reconnects={stream_reconnects} ffmpeg_after_stop={ffmpeg_after_stop}",
             flush=True,
         )
         return 0

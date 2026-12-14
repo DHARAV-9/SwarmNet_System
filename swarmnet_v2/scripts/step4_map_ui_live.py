@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import argparse
 import json
 import os
 from pathlib import Path
@@ -22,6 +23,13 @@ from v2_web_ui import load_env_lock  # noqa: E402
 
 
 def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--camera-drone-id", type=int, default=1, help="1-based drone ID for Gazebo camera (0 disables)")
+    parser.add_argument("--camera-width", type=int, default=640)
+    parser.add_argument("--camera-height", type=int, default=480)
+    parser.add_argument("--camera-fps", type=float, default=5.0)
+    args = parser.parse_args()
+
     os.environ.update(load_env_lock())
     EVIDENCE_DIR.mkdir(parents=True, exist_ok=True)
     evidence_json = EVIDENCE_DIR / "step4_map_ui_verify.json"
@@ -54,17 +62,38 @@ def main() -> int:
     bg_procs: list[tuple[str, str, subprocess.Popen]] = []
 
     try:
-        bg_procs.append((
+        cam_flags = (
+            f"--camera-drone-id {args.camera_drone_id} --camera-width {args.camera_width} "
+            f"--camera-height {args.camera_height} --camera-fps {args.camera_fps}"
+            if args.camera_drone_id > 0
+            else ""
+        )
+        spawn_proc = start_bg(
             "px4_sitl",
             "step4_spawn",
-            start_bg(
-                "px4_sitl",
-                "step4_spawn",
-                f"python3 /px4_config/scripts/drone_spawn.py "
-                f"--n {n} --grid-width {grid_width} --spacing {spacing} --altitude {altitude} --keep-alive-on-loss",
-            ),
-        ))
-        time.sleep(2.0)
+            f"python3 /px4_config/scripts/drone_spawn.py "
+            f"--n {n} --grid-width {grid_width} --spacing {spacing} --altitude {altitude} "
+            f"--keep-alive-on-loss {cam_flags}".strip(),
+        )
+        bg_procs.append(("px4_sitl", "step4_spawn", spawn_proc))
+
+        boot_deadline = time.monotonic() + 150.0
+        while time.monotonic() < boot_deadline and not stop_ev:
+            if spawn_proc.poll() is not None:
+                raise RuntimeError(f"step4_spawn exited early with rc={spawn_proc.returncode}")
+            chk = subprocess.run(
+                _docker_cmd("px4_sitl", "cat /tmp/step7_step4_spawn.log 2>/dev/null || true"),
+                capture_output=True,
+                text=True,
+            )
+            if "5 PX4 vehicles started" in chk.stdout:
+                print(chk.stdout.strip(), flush=True)
+                break
+            time.sleep(1.0)
+        else:
+            if not stop_ev:
+                raise TimeoutError("Timed out waiting for 5 PX4 vehicles to start")
+
         bg_procs.append((
             "px4_sitl",
             "step4_truth",
@@ -74,6 +103,20 @@ def main() -> int:
                 "python3 /px4_config/scripts/gz_truth_streamer.py --target-host ros2_nodes --port 17000 --rate-hz 20.0",
             ),
         ))
+        if args.camera_drone_id > 0:
+            cam_inst = args.camera_drone_id - 1
+            bg_procs.append((
+                "px4_sitl",
+                "step4_gzcam",
+                start_bg(
+                    "px4_sitl",
+                    "step4_gzcam",
+                    "source /opt/PX4-Autopilot/build/px4_sitl_default/rootfs/gz_env.sh 2>/dev/null || true; "
+                    f"exec python3 /px4_config/scripts/gz_camera_bridge.py "
+                    f"--host 0.0.0.0 --port 17050 --model-hint x500_mono_cam_{cam_inst} "
+                    f"--max-width 640 --max-height 480 --max-fps 10.0",
+                ),
+            ))
         bg_procs.append((
             "ros2_nodes",
             "step4_mavros",
@@ -87,8 +130,17 @@ def main() -> int:
         run_fg(
             "ros2_nodes",
             f"{ros_env} && python3 /swarmnet/scripts/fleet_hover_control.py calibrate "
-            f"--n-drones {n} --output /tmp/step4_params.yaml --port 17000 --settle 2.0 --timeout 240",
-            timeout=260.0,
+            f"--n-drones {n} --output /tmp/step4_params.yaml --port 17000 --settle 2.0 --timeout 180",
+            timeout=200.0,
+        )
+
+        phone_url = os.environ.get("SWARM_PHONE_CAMERA_URL", "").strip()
+        cam_url = phone_url or ("http://px4_sitl:17050/video" if args.camera_drone_id > 0 else "")
+        cam_drone = os.environ.get("SWARM_PHONE_CAMERA_DRONE_ID", "").strip() or str(max(1, args.camera_drone_id))
+        cam_env = (
+            f"export SWARM_PHONE_CAMERA_URL='{cam_url}' SWARM_PHONE_CAMERA_DRONE_ID={cam_drone} && "
+            if cam_url
+            else ""
         )
 
         bg_procs.append((
@@ -97,12 +149,15 @@ def main() -> int:
             start_bg(
                 "ros2_nodes",
                 "step4_grid",
-                f"{ros_env} && PYTHONUNBUFFERED=1 ros2 launch swarmnet_master swarm_grid.launch.py "
+                f"{ros_env} && {cam_env}PYTHONUNBUFFERED=1 ros2 launch swarmnet_master swarm_grid.launch.py "
                 f"n_drones:={n} grid_width:={grid_width} spacing_m:={spacing} altitude_m:={altitude} "
                 f"formation_preset:=grid use_hungarian:=true rebalance_on_loss:=true "
                 f"stale_timeout_s:=2.5 mission_stale_timeout_s:=1.5 geofence_radius_m:=150.0 "
+                f"lead_max_speed_mps:=1.5 lead_max_accel_mps2:=0.4 "
+                f"lead_filter_alpha_pos:=0.70 lead_filter_alpha_vel:=0.65 "
+                f"lead_cmd_leash_m:=0.35 lead_follower_brake_start_m:=2.0 lead_follower_brake_stop_m:=1.4 "
                 f"goal_tolerance_m:=0.30 follower_params_file:=/tmp/step4_params.yaml "
-                f"enable_map_ui:=true map_ui_host:=0.0.0.0 map_ui_port:=8080",
+                f"enable_map_ui:=true enable_camera_bridge:=true map_ui_host:=0.0.0.0 map_ui_port:=8080",
             ),
         ))
 
