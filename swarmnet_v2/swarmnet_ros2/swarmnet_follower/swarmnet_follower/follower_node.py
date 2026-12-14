@@ -34,6 +34,7 @@ class FollowerNode(Node):
         fixed = ParameterDescriptor(read_only=True)
         self.declare_parameter("telemetry_timeout_s", 2.0, fixed)
         self.declare_parameter("battery_timeout_s", 5.0, fixed)
+        self.declare_parameter("heartbeat_timeout_s", 4.0, fixed)
         self.declare_parameter("mavros_local_frame_id", "map", fixed)
         self.declare_parameter("mavros_velocity_frame_id", "base_link", fixed)
         self.declare_parameter("local_origin_world_enu", [float("nan")] * 3, fixed)
@@ -50,7 +51,9 @@ class FollowerNode(Node):
         if self.frame is None:
             self.get_logger().warning("Configure local_origin_world_enu; world position and setpoints are disabled.")
         self.telemetry = Telemetry(
-            self.get_parameter("telemetry_timeout_s").value, self.get_parameter("battery_timeout_s").value
+            self.get_parameter("telemetry_timeout_s").value,
+            self.get_parameter("battery_timeout_s").value,
+            heartbeat_timeout_s=self.get_parameter("heartbeat_timeout_s").value,
         )
         self.fault_injector = FaultInjector()
         self.loiter = DegradedLoiterController(

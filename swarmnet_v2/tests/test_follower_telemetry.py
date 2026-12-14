@@ -94,3 +94,21 @@ def test_unknown_origin_and_invalid_measurements_are_not_reported_healthy():
     assert not reading.alive and not reading.comms_healthy and not reading.battery_valid
     assert math.isnan(reading.battery_percent)
     assert all(map(math.isnan, reading.position))
+
+
+def test_slow_sim_heartbeat_margin_keeps_pose_loss_under_two_seconds():
+    """Slow RTF (1 Hz sim heartbeat > 2s wall) stays healthy while dead pose still expires in 2.0s."""
+    frame = LocalFrame((0.0, 0.0, 0.0))
+    state = Telemetry(timeout_s=2.0, battery_timeout_s=5.0, heartbeat_timeout_s=4.0)
+    state.update_connection(True, 10.0)
+    state.position = (1.0, 2.0, 2.5), 12.4
+    state.velocity = (0.0, 0.0, 0.0), 12.4
+    state.battery = 0.80, 12.4
+
+    # 2.5 s after 1 Hz sim heartbeat, high-rate pose/vel are still fresh -> stays healthy
+    slow_rtf = state.snapshot(12.5, frame)
+    assert slow_rtf.alive and slow_rtf.comms_healthy
+
+    # Killing PX4 stops 50 Hz pose/vel -> flips alive=False and comms_healthy=False within 2.0 s
+    killed = state.snapshot(14.4, frame)
+    assert not killed.alive and not killed.comms_healthy

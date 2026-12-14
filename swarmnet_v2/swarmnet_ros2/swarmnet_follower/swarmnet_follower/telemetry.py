@@ -22,6 +22,7 @@ class StateReading:
 class Telemetry:
     timeout_s: float
     battery_timeout_s: float = 5.0
+    heartbeat_timeout_s: float | None = None
     position: tuple[Vector3, float] | None = None
     velocity: tuple[Vector3, float] | None = None
     battery: tuple[float, float] | None = None
@@ -32,6 +33,10 @@ class Telemetry:
             raise ValueError("telemetry_timeout_s must be finite and positive")
         if not isfinite(self.battery_timeout_s) or self.battery_timeout_s <= 0:
             raise ValueError("battery_timeout_s must be finite and positive")
+        if self.heartbeat_timeout_s is None:
+            self.heartbeat_timeout_s = float(self.timeout_s)
+        elif not isfinite(self.heartbeat_timeout_s) or self.heartbeat_timeout_s <= 0:
+            raise ValueError("heartbeat_timeout_s must be finite and positive")
 
     def update_connection(self, connected: bool, received_at: float) -> None:
         if not connected:
@@ -39,7 +44,8 @@ class Telemetry:
         self.heartbeat = connected, received_at
 
     def connected(self, now: float) -> bool:
-        return self.heartbeat is not None and self.heartbeat[0] and self._fresh(self.heartbeat[1], now)
+        hb_timeout = float(self.timeout_s if self.heartbeat_timeout_s is None else self.heartbeat_timeout_s)
+        return self.heartbeat is not None and self.heartbeat[0] and 0.0 <= now - self.heartbeat[1] < hb_timeout
 
     def _fresh(self, received_at: float, now: float) -> bool:
         return 0.0 <= now - received_at < self.timeout_s
