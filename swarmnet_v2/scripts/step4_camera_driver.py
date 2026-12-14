@@ -14,9 +14,14 @@ import rclpy
 from rclpy.node import Node
 from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
 from sensor_msgs.msg import CompressedImage
-from std_msgs.msg import Int32, String
+from std_msgs.msg import String
 
-from swarmnet_master.camera_bridge_node import capture_mjpeg_stream
+from swarmnet_master.camera_bridge_node import (
+    CAMERA_STREAMS_TOPIC,
+    camera_compressed_topic,
+    capture_mjpeg_stream,
+    parse_camera_streams_payload,
+)
 
 
 def _http_json(url: str, payload: dict | None = None, timeout_s: float = 5.0) -> tuple[int, dict]:
@@ -41,12 +46,13 @@ def _ffmpeg_proc_count() -> int:
 class Step4CameraDriver(Node):
     """Verify idle=0 ffmpeg/frames, on-demand MJPEG <=640x480 @ <=10fps, and stop=0 cleanup."""
 
-    def __init__(self, drone_id: int) -> None:
+    def __init__(self, drone_id: int, source: str = "phone") -> None:
         super().__init__("step4_camera_driver")
         self.drone_id = drone_id
+        self.source = source
         self.mission_status: dict | None = None
         self.ros_frame_count = 0
-        self.latest_demand = 0
+        self.latest_demand: list[tuple[int, str]] = []
 
         latched = QoSProfile(
             depth=1,
@@ -54,10 +60,10 @@ class Step4CameraDriver(Node):
             reliability=ReliabilityPolicy.RELIABLE,
         )
         self.create_subscription(String, "/swarm/mission_status", self._on_status, latched)
-        self.create_subscription(Int32, "/swarm/camera_demand", self._on_demand, latched)
+        self.create_subscription(String, CAMERA_STREAMS_TOPIC, self._on_demand, latched)
         self.create_subscription(
             CompressedImage,
-            f"/drone_{drone_id}/camera/image_raw/compressed",
+            camera_compressed_topic(drone_id, source),
             self._on_img,
             1,
         )
@@ -65,8 +71,8 @@ class Step4CameraDriver(Node):
     def _on_status(self, msg: String) -> None:
         self.mission_status = json.loads(msg.data)
 
-    def _on_demand(self, msg: Int32) -> None:
-        self.latest_demand = int(msg.data)
+    def _on_demand(self, msg: String) -> None:
+        self.latest_demand = parse_camera_streams_payload(msg.data)
 
     def _on_img(self, _msg: CompressedImage) -> None:
         self.ros_frame_count += 1
@@ -80,6 +86,7 @@ class Step4CameraDriver(Node):
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--drone-id", type=int, default=1)
+    parser.add_argument("--source", choices=("gz", "phone"), default="phone")
     parser.add_argument("--map-url", default="http://127.0.0.1:18080")
     parser.add_argument("--off-duration-s", type=float, default=20.0)
     parser.add_argument("--on-duration-s", type=float, default=20.0)
@@ -91,7 +98,7 @@ def main() -> int:
     args = parser.parse_args()
 
     rclpy.init()
-    node = Step4CameraDriver(args.drone_id)
+    node = Step4CameraDriver(args.drone_id, source=args.source)
     phase_path = Path(args.phase_file)
 
     try:
@@ -132,7 +139,7 @@ def main() -> int:
         )
 
         ros_frames_before = node.ros_frame_count
-        stream_url = f"{args.map_url}/api/camera/stream?id={args.drone_id}"
+        stream_url = f"{args.map_url}/api/camera/stream?id={args.drone_id}&src={args.source}"
         ffmpeg_samples_on: list[int] = []
         active_streams_seen: list[int] = []
 

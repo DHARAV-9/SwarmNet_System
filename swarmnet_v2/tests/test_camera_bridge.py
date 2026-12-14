@@ -1,4 +1,4 @@
-"""Unit tests for camera_bridge_node and single-active-stream CameraStreamHub constraints."""
+"""Unit tests for camera_bridge_node dual-source topics and 2-stream CameraStreamHub constraints."""
 
 from __future__ import annotations
 
@@ -25,8 +25,11 @@ from swarmnet_master.camera_bridge_node import (  # noqa: E402
     capture_mjpeg_stream,
     ensure_jpeg_bounds,
     extract_jpeg_frames,
+    format_camera_streams_payload,
+    parse_camera_streams_payload,
     parse_jpeg_dimensions,
     redact_url_credentials,
+    resolve_camera_source_configs,
     validate_camera_url,
 )
 from swarmnet_master.map_ui_node import CameraStreamHub  # noqa: E402
@@ -48,10 +51,13 @@ def test_camera_bridge_compiles_cleanly() -> None:
 
 
 def test_url_validation_and_redaction() -> None:
-    """Reject unsupported URL schemes and redact user:pass credentials cleanly."""
-    assert camera_compressed_topic(2) == "/drone_2/camera/image_raw/compressed"
+    """Reject unsupported URL schemes/sources, enforce gz/phone topics, and redact credentials cleanly."""
+    assert camera_compressed_topic(2, "gz") == "/drone_2/camera/gz/image_raw/compressed"
+    assert camera_compressed_topic(2, "phone") == "/drone_2/camera/phone/image_raw/compressed"
     with pytest.raises(ValueError):
-        camera_compressed_topic(0)
+        camera_compressed_topic(0, "gz")
+    with pytest.raises(ValueError):
+        camera_compressed_topic(1, "thermal")
 
     assert validate_camera_url("http://192.168.1.50:8080/video") == "http://192.168.1.50:8080/video"
     assert validate_camera_url("rtsp://user:secret@192.168.1.50:554/live").startswith("rtsp://")
@@ -61,6 +67,28 @@ def test_url_validation_and_redaction() -> None:
     for bad in ("", "file:///tmp/x", "ftp://1.2.3.4/a", "http:///missing_host"):
         with pytest.raises(ValueError):
             validate_camera_url(bad)
+
+
+def test_camera_streams_payload_and_source_config_resolution() -> None:
+    """Serialize/parse active stream lists up to max_streams and resolve gz+phone configs independently."""
+    payload = format_camera_streams_payload([(1, "gz"), (1, "phone"), (1, "gz"), (2, "gz")])
+    parsed = parse_camera_streams_payload(payload, max_streams=2)
+    assert parsed == [(1, "gz"), (1, "phone")]
+    assert parse_camera_streams_payload("not-json") == []
+    assert parse_camera_streams_payload('{"active": [{"drone_id": 0, "source": "gz"}, {"drone_id": 2, "source": "bad"}]}') == []
+
+    cfg = resolve_camera_source_configs(
+        env={
+            "SWARM_GZ_CAMERA_URL": "http://px4_sitl:17050/video",
+            "SWARM_GZ_CAMERA_DRONE_ID": "1",
+            "SWARM_PHONE_CAMERA_URL": "http://127.0.0.1:17060/video",
+            "SWARM_PHONE_CAMERA_DRONE_ID": "2",
+        }
+    )
+    assert cfg == {
+        (1, "gz"): "http://px4_sitl:17050/video",
+        (2, "phone"): "http://127.0.0.1:17060/video",
+    }
 
 
 def test_build_ffmpeg_cmd_mjpeg_and_rtsp_bounds() -> None:
@@ -134,87 +162,162 @@ class _FakeProc:
         return 0
 
 
-def test_on_demand_camera_source_encodes_only_when_matching_demand() -> None:
-    """ffmpeg worker must NOT start until demand == drone_id, and must stop on demand 0 or mismatch."""
+def test_on_demand_camera_sources_encode_only_when_matching_demand() -> None:
+    """gz and phone ffmpeg workers stay idle at 0 streams and activate independently on demand."""
     f1 = _make_sof0_jpeg(640, 480, b"1")
     f2 = _make_sof0_jpeg(640, 480, b"2")
-    created: list[_FakeProc] = []
+    gz_procs: list[_FakeProc] = []
+    phone_procs: list[_FakeProc] = []
 
-    def fake_popen(_cmd, **_kwargs) -> _FakeProc:
-        # Hold open briefly after emitting two frames so worker stays alive until demand drops
-        p = _FakeProc(f1 + f2)
-        created.append(p)
-        return p
+    class _BlockingProc(_FakeProc):
+        def __init__(self, stream_bytes: bytes) -> None:
+            super().__init__(stream_bytes)
+            import threading
 
-    emitted: list[bytes] = []
-    src = OnDemandFFmpegCameraSource(
+            self._ev = threading.Event()
+
+        class _SlowStream:
+            def __init__(self, initial: bytes, ev) -> None:
+                self._buf = initial
+                self._ev = ev
+
+            def read(self, n: int) -> bytes:
+                if self._buf:
+                    chunk, self._buf = self._buf[:n], self._buf[n:]
+                    return chunk
+                self._ev.wait(timeout=0.5)
+                return b""
+
+        def terminate(self) -> None:
+            super().terminate()
+            self._ev.set()
+
+        def kill(self) -> None:
+            super().kill()
+            self._ev.set()
+
+    def make_blocking_proc(store: list[_FakeProc]):
+        def fake_popen(_cmd, **_kwargs) -> _FakeProc:
+            p = _BlockingProc(f1 + f2)
+            p.stdout = _BlockingProc._SlowStream(f1 + f2, p._ev)  # type: ignore[assignment]
+            store.append(p)
+            return p
+
+        return fake_popen
+
+    gz_frames: list[bytes] = []
+    phone_frames: list[bytes] = []
+    gz_src = OnDemandFFmpegCameraSource(
         drone_id=1,
-        camera_url="http://phone.local:8080/video",
-        on_frame=emitted.append,
-        popen_fn=fake_popen,
+        source="gz",
+        camera_url="http://px4_sitl:17050/video",
+        on_frame=gz_frames.append,
+        popen_fn=make_blocking_proc(gz_procs),
     )
-    assert src.ffmpeg_starts == 0
-    assert src.worker_running() is False
+    phone_src = OnDemandFFmpegCameraSource(
+        drone_id=1,
+        source="phone",
+        camera_url="http://phone.local:8080/video",
+        on_frame=phone_frames.append,
+        popen_fn=make_blocking_proc(phone_procs),
+    )
 
-    # Demand for another drone (2) leaves drone 1 worker completely idle
-    src.set_demand(2)
+    assert gz_src.ffmpeg_starts == 0 and phone_src.ffmpeg_starts == 0
+    assert gz_src.worker_running() is False and phone_src.worker_running() is False
+
+    # Demand for unrelated drone leaves both workers completely idle
+    gz_src.set_active_streams([(2, "gz")])
+    phone_src.set_active_streams([(2, "gz")])
     time.sleep(0.05)
-    assert src.ffmpeg_starts == 0
-    assert len(emitted) == 0
+    assert gz_src.ffmpeg_starts == 0 and phone_src.ffmpeg_starts == 0
 
-    # Demand for drone 1 starts worker and emits frames (throttled to <= 10 fps)
-    src.set_demand(1)
+    # Demand ONLY gz -> gz starts, phone remains idle
+    gz_src.set_active_streams([(1, "gz")])
+    phone_src.set_active_streams([(1, "gz")])
     deadline = time.monotonic() + 2.0
-    while src.frames_emitted < 1 and time.monotonic() < deadline:
+    while gz_src.frames_emitted < 1 and time.monotonic() < deadline:
         time.sleep(0.02)
-    assert src.ffmpeg_starts >= 1
-    assert src.frames_emitted >= 1
+    assert gz_src.ffmpeg_starts >= 1 and phone_src.ffmpeg_starts == 0
 
-    # Dropping demand to 0 terminates worker promptly
-    src.set_demand(0)
+    # Demand BOTH gz and phone -> both run simultaneously
+    both = [(1, "gz"), (1, "phone")]
+    gz_src.set_active_streams(both)
+    phone_src.set_active_streams(both)
+    deadline = time.monotonic() + 2.0
+    while phone_src.frames_emitted < 1 and time.monotonic() < deadline:
+        time.sleep(0.02)
+    assert gz_src.worker_running() is True and phone_src.worker_running() is True
+
+    # Drop gz while phone remains wanted
+    gz_src.set_active_streams([(1, "phone")])
+    phone_src.set_active_streams([(1, "phone")])
     time.sleep(0.05)
-    assert src.worker_running() is False
-    assert all(p.terminated for p in created)
-    src.shutdown()
+    assert gz_src.worker_running() is False and all(p.terminated for p in gz_procs)
+    assert phone_src.worker_running() is True
+
+    # Drop all -> phone stops promptly too
+    gz_src.set_active_streams([])
+    phone_src.set_active_streams([])
+    time.sleep(0.05)
+    assert phone_src.worker_running() is False and all(p.terminated for p in phone_procs)
+    gz_src.shutdown()
+    phone_src.shutdown()
 
 
-def test_camera_stream_hub_enforces_single_viewer_and_fps_limit() -> None:
-    """New viewer preempts prior viewer, 0 viewers drops frames, and delivery is capped <= 10 fps."""
-    demands: list[int] = []
-    hub = CameraStreamHub(5, on_demand_changed=demands.append, max_fps=10.0)
-    jpg = _make_sof0_jpeg(320, 240)
+def test_camera_stream_hub_enforces_max_two_streams_and_independent_fps() -> None:
+    """Hub allows up to 2 simultaneous streams, paces independently <= 10 fps, and drops at 0 viewers."""
+    demands: list[list[tuple[int, str]]] = []
+    hub = CameraStreamHub(5, on_demand_changed=demands.append, max_fps=10.0, max_streams=2)
+    jpg_gz = _make_sof0_jpeg(640, 480, b"gz")
+    jpg_phone = _make_sof0_jpeg(320, 240, b"ph")
 
-    # Idle -> drops without storing
-    assert hub.push_frame(1, jpg) is False
+    # 0 viewers -> drops both sources cleanly
+    assert hub.push_frame(1, jpg_gz, source="gz") is False
+    assert hub.push_frame(1, jpg_phone, source="phone") is False
     assert hub.status_snapshot()["active_streams"] == 0
 
-    t1 = hub.acquire_viewer(1)
-    assert demands[-1] == 1
-    assert hub.push_frame(2, jpg) is False  # only drone 1 has viewer
-    assert hub.push_frame(1, jpg) is True
+    # Acquire Slot 0 (gz) + Slot 1 (phone) concurrently
+    t_gz = hub.acquire_viewer(1, source="gz", slot=0)
+    assert demands[-1] == [(1, "gz")]
+    t_ph = hub.acquire_viewer(1, source="phone", slot=1)
+    assert demands[-1] == [(1, "gz"), (1, "phone")]
+    assert hub.status_snapshot()["active_streams"] == 2
+    assert hub.push_frame(2, jpg_gz, source="gz") is False  # drone 2 unsubscribed
 
-    active, seq1, out1 = hub.wait_next_frame(t1, 0, timeout_s=0.2)
-    assert active is True and out1 == jpg
+    assert hub.push_frame(1, jpg_gz, source="gz") is True
+    assert hub.push_frame(1, jpg_phone, source="phone") is True
 
-    # Second burst immediately after is paced by min_interval_s (~0.1s for 10 fps)
+    a_gz, seq_gz, out_gz = hub.wait_next_frame(t_gz, 0, timeout_s=0.2)
+    a_ph, seq_ph, out_ph = hub.wait_next_frame(t_ph, 0, timeout_s=0.2)
+    assert a_gz and out_gz == jpg_gz
+    assert a_ph and out_ph == jpg_phone
+
+    # Burst on gz is paced (~0.1 s at 10 fps) without blocking phone
     t_push = time.monotonic()
-    assert hub.push_frame(1, jpg) is True
-    active, _seq2, out2 = hub.wait_next_frame(t1, seq1, timeout_s=0.3)
+    assert hub.push_frame(1, jpg_gz, source="gz") is True
+    a_gz2, seq_gz2, out_gz2 = hub.wait_next_frame(t_gz, seq_gz, timeout_s=0.3)
     elapsed = time.monotonic() - t_push
-    assert active is True and out2 == jpg and elapsed >= 0.085
+    assert a_gz2 and out_gz2 == jpg_gz and elapsed >= 0.085 and seq_gz2 > seq_gz
 
-    # Opening viewer on drone 3 preempts t1 immediately while keeping active_streams == 1
-    t2 = hub.acquire_viewer(3)
-    assert demands[-1] == 3
-    assert hub.status_snapshot()["active_streams"] == 1
-    still_active_1, _, _ = hub.wait_next_frame(t1, seq1, timeout_s=0.2)
-    assert still_active_1 is False
+    # Preempting slot=0 replaces ONLY slot=0 while keeping slot=1 active
+    t_gz_d2 = hub.acquire_viewer(2, source="gz", slot=0)
+    assert demands[-1] == [(1, "phone"), (2, "gz")]
+    still_old_gz, _, _ = hub.wait_next_frame(t_gz, seq_gz2, timeout_s=0.2)
+    assert still_old_gz is False
+    hub.release_viewer(t_gz)  # old token release must not disturb slot 0 replacement
 
-    # Releasing old t1 must NOT cancel active t2
-    hub.release_viewer(t1)
-    assert hub.status_snapshot()["active_drone_id"] == 3
-    hub.release_viewer(t2)
-    assert demands[-1] == 0
+    # Opening a 3rd auto viewer evicts oldest (slot 1 phone) to enforce <= 2 streams strictly
+    t_third = hub.acquire_viewer(3, source="phone")
+    assert hub.status_snapshot()["active_streams"] == 2
+    still_ph, _, _ = hub.wait_next_frame(t_ph, seq_ph, timeout_s=0.2)
+    assert still_ph is False
+
+    # Stop slot 0 leaves only (3, phone), then release all returns demand=[]
+    assert hub.stop_slot(0) is True
+    assert demands[-1] == [(3, "phone")]
+    hub.release_viewer(t_gz_d2)
+    hub.release_viewer(t_third)
+    assert demands[-1] == []
     assert hub.status_snapshot()["active_streams"] == 0
 
 

@@ -4,33 +4,154 @@
 from __future__ import annotations
 
 import io
+import json
 import os
 import shlex
 import socket
 import subprocess
 import threading
 import time
-from typing import Any, Callable
+from typing import Any, Callable, Iterable
 import urllib.error
 import urllib.parse
 import urllib.request
 
 ENV_CAMERA_URL = "SWARM_PHONE_CAMERA_URL"
 ENV_CAMERA_DRONE_ID = "SWARM_PHONE_CAMERA_DRONE_ID"
+ENV_GZ_CAMERA_URL = "SWARM_GZ_CAMERA_URL"
+ENV_GZ_CAMERA_DRONE_ID = "SWARM_GZ_CAMERA_DRONE_ID"
+ENV_CAMERA_SOURCES_JSON = "SWARM_CAMERA_SOURCES_JSON"
 
 DEFAULT_MAX_WIDTH = 640
 DEFAULT_MAX_HEIGHT = 480
 DEFAULT_MAX_FPS = 10.0
 DEFAULT_JPEG_QUALITY = 6
-CAMERA_DEMAND_TOPIC = "/swarm/camera_demand"
+MAX_ACTIVE_CAMERA_STREAMS = 2
+VALID_CAMERA_SOURCES = ("gz", "phone")
+CAMERA_STREAMS_TOPIC = "/swarm/camera_streams"
+CAMERA_SOURCES_TOPIC = "/swarm/camera_sources"
 _ALLOWED_SCHEMES = {"http", "https", "rtsp", "rtsps"}
 
 
-def camera_compressed_topic(drone_id: int) -> str:
-    """Return the canonical compressed camera topic for drone_id (1-based)."""
+def normalize_camera_source(source: str | None, *, default: str = "gz") -> str:
+    """Validate and normalize a camera source identifier ('gz' or 'phone')."""
+    raw = default if source is None else str(source).strip().lower()
+    if not raw:
+        raw = default
+    if raw not in VALID_CAMERA_SOURCES:
+        raise ValueError(f"Unsupported camera source {source!r}; expected one of {VALID_CAMERA_SOURCES}")
+    return raw
+
+
+def camera_compressed_topic(drone_id: int, source: str = "gz") -> str:
+    """Return the compressed ROS2 camera topic for (drone_id, source)."""
     if drone_id < 1:
         raise ValueError(f"drone_id must be >= 1, got {drone_id!r}")
-    return f"/drone_{drone_id}/camera/image_raw/compressed"
+    src = normalize_camera_source(source)
+    return f"/drone_{drone_id}/camera/{src}/image_raw/compressed"
+
+
+def parse_camera_streams_payload(
+    raw_json: str,
+    *,
+    max_streams: int = MAX_ACTIVE_CAMERA_STREAMS,
+) -> list[tuple[int, str]]:
+    """Parse JSON demand payload into an ordered, deduplicated list of (drone_id, source)."""
+    try:
+        parsed = json.loads(raw_json)
+    except Exception:
+        return []
+    entries = parsed.get("active") if isinstance(parsed, dict) else parsed
+    if not isinstance(entries, list):
+        return []
+    out: list[tuple[int, str]] = []
+    seen: set[tuple[int, str]] = set()
+    for item in entries:
+        if not isinstance(item, dict):
+            continue
+        try:
+            did = int(item.get("drone_id", 0))
+            src = normalize_camera_source(item.get("source"))
+        except (TypeError, ValueError):
+            continue
+        if did < 1:
+            continue
+        key = (did, src)
+        if key in seen:
+            continue
+        seen.add(key)
+        out.append(key)
+        if len(out) >= max(1, int(max_streams)):
+            break
+    return out
+
+
+def format_camera_streams_payload(
+    active_streams: Iterable[tuple[int, str]],
+    *,
+    wall_time_s: float | None = None,
+) -> str:
+    """Serialize active (drone_id, source) camera demands into /swarm/camera_streams JSON."""
+    items: list[dict[str, Any]] = []
+    seen: set[tuple[int, str]] = set()
+    for did_raw, src_raw in active_streams:
+        did = int(did_raw)
+        if did < 1:
+            continue
+        src = normalize_camera_source(src_raw)
+        key = (did, src)
+        if key in seen:
+            continue
+        seen.add(key)
+        items.append({"drone_id": did, "source": src})
+    return json.dumps({
+        "active": items,
+        "updated_wall_s": time.time() if wall_time_s is None else float(wall_time_s),
+    })
+
+
+def resolve_camera_source_configs(
+    *,
+    env: dict[str, str] | None = None,
+    gz_url: str = "",
+    gz_drone_id: int = 1,
+    phone_url: str = "",
+    phone_drone_id: int = 1,
+) -> dict[tuple[int, str], str]:
+    """Collect configured (drone_id, source) -> url entries from params and environment variables."""
+    env_map = os.environ if env is None else env
+    configs: dict[tuple[int, str], str] = {}
+
+    raw_json = str(env_map.get(ENV_CAMERA_SOURCES_JSON, "")).strip()
+    if raw_json:
+        parsed = json.loads(raw_json)
+        items = parsed.items() if isinstance(parsed, dict) else enumerate(parsed)
+        for key_or_idx, val in items:
+            if isinstance(val, dict):
+                did = int(val["drone_id"])
+                src = normalize_camera_source(val["source"])
+                url = str(val["url"]).strip()
+            else:
+                did_s, src_s = str(key_or_idx).split(":", 1)
+                did = int(did_s)
+                src = normalize_camera_source(src_s)
+                url = str(val).strip()
+            if did >= 1 and url:
+                configs[(did, src)] = url
+
+    resolved_gz_url = str(gz_url or env_map.get(ENV_GZ_CAMERA_URL, "")).strip()
+    if resolved_gz_url:
+        did = int(gz_drone_id if gz_url else (str(env_map.get(ENV_GZ_CAMERA_DRONE_ID, "1")).strip() or "1"))
+        if did >= 1:
+            configs[(did, "gz")] = resolved_gz_url
+
+    resolved_phone_url = str(phone_url or env_map.get(ENV_CAMERA_URL, "")).strip()
+    if resolved_phone_url:
+        did = int(phone_drone_id if phone_url else (str(env_map.get(ENV_CAMERA_DRONE_ID, "1")).strip() or "1"))
+        if did >= 1:
+            configs[(did, "phone")] = resolved_phone_url
+
+    return configs
 
 
 def redact_url_credentials(url: str) -> str:
@@ -383,7 +504,7 @@ def build_ffmpeg_cmd(
 
 
 class OnDemandFFmpegCameraSource:
-    """Manage on-demand ffmpeg capture worker started only when active demand matches drone_id."""
+    """Manage on-demand ffmpeg capture worker started only when active viewers demand (drone_id, source)."""
 
     def __init__(
         self,
@@ -391,6 +512,7 @@ class OnDemandFFmpegCameraSource:
         drone_id: int,
         camera_url: str,
         on_frame: Callable[[bytes], None],
+        source: str = "phone",
         on_log: Callable[[str], None] | None = None,
         max_width: int = DEFAULT_MAX_WIDTH,
         max_height: int = DEFAULT_MAX_HEIGHT,
@@ -398,6 +520,10 @@ class OnDemandFFmpegCameraSource:
         popen_fn: Callable[..., subprocess.Popen] = subprocess.Popen,
     ) -> None:
         self.drone_id = int(drone_id)
+        if self.drone_id < 1:
+            raise ValueError(f"drone_id must be >= 1, got {drone_id!r}")
+        self.source = normalize_camera_source(source)
+        self.stream_key: tuple[int, str] = (self.drone_id, self.source)
         self.camera_url = camera_url.strip()
         self._on_frame = on_frame
         self._on_log = on_log or (lambda _m: None)
@@ -429,22 +555,39 @@ class OnDemandFFmpegCameraSource:
                 and self._thread.is_alive()
             )
 
-    def set_demand(self, requested_drone_id: int) -> None:
-        """Start capture/encode worker iff requested_drone_id == self.drone_id, else terminate immediately."""
-        should_run = int(requested_drone_id) == self.drone_id and self.is_url_valid() and not self._shutdown
+    def set_active_streams(self, active_streams: Iterable[tuple[int, str]]) -> None:
+        """Start worker iff (self.drone_id, self.source) is in active_streams, else stop immediately."""
+        wanted_keys = {(int(did), normalize_camera_source(src)) for did, src in active_streams}
+        should_run = self.stream_key in wanted_keys and self.is_url_valid() and not self._shutdown
         with self._lock:
             if should_run == self._want_active and (not should_run or (self._thread and self._thread.is_alive())):
                 return
             self._want_active = should_run
             if should_run:
-                self._thread = threading.Thread(target=self._run_loop, name=f"cam-bridge-{self.drone_id}", daemon=True)
+                self._thread = threading.Thread(
+                    target=self._run_loop,
+                    name=f"cam-bridge-{self.drone_id}-{self.source}",
+                    daemon=True,
+                )
                 self._thread.start()
                 self._on_log(
-                    f"Camera bridge ACTIVE for drone_{self.drone_id}: {redact_url_credentials(self.camera_url)}"
+                    f"Camera bridge ACTIVE for drone_{self.drone_id}/{self.source}: "
+                    f"{redact_url_credentials(self.camera_url)}"
                 )
             else:
                 self._terminate_proc_locked()
-                self._on_log(f"Camera bridge IDLE for drone_{self.drone_id} (demand={requested_drone_id})")
+                self._on_log(
+                    f"Camera bridge IDLE for drone_{self.drone_id}/{self.source} "
+                    f"(active={sorted(wanted_keys)})"
+                )
+
+    def set_demand(self, requested: int | Iterable[tuple[int, str]]) -> None:
+        """Compatibility helper accepting either a single drone_id int or iterable of (drone_id, source)."""
+        if isinstance(requested, int):
+            req_id = int(requested)
+            self.set_active_streams([(req_id, self.source)] if req_id > 0 else [])
+            return
+        self.set_active_streams(requested)
 
     def shutdown(self) -> None:
         with self._lock:
@@ -526,92 +669,136 @@ class OnDemandFFmpegCameraSource:
 
 
 class CameraBridgeNode:
-    """ROS2 node bridging SWARM_PHONE_CAMERA_URL on demand to /drone_<k>/camera/image_raw/compressed."""
+    """ROS2 node bridging Gazebo and phone streams on demand to /drone_<k>/camera/<src>/image_raw/compressed."""
 
     def __init__(self) -> None:
+        from functools import partial
         import rclpy
         from rclpy.node import Node
         from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
         from sensor_msgs.msg import CompressedImage
-        from std_msgs.msg import Int32
+        from std_msgs.msg import String
 
         self._rclpy = rclpy
         self._CompressedImage = CompressedImage
         self.node = Node("camera_bridge")
 
-        env_url = os.environ.get(ENV_CAMERA_URL, "").strip()
-        env_did_raw = os.environ.get(ENV_CAMERA_DRONE_ID, "1").strip() or "1"
-        env_did = int(env_did_raw)
+        env_phone_url = os.environ.get(ENV_CAMERA_URL, "").strip()
+        env_phone_did = int(os.environ.get(ENV_CAMERA_DRONE_ID, "1").strip() or "1")
+        env_gz_url = os.environ.get(ENV_GZ_CAMERA_URL, "").strip()
+        env_gz_did = int(os.environ.get(ENV_GZ_CAMERA_DRONE_ID, "1").strip() or "1")
 
-        self.node.declare_parameter("drone_id", env_did)
+        self.node.declare_parameter("gz_camera_url", env_gz_url)
+        self.node.declare_parameter("gz_drone_id", env_gz_did)
+        self.node.declare_parameter("phone_camera_url", env_phone_url)
+        self.node.declare_parameter("phone_drone_id", env_phone_did)
         self.node.declare_parameter("max_width", DEFAULT_MAX_WIDTH)
         self.node.declare_parameter("max_height", DEFAULT_MAX_HEIGHT)
         self.node.declare_parameter("max_fps", DEFAULT_MAX_FPS)
 
-        self.drone_id = int(self.node.get_parameter("drone_id").value)
+        gz_url = str(self.node.get_parameter("gz_camera_url").value).strip()
+        gz_did = int(self.node.get_parameter("gz_drone_id").value)
+        phone_url = str(self.node.get_parameter("phone_camera_url").value).strip()
+        phone_did = int(self.node.get_parameter("phone_drone_id").value)
         max_w = int(self.node.get_parameter("max_width").value)
         max_h = int(self.node.get_parameter("max_height").value)
         max_fps = float(self.node.get_parameter("max_fps").value)
 
-        topic = camera_compressed_topic(self.drone_id)
-        self.pub = self.node.create_publisher(CompressedImage, topic, 1)
-        self._demand_lock = threading.Lock()
-        self._latest_demand = 0
-
-        self.source = OnDemandFFmpegCameraSource(
-            drone_id=self.drone_id,
-            camera_url=env_url,
-            on_frame=self._publish_jpeg,
-            on_log=lambda m: self.node.get_logger().info(m),
-            max_width=max_w,
-            max_height=max_h,
-            max_fps=max_fps,
+        configs = resolve_camera_source_configs(
+            gz_url=gz_url,
+            gz_drone_id=gz_did,
+            phone_url=phone_url,
+            phone_drone_id=phone_did,
         )
-        if not env_url:
-            self.node.get_logger().info(
-                f"Camera bridge idle: {ENV_CAMERA_URL} is unset (topic={topic}, cmd={shlex.quote(ENV_CAMERA_URL)})"
-            )
-        else:
-            self.node.get_logger().info(
-                f"Camera bridge configured for {topic} from {ENV_CAMERA_URL}={redact_url_credentials(env_url)} (waiting for viewer)"
-            )
 
-        demand_qos = QoSProfile(
+        self.pubs: dict[tuple[int, str], Any] = {}
+        self.sources: dict[tuple[int, str], OnDemandFFmpegCameraSource] = {}
+        self._demand_lock = threading.Lock()
+        self._latest_active: list[tuple[int, str]] = []
+
+        latched_qos = QoSProfile(
             depth=1,
             durability=DurabilityPolicy.TRANSIENT_LOCAL,
             reliability=ReliabilityPolicy.RELIABLE,
         )
-        self.node.create_subscription(Int32, CAMERA_DEMAND_TOPIC, self._on_demand, demand_qos)
+        self.sources_pub = self.node.create_publisher(String, CAMERA_SOURCES_TOPIC, latched_qos)
 
-    def _publish_jpeg(self, frame_bytes: bytes) -> None:
+        configured_meta: list[dict[str, Any]] = []
+        for (did, src), url in sorted(configs.items()):
+            topic = camera_compressed_topic(did, src)
+            worker = OnDemandFFmpegCameraSource(
+                drone_id=did,
+                source=src,
+                camera_url=url,
+                on_frame=partial(self._publish_jpeg, did, src),
+                on_log=lambda m: self.node.get_logger().info(m),
+                max_width=max_w,
+                max_height=max_h,
+                max_fps=max_fps,
+            )
+            if not worker.is_url_valid():
+                self.node.get_logger().warning(
+                    f"Skipping invalid camera URL for drone_{did}/{src}: {redact_url_credentials(url)}"
+                )
+                continue
+            self.pubs[(did, src)] = self.node.create_publisher(CompressedImage, topic, 1)
+            self.sources[(did, src)] = worker
+            configured_meta.append({
+                "drone_id": did,
+                "source": src,
+                "topic": topic,
+                "available": True,
+            })
+            self.node.get_logger().info(
+                f"Camera bridge configured for {topic} from {redact_url_credentials(url)} (waiting for viewer)"
+            )
+
+        if not self.sources:
+            self.node.get_logger().info(
+                f"Camera bridge idle: neither {ENV_GZ_CAMERA_URL} nor {ENV_CAMERA_URL} is set "
+                f"(cmd={shlex.quote(ENV_CAMERA_URL)})"
+            )
+
+        self.sources_pub.publish(String(data=json.dumps({"sources": configured_meta})))
+        self.node.create_subscription(String, CAMERA_STREAMS_TOPIC, self._on_streams_demand, latched_qos)
+
+    def _publish_jpeg(self, drone_id: int, source: str, frame_bytes: bytes) -> None:
         if not self._rclpy.ok():
+            return
+        pub = self.pubs.get((drone_id, source))
+        if pub is None:
             return
         msg = self._CompressedImage()
         msg.header.stamp = self.node.get_clock().now().to_msg()
-        msg.header.frame_id = f"drone_{self.drone_id}_camera"
+        msg.header.frame_id = f"drone_{drone_id}_camera_{source}"
         msg.format = "jpeg"
         msg.data = frame_bytes
         try:
-            self.pub.publish(msg)
+            pub.publish(msg)
         except Exception:
             pass
 
-    def _on_demand(self, msg: object) -> None:
-        did = int(getattr(msg, "data", 0))
+    def _on_streams_demand(self, msg: object) -> None:
+        active = parse_camera_streams_payload(
+            str(getattr(msg, "data", "")),
+            max_streams=MAX_ACTIVE_CAMERA_STREAMS,
+        )
         with self._demand_lock:
-            self._latest_demand = did
-        self.source.set_demand(did)
+            self._latest_active = list(active)
+        for worker in self.sources.values():
+            worker.set_active_streams(active)
 
     def spin_and_close(self) -> None:
         try:
             self._rclpy.spin(self.node)
         finally:
-            self.source.shutdown()
+            for worker in self.sources.values():
+                worker.shutdown()
             self.node.destroy_node()
 
 
 def main() -> None:
-    """Entry point for on-demand phone camera ROS2 bridge."""
+    """Entry point for on-demand Gazebo and phone camera ROS2 bridge."""
     import rclpy
 
     rclpy.init()

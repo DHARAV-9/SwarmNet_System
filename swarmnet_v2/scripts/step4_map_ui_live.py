@@ -135,13 +135,15 @@ def main() -> int:
         )
 
         phone_url = os.environ.get("SWARM_PHONE_CAMERA_URL", "").strip()
-        cam_url = phone_url or ("http://px4_sitl:17050/video" if args.camera_drone_id > 0 else "")
-        cam_drone = os.environ.get("SWARM_PHONE_CAMERA_DRONE_ID", "").strip() or str(max(1, args.camera_drone_id))
-        cam_env = (
-            f"export SWARM_PHONE_CAMERA_URL='{cam_url}' SWARM_PHONE_CAMERA_DRONE_ID={cam_drone} && "
-            if cam_url
-            else ""
-        )
+        phone_drone = os.environ.get("SWARM_PHONE_CAMERA_DRONE_ID", "").strip() or "1"
+        gz_url = f"http://px4_sitl:17050/video" if args.camera_drone_id > 0 else ""
+        gz_drone = str(args.camera_drone_id) if args.camera_drone_id > 0 else "1"
+        env_parts: list[str] = []
+        if gz_url:
+            env_parts.append(f"SWARM_GZ_CAMERA_URL='{gz_url}' SWARM_GZ_CAMERA_DRONE_ID={gz_drone}")
+        if phone_url:
+            env_parts.append(f"SWARM_PHONE_CAMERA_URL='{phone_url}' SWARM_PHONE_CAMERA_DRONE_ID={phone_drone}")
+        cam_env = ("export " + " ".join(env_parts) + " && ") if env_parts else ""
 
         bg_procs.append((
             "ros2_nodes",

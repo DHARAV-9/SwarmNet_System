@@ -84,7 +84,7 @@ class _FakeBackend:
         self.goals: list[tuple[float, float]] = []
         self.cancelled = False
         self.params: list[dict] = []
-        self.demands: list[int] = []
+        self.demands: list[list[tuple[int, str]]] = []
         self.camera_hub = CameraStreamHub(self.n_drones, on_demand_changed=self.demands.append)
 
     def get_state(self) -> dict:
@@ -117,8 +117,10 @@ class _FakeBackend:
         self.params.append(params)
         return {"ok": True}
 
-    def acquire_camera_viewer(self, drone_id: int) -> int:
-        return self.camera_hub.acquire_viewer(drone_id)
+    def acquire_camera_viewer(
+        self, drone_id: int, source: str = "gz", slot: str | int | None = None
+    ) -> int:
+        return self.camera_hub.acquire_viewer(drone_id, source=source, slot=slot)
 
     def wait_camera_frame(self, token: int, last_seq: int, timeout_s: float = 0.25) -> tuple[bool, int, bytes | None]:
         return self.camera_hub.wait_next_frame(token, last_seq, timeout_s=timeout_s)
@@ -126,8 +128,11 @@ class _FakeBackend:
     def release_camera_viewer(self, token: int) -> None:
         self.camera_hub.release_viewer(token)
 
-    def stop_camera_streams(self) -> dict:
-        self.camera_hub.stop_all()
+    def stop_camera_streams(self, slot: str | int | None = None) -> dict:
+        if slot is not None and str(slot).strip() != "":
+            self.camera_hub.stop_slot(slot)
+        else:
+            self.camera_hub.stop_all()
         return {"ok": True}
 
 
@@ -195,6 +200,9 @@ def test_map_http_handler_routes_and_zero_bind() -> None:
         assert "/api/teleop" in html
         assert "/api/camera/stream" in html
         assert "/api/camera/stop" in html
+        assert "cameraDock" in html
+        assert "camSrcSel0" in html
+        assert "camSrcSel1" in html
         assert "keydown" in html
         assert "blur" in html
         assert "150" in html
@@ -238,30 +246,43 @@ def test_map_http_handler_routes_and_zero_bind() -> None:
 
         code, _ = _dispatch(handler_cls, b"GET /api/camera/stream?id=9 HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n")
         assert code == 400
+        code, _ = _dispatch(handler_cls, b"GET /api/camera/stream?id=1&src=bad HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n")
+        assert code == 400
 
         # While no viewer is active, push_frame drops frames cleanly without storing/encoding
-        jpg = _make_sof0_jpeg(320, 240)
-        assert fake.camera_hub.push_frame(1, jpg) is False
+        jpg_gz = _make_sof0_jpeg(320, 240)
+        jpg_ph = _make_sof0_jpeg(640, 480)
+        assert fake.camera_hub.push_frame(1, jpg_gz, source="gz") is False
+        assert fake.camera_hub.push_frame(1, jpg_ph, source="phone") is False
 
         stop_ev = threading.Event()
         def _feed() -> None:
             while not stop_ev.is_set():
-                fake.camera_hub.push_frame(1, jpg)
+                fake.camera_hub.push_frame(1, jpg_gz, source="gz")
+                fake.camera_hub.push_frame(1, jpg_ph, source="phone")
                 stop_ev.wait(0.03)
         t = threading.Thread(target=_feed, daemon=True)
         t.start()
         try:
-            code, mjpeg_body = _dispatch(
+            code_gz, body_gz = _dispatch(
                 handler_cls,
-                b"GET /api/camera/stream?id=1&max_frames=2 HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n",
+                b"GET /api/camera/stream?id=1&src=gz&slot=0&max_frames=2 HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n",
+            )
+            code_ph, body_ph = _dispatch(
+                handler_cls,
+                b"GET /api/camera/stream?id=1&src=phone&slot=1&max_frames=2 HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n",
             )
         finally:
             stop_ev.set()
             t.join(timeout=1.0)
-        assert code == 200
-        assert mjpeg_body.count(b"--frame\r\nContent-Type: image/jpeg\r\n") == 2
-        assert fake.demands[:2] == [1, 0]
+        assert code_gz == 200
+        assert code_ph == 200
+        assert body_gz.count(b"--frame\r\nContent-Type: image/jpeg\r\n") == 2
+        assert body_ph.count(b"--frame\r\nContent-Type: image/jpeg\r\n") == 2
+        assert fake.demands == [[(1, "gz")], [], [(1, "phone")], []]
 
+        code, _ = _dispatch(handler_cls, _post_bytes("/api/camera/stop", {"slot": 0}))
+        assert code == 200
         code, _ = _dispatch(handler_cls, _post_bytes("/api/camera/stop", {}))
         assert code == 200
     finally:
