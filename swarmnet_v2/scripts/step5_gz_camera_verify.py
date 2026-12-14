@@ -6,7 +6,6 @@ from __future__ import annotations
 import json
 import os
 from pathlib import Path
-import statistics
 import subprocess
 import sys
 import threading
@@ -49,100 +48,18 @@ STEP4_NO_GZ_CAMERA_BASELINE = {
     },
 }
 
-IN_CONTAINER_SCENE_PROBE = r"""
-import io, json, time, urllib.request
-import numpy as np
-from PIL import Image
-from swarmnet_master.camera_bridge_node import extract_jpeg_frames
-
-def _fetch_json(url: str) -> dict:
-    with urllib.request.urlopen(url, timeout=5.0) as resp:
-        return json.loads(resp.read().decode("utf-8"))
-
-def _pgrep_ffmpeg() -> int:
-    import subprocess
-    res = subprocess.run(["pgrep", "-fc", "ffmpeg"], capture_output=True, text=True)
-    if res.returncode != 0:
-        return 0
-    return int(res.stdout.strip() or "0")
-
-pre_health = _fetch_json("http://px4_sitl:17050/healthz")
-
-frames_meta = []
-during_health = None
-buf = b""
-req = urllib.request.Request("http://127.0.0.1:18080/api/camera/stream?id=1")
-t0 = time.monotonic()
-with urllib.request.urlopen(req, timeout=15.0) as resp:
-    while len(frames_meta) < 5 and (time.monotonic() - t0) < 12.0:
-        chunk = resp.read(4096)
-        if not chunk:
-            break
-        buf += chunk
-        extracted, buf = extract_jpeg_frames(buf)
-        for jpeg in extracted:
-            img = Image.open(io.BytesIO(jpeg)).convert("RGB")
-            arr = np.asarray(img, dtype=np.float32)
-            frames_meta.append({
-                "width": int(img.width),
-                "height": int(img.height),
-                "bytes": len(jpeg),
-                "pixel_min": float(arr.min()),
-                "pixel_max": float(arr.max()),
-                "pixel_mean": float(arr.mean()),
-                "pixel_std": float(arr.std()),
-            })
-        if len(frames_meta) >= 2 and during_health is None:
-            during_health = _fetch_json("http://px4_sitl:17050/healthz")
-
-stop_req = urllib.request.Request("http://127.0.0.1:18080/api/camera/stop", method="POST", data=b"{}")
-with urllib.request.urlopen(stop_req, timeout=5.0) as resp:
-    stop_resp = json.loads(resp.read().decode("utf-8"))
-
-post_health = None
-ffmpeg_after = -1
-deadline = time.monotonic() + 8.0
-while time.monotonic() < deadline:
-    post_health = _fetch_json("http://px4_sitl:17050/healthz")
-    ffmpeg_after = _pgrep_ffmpeg()
-    if not post_health.get("subscribed") and post_health.get("active_clients", 1) == 0 and ffmpeg_after == 0:
-        break
-    time.sleep(0.25)
-
-print("SCENE_PROBE_JSON:" + json.dumps({
-    "pre_health": pre_health,
-    "during_health": during_health,
-    "post_health": post_health,
-    "stop_resp": stop_resp,
-    "ffmpeg_after": ffmpeg_after,
-    "frame_count": len(frames_meta),
-    "frames": frames_meta,
-    "min_pixel_std": min((f["pixel_std"] for f in frames_meta), default=0.0),
-    "max_width": max((f["width"] for f in frames_meta), default=0),
-    "max_height": max((f["height"] for f in frames_meta), default=0),
-}))
-"""
-
-
 def _fetch_gz_bridge_health() -> dict:
-    res = run_fg(
-        "ros2_nodes",
-        "python3 -c \"import urllib.request; print(urllib.request.urlopen('http://px4_sitl:17050/healthz', timeout=5.0).read().decode())\"",
+    res = subprocess.run(
+        _docker_cmd(
+            "ros2_nodes",
+            "python3 -c \"import urllib.request; print(urllib.request.urlopen('http://px4_sitl:17050/healthz', timeout=5.0).read().decode())\"",
+        ),
+        capture_output=True,
+        text=True,
+        check=True,
         timeout=15.0,
     )
     return json.loads(res.stdout.strip().splitlines()[-1])
-
-
-def _run_scene_probe() -> dict:
-    ros_env = "source /opt/ros/humble/setup.bash && source /ros2_ws/install/setup.bash"
-    cmd = f"{ros_env} && python3 - <<'PYEOF'\n{IN_CONTAINER_SCENE_PROBE}\nPYEOF"
-    res = subprocess.run(_docker_cmd("ros2_nodes", cmd), capture_output=True, text=True, timeout=30.0)
-    if res.returncode != 0:
-        raise RuntimeError(f"Scene probe failed (rc={res.returncode}):\n{res.stdout}\n{res.stderr}")
-    for line in res.stdout.splitlines():
-        if line.startswith("SCENE_PROBE_JSON:"):
-            return json.loads(line.split("SCENE_PROBE_JSON:", 1)[1])
-    raise RuntimeError(f"Scene probe did not emit SCENE_PROBE_JSON:\n{res.stdout}\n{res.stderr}")
 
 
 def _extract_resource_view(summary: dict) -> dict:
@@ -290,24 +207,12 @@ def main() -> int:
             timeout=260.0,
         )
 
-        # Scene sanity check: verify non-blank Gazebo camera frames flow end-to-end and cleanly stop afterward
-        scene_probe = _run_scene_probe()
-        assert scene_probe["pre_health"]["subscribed"] is False, f"Expected pre-probe gz bridge idle: {scene_probe}"
-        assert scene_probe["during_health"] is not None and scene_probe["during_health"]["subscribed"] is True, (
-            f"Expected active gz subscription during stream: {scene_probe}"
+        pre_gz_health = _fetch_gz_bridge_health()
+        assert pre_gz_health["subscribed"] is False and pre_gz_health["active_clients"] == 0, (
+            f"Expected gz_camera_bridge idle before stream: {pre_gz_health}"
         )
-        assert "x500_mono_cam_0" in str(scene_probe["during_health"].get("topic") or ""), (
-            f"Unexpected Gazebo camera topic: {scene_probe['during_health']}"
-        )
-        assert scene_probe["frame_count"] >= 3, f"Expected >= 3 JPEG frames in scene probe: {scene_probe}"
-        assert scene_probe["max_width"] <= 640 and scene_probe["max_height"] <= 480, f"Resolution exceeded 640x480: {scene_probe}"
-        assert scene_probe["min_pixel_std"] > 1.0, f"Rendered Gazebo camera frames appear blank: {scene_probe}"
-        assert scene_probe["post_health"]["subscribed"] is False and scene_probe["post_health"]["active_clients"] == 0, (
-            f"Gazebo bridge failed to unsubscribe after probe stop: {scene_probe}"
-        )
-        assert scene_probe["ffmpeg_after"] == 0, f"ffmpeg remained running after probe stop: {scene_probe}"
 
-        # Reset counters? No need; check deltas or run clean OFF/ON measurement while metric_collector + docker stats run
+        # Timed OFF -> ON -> STOP measurement while metric_collector + docker stats run
         docker_rows: list[dict[str, str | float]] = []
         stop_sampler = threading.Event()
         sampler_errors: list[str] = []
@@ -339,7 +244,7 @@ def main() -> int:
                 "ros2_nodes",
                 f"{ros_env} && python3 /swarmnet/scripts/step4_camera_driver.py "
                 f"--drone-id 1 --map-url http://127.0.0.1:18080 "
-                f"--off-duration-s 20 --on-duration-s 20 "
+                f"--off-duration-s 20 --on-duration-s 20 --min-pixel-std 1.0 "
                 f"--phase-file /evidence/step5_gz_camera_phases.json "
                 f"--output /evidence/step5_gz_camera_driver.json",
                 timeout=90.0,
@@ -407,10 +312,15 @@ def main() -> int:
             f"Dimensions out of bounds: {on_w}"
         )
         assert on_w["http_measured_fps"] <= 10.5, f"FPS exceeded 10 Hz cap: {on_w}"
+        assert on_w["min_pixel_std"] > 1.0, f"Rendered Gazebo camera frames appear blank: {on_w}"
         assert driver_report["post_stop"]["ffmpeg_procs"] == 0, f"ffmpeg did not stop: {driver_report}"
         assert driver_report["post_stop"]["active_streams"] == 0, f"active_streams != 0: {driver_report}"
         assert post_stop_gz_health["subscribed"] is False and post_stop_gz_health["active_clients"] == 0, (
             f"Gazebo camera bridge still subscribed after stop: {post_stop_gz_health}"
+        )
+        assert post_stop_gz_health["frames_encoded"] >= 30, f"Expected >= 30 Gazebo frames encoded: {post_stop_gz_health}"
+        assert "x500_mono_cam_0" in str(post_stop_gz_health.get("topic") or ""), (
+            f"Unexpected Gazebo camera topic: {post_stop_gz_health}"
         )
 
         # Compute deltas: (1) Step 5 ON vs OFF streaming cost, (2) Step 5 OFF vs Step 4 baseline (Gazebo camera render cost)
@@ -474,7 +384,7 @@ def main() -> int:
             "mavros": mavros_info,
             "safety_monitor_min_sep_violations": grid_min_sep_count,
             "overall_metrics": metrics_report,
-            "scene_probe": scene_probe,
+            "pre_gz_bridge": pre_gz_health,
             "post_stop_gz_bridge": post_stop_gz_health,
             "driver": driver_report,
             "sampler_errors": sampler_errors,
@@ -490,9 +400,10 @@ def main() -> int:
         d_tot = cost_deltas["gz_stream_on_minus_step4_no_gz_cam_on"]
         summary_lines = [
             "SwarmNet v2 Step 5 Live N=5 Gazebo Camera (gz_x500_mono_cam) Verification",
-            f"camera_drone=1 model=gz_x500_mono_cam sensor=640x480@5Hz_noshadow topic={scene_probe['during_health']['topic']}",
-            f"scene_probe: frames={scene_probe['frame_count']} max_dim={scene_probe['max_width']}x{scene_probe['max_height']} "
-            f"min_pixel_std={scene_probe['min_pixel_std']:.2f} "
+            f"camera_drone=1 model=gz_x500_mono_cam sensor=640x480@5Hz_noshadow topic={post_stop_gz_health['topic']}",
+            f"scene_content: frames={on_w['http_frames_received']} max_dim={on_w['max_frame_width']}x{on_w['max_frame_height']} "
+            f"min_pixel_std={on_w['min_pixel_std']:.2f} mean_pixel_std={on_w['mean_pixel_std']:.2f} "
+            f"luma_mean={on_w['mean_pixel_luma']:.1f} range=[{on_w['pixel_min']:.0f},{on_w['pixel_max']:.0f}] "
             f"(non-blank rendered Ogre2 headless frames confirmed)",
             f"mavros: starts={mavros_info['mavros_starts']} deaths={mavros_info['mavros_deaths']} "
             f"respawns={mavros_info['mavros_respawns']}",

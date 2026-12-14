@@ -4,19 +4,22 @@
 from __future__ import annotations
 
 import argparse
+import io
 import json
 from pathlib import Path
 import subprocess
 import time
 import urllib.request
 
+import numpy as np
+from PIL import Image
 import rclpy
 from rclpy.node import Node
 from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
 from sensor_msgs.msg import CompressedImage
 from std_msgs.msg import Int32, String
 
-from swarmnet_master.camera_bridge_node import extract_jpeg_frames, parse_jpeg_dimensions
+from swarmnet_master.camera_bridge_node import extract_jpeg_frames
 
 
 def _http_json(url: str, payload: dict | None = None, timeout_s: float = 5.0) -> tuple[int, dict]:
@@ -83,6 +86,7 @@ def main() -> int:
     parser.add_argument("--map-url", default="http://127.0.0.1:18080")
     parser.add_argument("--off-duration-s", type=float, default=20.0)
     parser.add_argument("--on-duration-s", type=float, default=20.0)
+    parser.add_argument("--min-pixel-std", type=float, default=0.0)
     parser.add_argument("--phase-file", required=True)
     parser.add_argument("--output", required=True)
     args = parser.parse_args()
@@ -132,6 +136,10 @@ def main() -> int:
         stream_req = urllib.request.Request(f"{args.map_url}/api/camera/stream?id={args.drone_id}", method="GET")
         http_buf = bytearray()
         received_dims: list[tuple[int, int]] = []
+        frame_stds: list[float] = []
+        frame_means: list[float] = []
+        frame_mins: list[float] = []
+        frame_maxs: list[float] = []
         http_frame_times: list[float] = []
         ffmpeg_samples_on: list[int] = []
         active_streams_seen: list[int] = []
@@ -152,9 +160,13 @@ def main() -> int:
                 if chunk:
                     http_buf.extend(chunk)
                     for jpg in extract_jpeg_frames(http_buf):
-                        dims = parse_jpeg_dimensions(jpg)
-                        if dims is not None:
-                            received_dims.append(dims)
+                        img = Image.open(io.BytesIO(jpg)).convert("RGB")
+                        received_dims.append((int(img.width), int(img.height)))
+                        arr = np.asarray(img, dtype=np.float32)
+                        frame_stds.append(float(arr.std()))
+                        frame_means.append(float(arr.mean()))
+                        frame_mins.append(float(arr.min()))
+                        frame_maxs.append(float(arr.max()))
                         http_frame_times.append(time.monotonic())
 
                 now_m = time.monotonic()
@@ -185,6 +197,16 @@ def main() -> int:
         max_w = max(w for w, _ in received_dims)
         max_h = max(h for _, h in received_dims)
         assert max_w <= 640 and max_h <= 480, f"Stream resolution exceeded 640x480: {max_w}x{max_h}"
+        min_pixel_std = min(frame_stds)
+        mean_pixel_std = sum(frame_stds) / len(frame_stds)
+        max_pixel_std = max(frame_stds)
+        mean_pixel_luma = sum(frame_means) / len(frame_means)
+        pixel_min = min(frame_mins)
+        pixel_max = max(frame_maxs)
+        if args.min_pixel_std > 0.0:
+            assert min_pixel_std >= args.min_pixel_std, (
+                f"Decoded frames appear blank: min_pixel_std={min_pixel_std:.3f} < {args.min_pixel_std}"
+            )
 
         # Phase 3: Stop stream and verify immediate shutdown back to 0 ffmpeg / 0 active viewers
         _http_json(f"{args.map_url}/api/camera/stop", {})
@@ -214,6 +236,12 @@ def main() -> int:
                 "http_measured_fps": measured_http_fps,
                 "max_frame_width": max_w,
                 "max_frame_height": max_h,
+                "min_pixel_std": min_pixel_std,
+                "mean_pixel_std": mean_pixel_std,
+                "max_pixel_std": max_pixel_std,
+                "mean_pixel_luma": mean_pixel_luma,
+                "pixel_min": pixel_min,
+                "pixel_max": pixel_max,
             },
             "post_stop": {
                 "ffmpeg_procs": ffmpeg_after_stop,
@@ -225,7 +253,8 @@ def main() -> int:
         Path(args.output).write_text(json.dumps(report, indent=2), encoding="utf-8")
         print(
             f"[step4] ON verified ({args.on_duration_s:.1f}s): http_frames={len(http_frame_times)} "
-            f"fps={measured_http_fps:.2f} max_dim={max_w}x{max_h} ffmpeg_after_stop={ffmpeg_after_stop}",
+            f"fps={measured_http_fps:.2f} max_dim={max_w}x{max_h} min_pixel_std={min_pixel_std:.2f} "
+            f"ffmpeg_after_stop={ffmpeg_after_stop}",
             flush=True,
         )
         return 0
