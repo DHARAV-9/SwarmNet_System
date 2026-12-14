@@ -200,18 +200,32 @@ def main() -> int:
     bg_procs: list[tuple[str, str, subprocess.Popen]] = []
 
     try:
-        bg_procs.append((
+        spawn_proc = start_bg(
             "px4_sitl",
             "step5_spawn",
-            start_bg(
-                "px4_sitl",
-                "step5_spawn",
-                f"python3 /px4_config/scripts/drone_spawn.py "
-                f"--n {n} --grid-width {grid_width} --spacing {spacing} --altitude {altitude} "
-                f"--camera-drone-id 1",
-            ),
-        ))
-        time.sleep(2.0)
+            f"python3 /px4_config/scripts/drone_spawn.py "
+            f"--n {n} --grid-width {grid_width} --spacing {spacing} --altitude {altitude} "
+            f"--camera-drone-id 1 --camera-width 640 --camera-height 480 --camera-fps 5.0",
+        )
+        bg_procs.append(("px4_sitl", "step5_spawn", spawn_proc))
+
+        # Wait for all 5 PX4 instances + Gazebo camera world to complete boot before starting MAVROS
+        boot_deadline = time.monotonic() + 150.0
+        while time.monotonic() < boot_deadline:
+            if spawn_proc.poll() is not None:
+                raise RuntimeError(f"step5_spawn exited early with rc={spawn_proc.returncode}")
+            chk = subprocess.run(
+                _docker_cmd("px4_sitl", "cat /tmp/step7_step5_spawn.log 2>/dev/null || true"),
+                capture_output=True,
+                text=True,
+            )
+            if "5 PX4 vehicles started" in chk.stdout:
+                print(chk.stdout.strip(), flush=True)
+                break
+            time.sleep(1.0)
+        else:
+            raise TimeoutError("Timed out waiting for 5 PX4 vehicles to start in step5_spawn")
+
         bg_procs.append((
             "px4_sitl",
             "step5_truth",
@@ -246,8 +260,8 @@ def main() -> int:
         run_fg(
             "ros2_nodes",
             f"{ros_env} && python3 /swarmnet/scripts/fleet_hover_control.py calibrate "
-            f"--n-drones {n} --output /tmp/step5_params.yaml --port 17000 --settle 2.0 --timeout 240",
-            timeout=260.0,
+            f"--n-drones {n} --output /tmp/step5_params.yaml --port 17000 --settle 2.0 --timeout 120",
+            timeout=140.0,
         )
 
         bg_procs.append((
@@ -447,6 +461,14 @@ def main() -> int:
             "n_drones": n,
             "camera_drone_id": 1,
             "camera_model": "gz_x500_mono_cam",
+            "sensor_config": {
+                "width": 640,
+                "height": 480,
+                "update_rate_hz": 5.0,
+                "cast_shadows": False,
+                "stock_1280x960_30hz_observed_n5_gz_rtf": 0.0087,
+                "note": "Stock 1280x960@30Hz+shadows reduced N=5 Gazebo RTF to ~0.0087 under CPU Ogre2/llvmpipe and broke MAVROS heartbeat; sensor configured at 640x480@5Hz without shadows.",
+            },
             "source_url": "http://px4_sitl:17050/video",
             "headless_rendering": "ogre2_default_headless",
             "mavros": mavros_info,
@@ -468,7 +490,7 @@ def main() -> int:
         d_tot = cost_deltas["gz_stream_on_minus_step4_no_gz_cam_on"]
         summary_lines = [
             "SwarmNet v2 Step 5 Live N=5 Gazebo Camera (gz_x500_mono_cam) Verification",
-            f"camera_drone=1 model=gz_x500_mono_cam topic={scene_probe['during_health']['topic']}",
+            f"camera_drone=1 model=gz_x500_mono_cam sensor=640x480@5Hz_noshadow topic={scene_probe['during_health']['topic']}",
             f"scene_probe: frames={scene_probe['frame_count']} max_dim={scene_probe['max_width']}x{scene_probe['max_height']} "
             f"min_pixel_std={scene_probe['min_pixel_std']:.2f} "
             f"(non-blank rendered Ogre2 headless frames confirmed)",

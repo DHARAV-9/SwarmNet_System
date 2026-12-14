@@ -149,13 +149,64 @@ def test_drone_spawn_camera_env_and_truth_pattern(monkeypatch) -> None:
     import gz_truth_streamer  # noqa: E402
 
     fleet = drone_spawn.build_instances(3, 2, 2.5, 2.0)
-    env0, _ = drone_spawn.px4_command(Path("/tmp/runs"), fleet[0], camera_drone_id=1)
-    env1, _ = drone_spawn.px4_command(Path("/tmp/runs"), fleet[1], camera_drone_id=1)
+    env0, _ = drone_spawn.px4_command(
+        Path("/tmp/runs"), fleet[0], camera_drone_id=1, camera_model_name="x500_mono_cam_0"
+    )
+    env1, _ = drone_spawn.px4_command(
+        Path("/tmp/runs"), fleet[1], camera_drone_id=1, camera_model_name="x500_mono_cam_0"
+    )
     assert env0["PX4_SYS_AUTOSTART"] == "4010"
     assert env0["PX4_SIM_MODEL"] == "gz_x500_mono_cam"
+    assert env0["PX4_GZ_MODEL_NAME"] == "x500_mono_cam_0"
     assert env1["PX4_SYS_AUTOSTART"] == "4001"
     assert env1["PX4_SIM_MODEL"] == "gz_x500"
+    assert "PX4_GZ_MODEL_NAME" not in env1
 
     assert gz_truth_streamer.MODEL_PATTERN.match("x500_mono_cam_0").group(1) == "0"
     assert gz_truth_streamer.MODEL_PATTERN.match("x500_1").group(1) == "1"
+
+
+def test_prepare_camera_sdf_assets(tmp_path: Path) -> None:
+    import drone_spawn  # noqa: E402
+
+    worlds = tmp_path / "worlds"
+    models = tmp_path / "models"
+    worlds.mkdir()
+    (models / "mono_cam").mkdir(parents=True)
+    (models / "x500_mono_cam").mkdir(parents=True)
+    (models / "x500").mkdir(parents=True)
+    (worlds / "default.sdf").write_text(
+        "<world><scene><shadows>true</shadows></scene><light><cast_shadows>true</cast_shadows></light></world>",
+        encoding="utf-8",
+    )
+    (models / "mono_cam" / "model.sdf").write_text(
+        "<sensor><image><width>1280</width><height>960</height></image><update_rate>30</update_rate><visualize>true</visualize></sensor>",
+        encoding="utf-8",
+    )
+    (models / "x500_mono_cam" / "model.sdf").write_text(
+        "<model><include><uri>x500</uri></include><include><uri>model://mono_cam</uri></include></model>",
+        encoding="utf-8",
+    )
+    (models / "x500" / "model.sdf").write_text("<model/>", encoding="utf-8")
+
+    out_dir = tmp_path / "run"
+    out_dir.mkdir()
+    w_sdf, xm_sdf = drone_spawn.prepare_camera_sdf_assets(
+        out_dir,
+        width=640,
+        height=480,
+        fps=5.0,
+        shadows=False,
+        px4_models_dir=models,
+        px4_worlds_dir=worlds,
+    )
+    w_txt = w_sdf.read_text(encoding="utf-8")
+    mc_txt = (out_dir / "swarm_mono_cam.sdf").read_text(encoding="utf-8")
+    xm_txt = xm_sdf.read_text(encoding="utf-8")
+    assert "<shadows>false</shadows>" in w_txt
+    assert "<cast_shadows>false</cast_shadows>" in w_txt
+    assert "<width>640</width>" in mc_txt and "<height>480</height>" in mc_txt
+    assert "<update_rate>5</update_rate>" in mc_txt and "<visualize>false</visualize>" in mc_txt
+    assert str(models / "x500" / "model.sdf") in xm_txt
+    assert str(out_dir / "swarm_mono_cam.sdf") in xm_txt
 
