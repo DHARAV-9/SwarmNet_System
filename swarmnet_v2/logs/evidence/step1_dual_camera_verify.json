@@ -1,0 +1,760 @@
+{
+  "n_drones": 5,
+  "gz_drone_id": 1,
+  "phone_drone_id": 1,
+  "phone_source_mode": "fixture",
+  "topics": {
+    "gz": "/drone_1/camera/gz/image_raw/compressed",
+    "phone": "/drone_1/camera/phone/image_raw/compressed"
+  },
+  "mavros": {
+    "mavros_starts": 5,
+    "mavros_deaths": 0,
+    "mavros_respawn_msgs": 0,
+    "mavros_respawns": 0
+  },
+  "safety_monitor_min_sep_violations": 0,
+  "overall_metrics": {
+    "sample_count": 3515,
+    "tick_count": 703,
+    "n_drones": 5,
+    "duration_wall_s": 70.2002968788147,
+    "duration_sim_s": 40.604,
+    "real_time_factor": 0.5784021123171863,
+    "mean_gz_rtf": 0.7078081966640041,
+    "min_separation_m": 1.9036294125856832,
+    "stale_samples": 1,
+    "battery_invalid_samples": 1,
+    "battery_freeze_samples": 0,
+    "battery_freeze_drones": [],
+    "truth_error": {
+      "count": 3515,
+      "rms_m": 0.05271246944474055,
+      "p95_m": 0.08789100528304308,
+      "max_m": 0.24660963436642022
+    },
+    "est_error": {
+      "count": 3514,
+      "rms_m": 0.02745763786443024,
+      "p95_m": 0.03925640803818621,
+      "max_m": 0.23705259796586914
+    },
+    "estimator_error": {
+      "count": 3514,
+      "rms_m": 0.04125184540762286,
+      "p95_m": 0.06886868165681839,
+      "max_m": 0.08832140496888614
+    },
+    "per_drone": {
+      "1": {
+        "truth_error": {
+          "count": 703,
+          "rms_m": 0.061985656520360505,
+          "p95_m": 0.08865468754385164,
+          "max_m": 0.10097264227697532
+        },
+        "est_error": {
+          "count": 702,
+          "rms_m": 0.022387888891737907,
+          "p95_m": 0.0381568023168258,
+          "max_m": 0.043502543397742933
+        },
+        "estimator_error": {
+          "count": 702,
+          "rms_m": 0.05177650365126518,
+          "p95_m": 0.07745466356886224,
+          "max_m": 0.0872961262593103
+        },
+        "stale_samples": 1,
+        "battery_invalid_samples": 1,
+        "battery_freeze_samples": 0
+      },
+      "2": {
+        "truth_error": {
+          "count": 703,
+          "rms_m": 0.04780490037319383,
+          "p95_m": 0.06983300778367255,
+          "max_m": 0.07577952398164331
+        },
+        "est_error": {
+          "count": 703,
+          "rms_m": 0.023019273963700477,
+          "p95_m": 0.03212653019408211,
+          "max_m": 0.0410213193851905
+        },
+        "estimator_error": {
+          "count": 703,
+          "rms_m": 0.03849866884843926,
+          "p95_m": 0.051840937268756056,
+          "max_m": 0.06056272432744916
+        },
+        "stale_samples": 0,
+        "battery_invalid_samples": 0,
+        "battery_freeze_samples": 0
+      },
+      "3": {
+        "truth_error": {
+          "count": 703,
+          "rms_m": 0.03535355822370031,
+          "p95_m": 0.057939616992966625,
+          "max_m": 0.0647014446940148
+        },
+        "est_error": {
+          "count": 703,
+          "rms_m": 0.023411989466946826,
+          "p95_m": 0.03876525092977018,
+          "max_m": 0.049304672692720763
+        },
+        "estimator_error": {
+          "count": 703,
+          "rms_m": 0.024928463987942545,
+          "p95_m": 0.039098496383961574,
+          "max_m": 0.046119639179280435
+        },
+        "stale_samples": 0,
+        "battery_invalid_samples": 0,
+        "battery_freeze_samples": 0
+      },
+      "4": {
+        "truth_error": {
+          "count": 703,
+          "rms_m": 0.04828316325608021,
+          "p95_m": 0.06929247939838769,
+          "max_m": 0.07740522273718096
+        },
+        "est_error": {
+          "count": 703,
+          "rms_m": 0.02098191603383992,
+          "p95_m": 0.03448596502584694,
+          "max_m": 0.04721359189467449
+        },
+        "estimator_error": {
+          "count": 703,
+          "rms_m": 0.0410214304678721,
+          "p95_m": 0.05962329628511447,
+          "max_m": 0.0689102454592749
+        },
+        "stale_samples": 0,
+        "battery_invalid_samples": 0,
+        "battery_freeze_samples": 0
+      },
+      "5": {
+        "truth_error": {
+          "count": 703,
+          "rms_m": 0.06468658383136812,
+          "p95_m": 0.10232330416711449,
+          "max_m": 0.24660963436642022
+        },
+        "est_error": {
+          "count": 703,
+          "rms_m": 0.041830411494356,
+          "p95_m": 0.0831988117399272,
+          "max_m": 0.23705259796586914
+        },
+        "estimator_error": {
+          "count": 703,
+          "rms_m": 0.04519763902233241,
+          "p95_m": 0.080890431480033,
+          "max_m": 0.08832140496888614
+        },
+        "stale_samples": 0,
+        "battery_invalid_samples": 0,
+        "battery_freeze_samples": 0
+      }
+    }
+  },
+  "pre_gz_bridge": {
+    "ok": true,
+    "topic": null,
+    "model_hint": "x500_mono_cam_0",
+    "subscribed": false,
+    "active_clients": 0,
+    "frames_received": 0,
+    "frames_encoded": 0,
+    "frame_seq": 0,
+    "last_src_shape": null,
+    "last_out_shape": null,
+    "max_width": 640,
+    "max_height": 480,
+    "max_fps": 10.0,
+    "last_error": null
+  },
+  "post_bench_gz_bridge": {
+    "ok": true,
+    "topic": "/world/default/model/x500_mono_cam_0/link/camera_link/sensor/imager/image",
+    "model_hint": "x500_mono_cam_0",
+    "subscribed": false,
+    "active_clients": 0,
+    "frames_received": 111,
+    "frames_encoded": 111,
+    "frame_seq": 111,
+    "last_src_shape": [
+      640,
+      480
+    ],
+    "last_out_shape": [
+      640,
+      480
+    ],
+    "max_width": 640,
+    "max_height": 480,
+    "max_fps": 10.0,
+    "last_error": null
+  },
+  "windows": {
+    "streams_0": {
+      "driver": {
+        "start_wall_s": 1797243304.6742055,
+        "end_wall_s": 1797243324.69196,
+        "duration_s": 20.017754554748535,
+        "ffmpeg_max_procs": 0,
+        "gz_ros_frames": 0,
+        "phone_ros_frames": 0
+      },
+      "metrics": {
+        "sample_count": 1000,
+        "tick_count": 200,
+        "n_drones": 5,
+        "duration_wall_s": 19.900484085083008,
+        "duration_sim_s": 11.400000000000006,
+        "real_time_factor": 0.5728503865162361,
+        "mean_gz_rtf": 0.694081620760029,
+        "min_separation_m": 1.9036294125856832,
+        "stale_samples": 0,
+        "battery_invalid_samples": 0,
+        "battery_freeze_samples": 0,
+        "battery_freeze_drones": [],
+        "truth_error": {
+          "count": 1000,
+          "rms_m": 0.050205307839159205,
+          "p95_m": 0.0735926434128738,
+          "max_m": 0.13289854921242647
+        },
+        "est_error": {
+          "count": 1000,
+          "rms_m": 0.026599619083520487,
+          "p95_m": 0.04244232196499657,
+          "max_m": 0.1236430015166625
+        },
+        "estimator_error": {
+          "count": 1000,
+          "rms_m": 0.037728679034192775,
+          "p95_m": 0.05693276470502229,
+          "max_m": 0.0689102454592749
+        },
+        "per_drone": {
+          "1": {
+            "truth_error": {
+              "count": 200,
+              "rms_m": 0.056495834486627795,
+              "p95_m": 0.07452621355847759,
+              "max_m": 0.07642369463103699
+            },
+            "est_error": {
+              "count": 200,
+              "rms_m": 0.02211484721571343,
+              "p95_m": 0.03833623105925313,
+              "max_m": 0.04240633535692155
+            },
+            "estimator_error": {
+              "count": 200,
+              "rms_m": 0.042924308762994086,
+              "p95_m": 0.051520567647431396,
+              "max_m": 0.05235698622293253
+            },
+            "stale_samples": 0,
+            "battery_invalid_samples": 0,
+            "battery_freeze_samples": 0
+          },
+          "2": {
+            "truth_error": {
+              "count": 200,
+              "rms_m": 0.047654554633717754,
+              "p95_m": 0.07104648617165829,
+              "max_m": 0.07242289699999223
+            },
+            "est_error": {
+              "count": 200,
+              "rms_m": 0.023812998064595532,
+              "p95_m": 0.029714936878228695,
+              "max_m": 0.031130809299296902
+            },
+            "estimator_error": {
+              "count": 200,
+              "rms_m": 0.03523382618464711,
+              "p95_m": 0.0527264429658607,
+              "max_m": 0.056979649697477715
+            },
+            "stale_samples": 0,
+            "battery_invalid_samples": 0,
+            "battery_freeze_samples": 0
+          },
+          "3": {
+            "truth_error": {
+              "count": 200,
+              "rms_m": 0.032464246708431975,
+              "p95_m": 0.042926992645205365,
+              "max_m": 0.04418003504664674
+            },
+            "est_error": {
+              "count": 200,
+              "rms_m": 0.020195269286472004,
+              "p95_m": 0.029198069154261878,
+              "max_m": 0.03161157217304114
+            },
+            "estimator_error": {
+              "count": 200,
+              "rms_m": 0.023775492617060603,
+              "p95_m": 0.03319703265739893,
+              "max_m": 0.0362254756579558
+            },
+            "stale_samples": 0,
+            "battery_invalid_samples": 0,
+            "battery_freeze_samples": 0
+          },
+          "4": {
+            "truth_error": {
+              "count": 200,
+              "rms_m": 0.05629644501329838,
+              "p95_m": 0.07526707652476618,
+              "max_m": 0.07740522273718096
+            },
+            "est_error": {
+              "count": 200,
+              "rms_m": 0.016540948691702115,
+              "p95_m": 0.03377623895400401,
+              "max_m": 0.03555301062027849
+            },
+            "estimator_error": {
+              "count": 200,
+              "rms_m": 0.05047540508520875,
+              "p95_m": 0.06657379877715373,
+              "max_m": 0.0689102454592749
+            },
+            "stale_samples": 0,
+            "battery_invalid_samples": 0,
+            "battery_freeze_samples": 0
+          },
+          "5": {
+            "truth_error": {
+              "count": 200,
+              "rms_m": 0.05400844146023824,
+              "p95_m": 0.10137419577787558,
+              "max_m": 0.13289854921242647
+            },
+            "est_error": {
+              "count": 200,
+              "rms_m": 0.04242783812037226,
+              "p95_m": 0.0929117985339068,
+              "max_m": 0.1236430015166625
+            },
+            "estimator_error": {
+              "count": 200,
+              "rms_m": 0.030336557982656717,
+              "p95_m": 0.05093564681406567,
+              "max_m": 0.05504583252812399
+            },
+            "stale_samples": 0,
+            "battery_invalid_samples": 0,
+            "battery_freeze_samples": 0
+          }
+        }
+      },
+      "resources": {
+        "ticks": 9,
+        "total_cpu_mean_pct": 265.93333333333334,
+        "total_cpu_peak_pct": 271.35,
+        "px4_cpu_mean_pct": 195.12555555555556,
+        "px4_cpu_peak_pct": 197.64,
+        "ros2_cpu_mean_pct": 70.80777777777776,
+        "ros2_cpu_peak_pct": 75.53,
+        "ram_mean_gib": 1.7185920129219692,
+        "ram_peak_gib": 1.7193593736737967
+      }
+    },
+    "streams_1": {
+      "driver": {
+        "start_wall_s": 1797243324.6926122,
+        "end_wall_s": 1797243344.7363415,
+        "duration_s": 20.043729305267334,
+        "ffmpeg_max_procs": 1,
+        "active_streams_max": 1,
+        "phone_ros_frames": 0,
+        "gz": {
+          "ros_frames_published": 19,
+          "http_frames_received": 19,
+          "http_measured_fps": 1.1637479230419174,
+          "max_frame_width": 640,
+          "max_frame_height": 480,
+          "min_pixel_std": 15.237186431884766,
+          "mean_pixel_std": 21.213464034231084,
+          "time_to_first_frame_s": 3.7594724180016783,
+          "stream_timeouts": 0,
+          "stream_reconnects": 0
+        }
+      },
+      "metrics": {
+        "sample_count": 1005,
+        "tick_count": 201,
+        "n_drones": 5,
+        "duration_wall_s": 19.999932765960693,
+        "duration_sim_s": 11.599999999999994,
+        "real_time_factor": 0.5800019497936942,
+        "mean_gz_rtf": 0.7139489184958416,
+        "min_separation_m": 1.9153106406924576,
+        "stale_samples": 0,
+        "battery_invalid_samples": 0,
+        "battery_freeze_samples": 0,
+        "battery_freeze_drones": [],
+        "truth_error": {
+          "count": 1005,
+          "rms_m": 0.053464904834526324,
+          "p95_m": 0.09442426614054211,
+          "max_m": 0.10249554790595049
+        },
+        "est_error": {
+          "count": 1005,
+          "rms_m": 0.022629389864991318,
+          "p95_m": 0.036137558873154375,
+          "max_m": 0.04721359189467449
+        },
+        "estimator_error": {
+          "count": 1005,
+          "rms_m": 0.045261537669732205,
+          "p95_m": 0.07914158958673836,
+          "max_m": 0.08832140496888614
+        },
+        "per_drone": {
+          "1": {
+            "truth_error": {
+              "count": 201,
+              "rms_m": 0.06570647056246234,
+              "p95_m": 0.08757005828464898,
+              "max_m": 0.08817857877745497
+            },
+            "est_error": {
+              "count": 201,
+              "rms_m": 0.022206084117024114,
+              "p95_m": 0.03592289070390127,
+              "max_m": 0.03916755972846949
+            },
+            "estimator_error": {
+              "count": 201,
+              "rms_m": 0.0576294040323375,
+              "p95_m": 0.06937667985965716,
+              "max_m": 0.07011003740634805
+            },
+            "stale_samples": 0,
+            "battery_invalid_samples": 0,
+            "battery_freeze_samples": 0
+          },
+          "2": {
+            "truth_error": {
+              "count": 201,
+              "rms_m": 0.04577528696354986,
+              "p95_m": 0.05224811942626184,
+              "max_m": 0.05272712595344861
+            },
+            "est_error": {
+              "count": 201,
+              "rms_m": 0.02186453511837481,
+              "p95_m": 0.03267385005251944,
+              "max_m": 0.03920058378275666
+            },
+            "estimator_error": {
+              "count": 201,
+              "rms_m": 0.03826934258307631,
+              "p95_m": 0.0451343008569859,
+              "max_m": 0.046576962367109585
+            },
+            "stale_samples": 0,
+            "battery_invalid_samples": 0,
+            "battery_freeze_samples": 0
+          },
+          "3": {
+            "truth_error": {
+              "count": 201,
+              "rms_m": 0.025591059912844306,
+              "p95_m": 0.03704115340273973,
+              "max_m": 0.0379326679051423
+            },
+            "est_error": {
+              "count": 201,
+              "rms_m": 0.022306306670050506,
+              "p95_m": 0.032692225527999434,
+              "max_m": 0.034473913723461674
+            },
+            "estimator_error": {
+              "count": 201,
+              "rms_m": 0.018913784374386195,
+              "p95_m": 0.02770449851134173,
+              "max_m": 0.03125259486943585
+            },
+            "stale_samples": 0,
+            "battery_invalid_samples": 0,
+            "battery_freeze_samples": 0
+          },
+          "4": {
+            "truth_error": {
+              "count": 201,
+              "rms_m": 0.04079210282783467,
+              "p95_m": 0.056415721330076135,
+              "max_m": 0.057728907158373303
+            },
+            "est_error": {
+              "count": 201,
+              "rms_m": 0.023934584115640943,
+              "p95_m": 0.044867839547334844,
+              "max_m": 0.04721359189467449
+            },
+            "estimator_error": {
+              "count": 201,
+              "rms_m": 0.030087043966303954,
+              "p95_m": 0.046272561911954106,
+              "max_m": 0.04690887049271429
+            },
+            "stale_samples": 0,
+            "battery_invalid_samples": 0,
+            "battery_freeze_samples": 0
+          },
+          "5": {
+            "truth_error": {
+              "count": 201,
+              "rms_m": 0.07457120807573323,
+              "p95_m": 0.10173974927357037,
+              "max_m": 0.10249554790595049
+            },
+            "est_error": {
+              "count": 201,
+              "rms_m": 0.022778119468183367,
+              "p95_m": 0.03916149911876516,
+              "max_m": 0.043039720471436546
+            },
+            "estimator_error": {
+              "count": 201,
+              "rms_m": 0.06476404647864906,
+              "p95_m": 0.08636700042354298,
+              "max_m": 0.08832140496888614
+            },
+            "stale_samples": 0,
+            "battery_invalid_samples": 0,
+            "battery_freeze_samples": 0
+          }
+        }
+      },
+      "resources": {
+        "ticks": 9,
+        "total_cpu_mean_pct": 269.3522222222222,
+        "total_cpu_peak_pct": 275.53,
+        "px4_cpu_mean_pct": 197.90555555555557,
+        "px4_cpu_peak_pct": 200.76,
+        "ros2_cpu_mean_pct": 71.44666666666666,
+        "ros2_cpu_peak_pct": 77.7,
+        "ram_mean_gib": 1.7631844609147973,
+        "ram_peak_gib": 1.772300780750811
+      }
+    },
+    "streams_2": {
+      "driver": {
+        "start_wall_s": 1797243346.7456532,
+        "end_wall_s": 1797243366.7624588,
+        "duration_s": 20.01680564880371,
+        "ffmpeg_max_procs": 2,
+        "active_streams_max": 2,
+        "gz": {
+          "ros_frames_published": 20,
+          "http_frames_received": 22,
+          "http_measured_fps": 1.0545673107752034,
+          "max_frame_width": 640,
+          "max_frame_height": 480,
+          "min_pixel_std": 14.778815269470215,
+          "mean_pixel_std": 20.216140400279652,
+          "time_to_first_frame_s": 0.0008373339951504022,
+          "stream_timeouts": 1,
+          "stream_reconnects": 1
+        },
+        "phone": {
+          "ros_frames_published": 62,
+          "http_frames_received": 62,
+          "http_measured_fps": 3.165674222660511,
+          "max_frame_width": 640,
+          "max_frame_height": 480,
+          "min_pixel_std": 36.33267593383789,
+          "mean_pixel_std": 36.87559909205283,
+          "time_to_first_frame_s": 0.5604126660036854,
+          "stream_timeouts": 0,
+          "stream_reconnects": 0
+        }
+      },
+      "metrics": {
+        "sample_count": 1000,
+        "tick_count": 200,
+        "n_drones": 5,
+        "duration_wall_s": 19.899274826049805,
+        "duration_sim_s": 11.5,
+        "real_time_factor": 0.577910506816336,
+        "mean_gz_rtf": 0.7205419680237535,
+        "min_separation_m": 1.9148430028027483,
+        "stale_samples": 0,
+        "battery_invalid_samples": 0,
+        "battery_freeze_samples": 0,
+        "battery_freeze_drones": [],
+        "truth_error": {
+          "count": 1000,
+          "rms_m": 0.047191638088333376,
+          "p95_m": 0.06471055179387444,
+          "max_m": 0.08631062662595036
+        },
+        "est_error": {
+          "count": 1000,
+          "rms_m": 0.021783783668712545,
+          "p95_m": 0.03570853255661942,
+          "max_m": 0.049304672692720763
+        },
+        "estimator_error": {
+          "count": 1000,
+          "rms_m": 0.0392434386197298,
+          "p95_m": 0.0543397589042702,
+          "max_m": 0.0872961262593103
+        },
+        "per_drone": {
+          "1": {
+            "truth_error": {
+              "count": 200,
+              "rms_m": 0.05078733833442416,
+              "p95_m": 0.06856129363585399,
+              "max_m": 0.08631062662595036
+            },
+            "est_error": {
+              "count": 200,
+              "rms_m": 0.01846889689208083,
+              "p95_m": 0.02840263250635193,
+              "max_m": 0.030076578853138185
+            },
+            "estimator_error": {
+              "count": 200,
+              "rms_m": 0.0471935074185072,
+              "p95_m": 0.08293719364989953,
+              "max_m": 0.0872961262593103
+            },
+            "stale_samples": 0,
+            "battery_invalid_samples": 0,
+            "battery_freeze_samples": 0
+          },
+          "2": {
+            "truth_error": {
+              "count": 200,
+              "rms_m": 0.05209559163420833,
+              "p95_m": 0.06860031902667989,
+              "max_m": 0.06993943504975712
+            },
+            "est_error": {
+              "count": 200,
+              "rms_m": 0.02231836063898064,
+              "p95_m": 0.034581755731669245,
+              "max_m": 0.038450141415054234
+            },
+            "estimator_error": {
+              "count": 200,
+              "rms_m": 0.043829188422514286,
+              "p95_m": 0.05717444743513943,
+              "max_m": 0.06056272432744916
+            },
+            "stale_samples": 0,
+            "battery_invalid_samples": 0,
+            "battery_freeze_samples": 0
+          },
+          "3": {
+            "truth_error": {
+              "count": 200,
+              "rms_m": 0.046342773332066725,
+              "p95_m": 0.06359307323822164,
+              "max_m": 0.0647014446940148
+            },
+            "est_error": {
+              "count": 200,
+              "rms_m": 0.026992655582357427,
+              "p95_m": 0.04390757612528834,
+              "max_m": 0.049304672692720763
+            },
+            "estimator_error": {
+              "count": 200,
+              "rms_m": 0.0321311203500197,
+              "p95_m": 0.042635977157714895,
+              "max_m": 0.046119639179280435
+            },
+            "stale_samples": 0,
+            "battery_invalid_samples": 0,
+            "battery_freeze_samples": 0
+          },
+          "4": {
+            "truth_error": {
+              "count": 200,
+              "rms_m": 0.043050047835603365,
+              "p95_m": 0.05840810945460386,
+              "max_m": 0.05927003422391447
+            },
+            "est_error": {
+              "count": 200,
+              "rms_m": 0.018234982447413412,
+              "p95_m": 0.0317103806571238,
+              "max_m": 0.036586977358241735
+            },
+            "estimator_error": {
+              "count": 200,
+              "rms_m": 0.03780451765022836,
+              "p95_m": 0.05102935667867856,
+              "max_m": 0.05143638701897206
+            },
+            "stale_samples": 0,
+            "battery_invalid_samples": 0,
+            "battery_freeze_samples": 0
+          },
+          "5": {
+            "truth_error": {
+              "count": 200,
+              "rms_m": 0.04290675780961162,
+              "p95_m": 0.06554535603114406,
+              "max_m": 0.06769620390414097
+            },
+            "est_error": {
+              "count": 200,
+              "rms_m": 0.021733355478599642,
+              "p95_m": 0.0333926912847859,
+              "max_m": 0.03480415121266006
+            },
+            "estimator_error": {
+              "count": 200,
+              "rms_m": 0.03302153878231091,
+              "p95_m": 0.05402922708071672,
+              "max_m": 0.056454805646964944
+            },
+            "stale_samples": 0,
+            "battery_invalid_samples": 0,
+            "battery_freeze_samples": 0
+          }
+        }
+      },
+      "resources": {
+        "ticks": 9,
+        "total_cpu_mean_pct": 271.64,
+        "total_cpu_peak_pct": 278.4,
+        "px4_cpu_mean_pct": 196.94,
+        "px4_cpu_peak_pct": 201.28,
+        "ros2_cpu_mean_pct": 74.7,
+        "ros2_cpu_peak_pct": 78.98,
+        "ram_mean_gib": 1.8116445303377178,
+        "ram_peak_gib": 1.821718749590218
+      }
+    }
+  },
+  "cap_and_stop": {
+    "max_streams_during_3_viewers": 2,
+    "max_ffmpeg_during_3_viewers": 1,
+    "post_stop_ffmpeg_procs": 0,
+    "post_stop_active_streams": 0,
+    "post_stop_demand": []
+  },
+  "browser_dual_stream_check": null,
+  "sampler_errors": []
+}

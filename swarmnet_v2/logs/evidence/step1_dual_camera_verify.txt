@@ -1,0 +1,8 @@
+SwarmNet v2 Step 1 — Separate Gazebo + Phone Camera Streams (Max 2)
+phone_source_mode=fixture (gz=/drone_1/camera/gz/image_raw/compressed, phone=/drone_1/camera/phone/image_raw/compressed)
+overall_gz_min_sep=1.904m safety_min_sep_violations=0
+mavros: starts=5 deaths=0 respawns=0
+0_streams (20.02s): ffmpeg_max=0 rtf=0.573 gz_rtf=0.694 total_cpu_mean=265.9% (px4=195.1%, ros2=70.8%) ram_peak=1.719 GiB
+1_stream_gz (20.04s): ffmpeg_max=1 rtf=0.580 gz_rtf=0.714 total_cpu_mean=269.4% (px4=197.9%, ros2=71.4%) ram_peak=1.772 GiB
+2_streams_gz_phone (20.02s): ffmpeg_max=2 rtf=0.578 gz_rtf=0.721 total_cpu_mean=271.6% (px4=196.9%, ros2=74.7%) ram_peak=1.822 GiB
+cap_and_stop: max_3viewer_streams=2 post_stop_ffmpeg=0 post_stop_gz_subscribed=False

@@ -1,0 +1,84 @@
+{
+  "gz_drone_id": 1,
+  "phone_drone_id": 1,
+  "configured_sources": [
+    {
+      "drone_id": 1,
+      "source": "gz",
+      "topic": "/drone_1/camera/gz/image_raw/compressed",
+      "available": true
+    },
+    {
+      "drone_id": 1,
+      "source": "phone",
+      "topic": "/drone_1/camera/phone/image_raw/compressed",
+      "available": true
+    }
+  ],
+  "streams_0": {
+    "start_wall_s": 1797243304.6742055,
+    "end_wall_s": 1797243324.69196,
+    "duration_s": 20.017754554748535,
+    "ffmpeg_max_procs": 0,
+    "gz_ros_frames": 0,
+    "phone_ros_frames": 0
+  },
+  "streams_1": {
+    "start_wall_s": 1797243324.6926122,
+    "end_wall_s": 1797243344.7363415,
+    "duration_s": 20.043729305267334,
+    "ffmpeg_max_procs": 1,
+    "active_streams_max": 1,
+    "phone_ros_frames": 0,
+    "gz": {
+      "ros_frames_published": 19,
+      "http_frames_received": 19,
+      "http_measured_fps": 1.1637479230419174,
+      "max_frame_width": 640,
+      "max_frame_height": 480,
+      "min_pixel_std": 15.237186431884766,
+      "mean_pixel_std": 21.213464034231084,
+      "time_to_first_frame_s": 3.7594724180016783,
+      "stream_timeouts": 0,
+      "stream_reconnects": 0
+    }
+  },
+  "streams_2": {
+    "start_wall_s": 1797243346.7456532,
+    "end_wall_s": 1797243366.7624588,
+    "duration_s": 20.01680564880371,
+    "ffmpeg_max_procs": 2,
+    "active_streams_max": 2,
+    "gz": {
+      "ros_frames_published": 20,
+      "http_frames_received": 22,
+      "http_measured_fps": 1.0545673107752034,
+      "max_frame_width": 640,
+      "max_frame_height": 480,
+      "min_pixel_std": 14.778815269470215,
+      "mean_pixel_std": 20.216140400279652,
+      "time_to_first_frame_s": 0.0008373339951504022,
+      "stream_timeouts": 1,
+      "stream_reconnects": 1
+    },
+    "phone": {
+      "ros_frames_published": 62,
+      "http_frames_received": 62,
+      "http_measured_fps": 3.165674222660511,
+      "max_frame_width": 640,
+      "max_frame_height": 480,
+      "min_pixel_std": 36.33267593383789,
+      "mean_pixel_std": 36.87559909205283,
+      "time_to_first_frame_s": 0.5604126660036854,
+      "stream_timeouts": 0,
+      "stream_reconnects": 0
+    }
+  },
+  "cap_and_stop": {
+    "max_streams_during_3_viewers": 2,
+    "max_ffmpeg_during_3_viewers": 1,
+    "post_stop_ffmpeg_procs": 0,
+    "post_stop_active_streams": 0,
+    "post_stop_demand": []
+  }
+}
