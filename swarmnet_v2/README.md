@@ -256,13 +256,19 @@ bash scripts/clean_sim.sh
 
 - **Software rendering limitation (Gazebo):** The Gazebo camera inside
   `px4_sitl` uses headless CPU Ogre2/`llvmpipe` software rendering (no GPU
-  passthrough in Docker Desktop on macOS) and is **limited to one camera drone
-  at ~`0.8` real time** when configured at `640x480`, `5 Hz` with shadows off
-  (`gz_rtf = 0.831` in standalone `N=5` Gazebo probe; `0.812` with 5 PX4
-  instances calibrated at idle; stock `1280x960 @ 30 Hz` with shadows dropped
-  `N=5` Gazebo RTF to `0.0087`). Do not combine simulated camera runs with fleet
-  scaling (`N > 5`) or fault-sweep runs.
-- **Step 5 status:** Live end-to-end streaming verification in
-  `scripts/step5_gz_camera_verify.py` is **not yet passing** (latest run failed in
-  `scripts/step4_camera_driver.py` on the `1.0 s` `/api/camera/stream` read
-  timeout while waiting for initial `ffmpeg` probe output).
+  passthrough in Docker Desktop on macOS) and is **limited to one camera drone**
+  at roughly `0.8` real time (`gz_rtf = 0.831` in standalone `N=5` Gazebo probe;
+  `0.812` during initial 5-PX4 calibration idle; `0.954` OFF / `0.987` ON during
+  settled `N=5` hover) when configured at `640x480`, `5 Hz` with shadows off
+  (stock `1280x960 @ 30 Hz` with shadows dropped `N=5` Gazebo RTF to `0.0087`).
+  Do not combine simulated camera runs with scaling (`N > 5`) or sweep runs.
+- **Step 5 verified (`scripts/step5_gz_camera_verify.py`, `logs/evidence/step5_gz_camera_verify.txt`):**
+  `N=5` with Drone 1 as `gz_x500_mono_cam` (`640x480 @ 5 Hz`, shadows off),
+  on-demand `/drone_1/camera/image_raw/compressed` -> `/api/camera/stream?id=1`
+  (`off`: `ffmpeg=0`, `ros_frames=0`, `rtf=0.981`, `gz_rtf=0.954`,
+  `cpu=298.7%` (`px4=202.3%`, `ros2=96.4%`), `ram_peak=1.712 GiB`;
+  `on`: `ffmpeg=1`, `http_frames=35`, `fps=2.00`, `640x480`, `min_pixel_std=14.19`,
+  `luma_mean=204.0`, `rtf=0.996`, `gz_rtf=0.987`, `cpu=297.7%` (`px4=204.1%`,
+  `ros2=93.6%`), `ram_peak=1.763 GiB`; `post_stop`: `ffmpeg=0`, `active_streams=0`,
+  `gz_bridge_subscribed=False`; `min_sep=1.806m`, `MIN_SEPARATION violations=0`,
+  `mavros respawns=0`).
