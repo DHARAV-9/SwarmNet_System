@@ -1,0 +1,11 @@
+SwarmNet v2 Step 5 Live N=5 Gazebo Camera (gz_x500_mono_cam) Verification
+camera_drone=1 model=gz_x500_mono_cam sensor=640x480@5Hz_noshadow topic=/world/default/model/x500_mono_cam_0/link/camera_link/sensor/imager/image
+scene_content: frames=35 max_dim=640x480 min_pixel_std=14.19 mean_pixel_std=21.15 luma_mean=204.0 range=[0,255] (non-blank rendered Ogre2 headless frames confirmed)
+mavros: starts=5 deaths=0 respawns=0
+overall_gz_min_sep=1.806m safety_min_sep_violations=0
+gz_cam_off (20s): ffmpeg_max=0 ros_frames=0 rtf=0.981 gz_rtf=0.954 total_cpu_mean=298.7% (px4=202.3%, ros2=96.4%) ram_peak=1.712 GiB
+gz_cam_on  (20s): ffmpeg_max=1 active_streams=1 http_frames=35 fps=2.00 max_dim=640x480 rtf=0.996 gz_rtf=0.987 total_cpu_mean=297.7% (px4=204.1%, ros2=93.6%) ram_peak=1.763 GiB
+post_stop: ffmpeg_procs=0 active_streams=0 gz_bridge_subscribed=False
+delta (gz_cam_on - gz_cam_off): rtf=+0.015 gz_rtf=+0.033 cpu=-0.9% (px4=+1.9%, ros2=-2.8%) ram=+0.050 GiB
+delta (gz_cam_off - step4_no_cam_off): rtf=-0.020 gz_rtf=-0.031 cpu=+23.4% (px4=+40.4%, ros2=-17.0%) ram=+0.463 GiB
+delta (gz_cam_on - step4_no_cam_on): rtf=-0.001 gz_rtf=+0.016 cpu=+31.3% (px4=+45.5%, ros2=-14.2%) ram=+0.494 GiB
