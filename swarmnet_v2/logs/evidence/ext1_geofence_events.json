@@ -1,0 +1,46 @@
+{
+  "valid_shift_resize": {
+    "center_enu": [
+      15.0,
+      -0.0
+    ],
+    "radius_m": 25.0
+  },
+  "mid_mission_rejection": {
+    "http_code": 409,
+    "error": "cannot change geofence during an active mission (virtual leader MOVING)"
+  },
+  "invalid_drone_outside": {
+    "http_code": 409,
+    "error": "drone 1 (dist 13.05m) would end outside geofence radius 12.00m"
+  },
+  "invalid_center_shift": {
+    "http_code": 409,
+    "error": "drone 1 (dist 32.01m) would end outside geofence radius 20.00m"
+  },
+  "invalid_ground_oob": {
+    "http_code": 409,
+    "error": "geofence center (260.0, 0.0)m exceeds Gazebo ground plane (+-250m)"
+  },
+  "world_perimeter_warning": "geofence perimeter (|x|<=255.0m, |y|<=240.0m) extends beyond Gazebo ground plane (+-250m)",
+  "goal_outside_moved_fence": {
+    "state": "REJECTED_GEOFENCE",
+    "reason": "goal distance 30.00m exceeds geofence radius 25.00m"
+  },
+  "origin_reset": {
+    "center_enu": [
+      0.0,
+      0.0
+    ],
+    "radius_m": 150.0
+  },
+  "leg1_30m_arrival_error": {
+    "centroid_error_m": 0.2345,
+    "per_drone_max_error_m": 0.0664
+  },
+  "leg2_origin_arrival_error": {
+    "centroid_error_m": 0.2165,
+    "per_drone_max_error_m": 0.0607
+  },
+  "safety_total_violations": 0
+}

@@ -37,7 +37,8 @@ and
 ## 3. Gazebo World Bounds & SITL Verification
 Verified live from `clean_sim.sh` (`N=2` PX4 SITL, MAVROS2, Gazebo Harmonic `default.sdf`, evidence in [step1_frames_verify.json](file:///Users/dharavbhatt/swaram_net/swarmnet_v2/logs/evidence/step1_frames_verify.json) and [step1_frames_verify.txt](file:///Users/dharavbhatt/swaram_net/swarmnet_v2/logs/evidence/step1_frames_verify.txt)):
 
-- **Gazebo World Extent:** Collision `<plane>` (`normal 0 0 1`) + visual ground plane `500.0 m × 500.0 m` (`half_extent_m = 250.0 m`), exceeding the `150.0 m` mission geofence radius.
+- **Gazebo World Extent:** Collision `<plane>` (`normal 0 0 1`) + visual ground plane `500.0 m × 500.0 m` (`half_extent_m = 250.0 m`, i.e., `±250 m` around world `(0, 0)`), matching [mission_guard.py](file:///Users/dharavbhatt/swaram_net/swarmnet_v2/swarmnet_ros2/swarmnet_master/swarmnet_master/mission_guard.py) `WORLD_GROUND_HALF_EXTENT_M = 250.0`.
+  - **Enforcement:** Runtime geofence center edits (`check_geofence_change`) and mission goals/slots (`check_geofence`) beyond `±250 m` are rejected cleanly; geofence circles whose perimeter crosses `±250 m` while center and drones remain inside emit a `geofence_world_warning` banner in `/swarm/mission_status` and the Map UI (which also draws a dashed `±250 m` Gazebo ground-plane outline). Waypoint routes and virtual no-fly zones follow the same `±250 m` guard.
 - **Solved World Origin (`from_px4_home` via Drone 1):**
   `lat0 = 47.39797121 deg`, `lon0 = 8.54616374 deg`, `alt0 = 47.4869 m` (matching `default.sdf` `spherical_coordinates` `[47.39797106, 8.54616374, 0.0]` horizontally within `~1.7 cm`; PX4 `HomePosition.geo.altitude` and MAVROS `NavSatFix.altitude` both use WGS-84 ellipsoid height with `0.012–0.027 m` agreement).
 - **Measured Errors (target `< 0.5 m`):**
