@@ -14,6 +14,7 @@ if str(MASTER_ROOT) not in sys.path:
     sys.path.insert(0, str(MASTER_ROOT))
 
 from swarmnet_master.formation import formation_targets, preset_slots  # noqa: E402
+from swarmnet_master.safety import SafetyMonitor  # noqa: E402
 from swarmnet_master.virtual_leader import (  # noqa: E402
     STATE_ARRIVED,
     STATE_CANCELLED,
@@ -24,6 +25,7 @@ from swarmnet_master.virtual_leader import (  # noqa: E402
     STATE_PAUSED_STALE,
     VirtualLeader,
     VirtualLeaderConfig,
+    build_route_plan,
 )
 
 
@@ -153,3 +155,112 @@ def test_config_validation_rejects_bad_limits() -> None:
         VirtualLeaderConfig(error_slowdown_m=2.5, error_pause_m=2.0)
     with pytest.raises(ValueError):
         VirtualLeader().set_goal(float("nan"), 0.0, now_mono=0.0)
+
+
+def test_route_corner_speed_limits_and_eta_accuracy() -> None:
+    """Multi-waypoint route must obey v <= sqrt(a_lat * R) on every fillet and match predicted ETA."""
+    cfg = VirtualLeaderConfig(
+        max_speed_mps=1.5,
+        max_accel_mps2=0.75,
+        max_lateral_accel_mps2=0.5,
+        corner_fillet_m=3.0,
+        goal_tolerance_m=0.5,
+    )
+    # 90 deg turn at (20, 0) [R=3.0 -> v<=sqrt(1.5)=1.225] and sharp 135 deg turn at (20, 20) [R=1.243 -> v<=0.788]
+    wps = [(20.0, 0.0), (20.0, 20.0), (5.0, 5.0), (5.0, 25.0)]
+    plan = build_route_plan((0.0, 0.0), wps, cfg)
+    assert len(plan.corners) == 3
+    for corner in plan.corners:
+        expected_cap = min(cfg.max_speed_mps, math.sqrt(cfg.max_lateral_accel_mps2 * corner.radius_m))
+        assert corner.speed_limit_mps == pytest.approx(expected_cap, abs=1e-6)
+        assert corner.speed_limit_mps < cfg.max_speed_mps
+    assert len(plan.preview_xy) > len(wps) + 1
+
+    leader = VirtualLeader(cfg)
+    t = 0.0
+    dt = 0.05
+    leader.set_route(wps, now_mono=t)
+    observed_max_v = 0.0
+    for _ in range(3000):
+        t += dt
+        step = leader.step(dt_s=dt, now_mono=t, max_drone_error_m=0.1)
+        observed_max_v = max(observed_max_v, step.speed_mps)
+        if step.route_corner_speed_limit_mps is not None and step.route_corner_speed_limit_mps < cfg.max_speed_mps - 1e-4:
+            # Allow one dt quantization tolerance on arc exit
+            assert step.speed_mps <= step.route_corner_speed_limit_mps + 0.04
+        if step.state == STATE_ARRIVED:
+            break
+    assert leader.state == STATE_ARRIVED
+    assert observed_max_v <= cfg.max_speed_mps + 1e-6
+    assert abs(t - plan.eta_s) <= 1.0
+
+
+def test_route_corner_inner_side_follower_separation() -> None:
+    """Measure N=5 follower separation through sharp corners to ensure no inner-side compression < 1.2 m."""
+    cfg = VirtualLeaderConfig(
+        max_speed_mps=1.5,
+        max_accel_mps2=0.75,
+        max_lateral_accel_mps2=0.5,
+        corner_fillet_m=3.0,
+        goal_tolerance_m=0.30,
+    )
+    wps = [(18.0, 0.0), (18.0, 18.0), (0.0, 18.0), (0.0, 0.0)]
+    leader = VirtualLeader(cfg)
+    slots = preset_slots("grid", 5, spacing_m=2.0, altitude_m=2.5, grid_width=3)
+    drones = {idx + 1: [s.x, s.y, s.z] for idx, s in enumerate(slots)}
+    zeros = {did: (0.0, 0.0, 0.0) for did in drones}
+    safety = SafetyMonitor(min_separation_m=1.2, max_speed_mps=3.0)
+
+    t = 0.0
+    dt = 0.05
+    tau_lag_s = 0.45  # first-order closed-loop tracking lag
+    leader.set_route(wps, now_mono=t)
+    min_sep_overall = float("inf")
+    min_sep_in_corners = float("inf")
+    for _ in range(3000):
+        t += dt
+        targets = formation_targets(
+            "grid", 5, spacing_m=2.0, altitude_m=2.5, grid_width=3,
+            center_x=leader.center_x, center_y=leader.center_y,
+        )
+        max_err = max(math.dist(drones[tgt.drone_id], tgt.xyz) for tgt in targets)
+        step = leader.step(dt_s=dt, now_mono=t, max_drone_error_m=max_err)
+        alpha = dt / (tau_lag_s + dt)
+        for tgt in targets:
+            pos = drones[tgt.drone_id]
+            pos[0] += alpha * (tgt.x - pos[0])
+            pos[1] += alpha * (tgt.y - pos[1])
+            pos[2] += alpha * (tgt.z - pos[2])
+        rep = safety.check({did: tuple(p) for did, p in drones.items()}, zeros, t)  # type: ignore[arg-type]
+        if rep.min_observed_separation_m is not None:
+            min_sep_overall = min(min_sep_overall, rep.min_observed_separation_m)
+            if step.route_corner_speed_limit_mps is not None and step.route_corner_speed_limit_mps < cfg.max_speed_mps - 1e-4:
+                min_sep_in_corners = min(min_sep_in_corners, rep.min_observed_separation_m)
+        if step.state == STATE_ARRIVED:
+            break
+
+    assert leader.state == STATE_ARRIVED
+    assert safety.total_violations == 0
+    assert min_sep_in_corners < float("inf")
+    assert min_sep_in_corners >= 1.2
+    assert min_sep_overall >= 1.2
+
+
+def test_route_180_degree_reversal_halts_smoothly() -> None:
+    """Near-180-degree backtrack stops cleanly at cusp before reversing direction."""
+    cfg = VirtualLeaderConfig(max_speed_mps=1.5, max_accel_mps2=0.75, max_lateral_accel_mps2=0.5, corner_fillet_m=3.0)
+    wps = [(12.0, 0.0), (0.0, 0.0)]
+    leader = VirtualLeader(cfg)
+    leader.set_route(wps, now_mono=0.0)
+    t = 0.0
+    speeds_near_12: list[float] = []
+    for _ in range(1200):
+        t += 0.05
+        step = leader.step(dt_s=0.05, now_mono=t, max_drone_error_m=0.05)
+        if abs(step.center_xy[0] - 12.0) < 0.15:
+            speeds_near_12.append(step.speed_mps)
+        if step.state == STATE_ARRIVED:
+            break
+    assert leader.state == STATE_ARRIVED
+    assert min(speeds_near_12) <= 0.15
+    assert math.dist(leader.center_xy, (0.0, 0.0)) <= 0.05

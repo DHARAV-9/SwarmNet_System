@@ -174,3 +174,27 @@ def check_geofence_change(
         else None
     )
     return True, "geofence updated", warn
+
+
+def check_route_geofence(
+    waypoints_xy: Sequence[tuple[float, float]],
+    slot_offsets_xy: Sequence[tuple[float, float]],
+    altitude_m: float,
+    fence: GeofenceConfig,
+    *,
+    world_half_extent_m: float | None = WORLD_GROUND_HALF_EXTENT_M,
+) -> tuple[bool, str]:
+    """Validate that every waypoint and its formation slots fit inside the active fence & ground plane."""
+    if not waypoints_xy:
+        return False, "route must contain at least one waypoint"
+    for idx, wp in enumerate(waypoints_xy):
+        ok, reason = check_geofence(
+            wp,
+            slot_offsets_xy,
+            altitude_m,
+            fence,
+            world_half_extent_m=world_half_extent_m,
+        )
+        if not ok:
+            return False, f"waypoint {idx + 1}: {reason}"
+    return True, f"route ({len(waypoints_xy)} waypoints) inside geofence"

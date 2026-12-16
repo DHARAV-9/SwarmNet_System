@@ -9,6 +9,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import math
 from math import isfinite
+from pathlib import Path
 import queue
 import threading
 import time
@@ -28,10 +29,37 @@ from swarmnet_master.camera_bridge_node import (
     format_camera_streams_payload,
     normalize_camera_source,
 )
+from swarmnet_master.formation import DEFAULT_ALTITUDE_M, DEFAULT_GRID_WIDTH, DEFAULT_SPACING_M, preset_slots
 from swarmnet_master.geo import WorldGeoReference
+from swarmnet_master.mission_guard import GeofenceConfig, WORLD_GROUND_HALF_EXTENT_M, check_route_geofence
+from swarmnet_master.offline_tiles import render_offline_grid_tile_png
+from swarmnet_master.virtual_leader import VirtualLeaderConfig, build_route_plan
 
 DEFAULT_PORT = 8080
 DEFAULT_HOST = "0.0.0.0"
+DEFAULT_MAP_CENTER = (47.39797106, 8.54616374)
+_STATIC_CONTENT_TYPES = {
+    ".css": "text/css; charset=utf-8",
+    ".js": "application/javascript; charset=utf-8",
+    ".png": "image/png",
+    "": "text/plain; charset=utf-8",
+}
+
+
+def resolve_static_dir() -> Path:
+    """Locate vendored static/ assets from package source or colcon share dir."""
+    local = (Path(__file__).resolve().parent / "static").resolve()
+    if (local / "leaflet" / "leaflet.js").is_file():
+        return local
+    try:
+        from ament_index_python.packages import get_package_share_directory
+
+        share = (Path(get_package_share_directory("swarmnet_master")) / "static").resolve()
+        if (share / "leaflet" / "leaflet.js").is_file():
+            return share
+    except Exception:
+        pass
+    return local
 PRESET_NAMES = {0: "grid", 1: "v", 2: "circle", 3: "line"}
 DOUBLE_PARAM_NAMES = frozenset({
     "spacing_m",
@@ -87,6 +115,7 @@ class CameraStreamHub:
         ] = {}
         self._seq_counters: dict[tuple[int, str], int] = {}
         self._configured_sources: list[dict[str, Any]] = []
+        self._sources_received: bool = False
         self._streamed_frames = 0
         self._closed = False
 
@@ -96,6 +125,7 @@ class CameraStreamHub:
     def set_configured_sources(self, sources: list[dict[str, Any]]) -> None:
         with self._cond:
             self._configured_sources = list(sources)
+            self._sources_received = True
 
     def acquire_viewer(
         self,
@@ -297,6 +327,7 @@ class CameraStreamHub:
                 "max_height": self.max_height,
                 "max_fps": self.max_fps,
                 "configured_sources": list(self._configured_sources),
+                "sources_known": self._sources_received,
                 "sources": sources,
             }
 
@@ -310,6 +341,8 @@ class MapBackendProtocol(Protocol):
     def select_lead(self, drone_id: int) -> dict[str, Any]: ...
     def send_teleop(self, vx_mps: float, vy_mps: float) -> dict[str, Any]: ...
     def send_goal(self, lat_deg: float, lon_deg: float) -> dict[str, Any]: ...
+    def preview_route(self, waypoints: list[tuple[float, float]]) -> dict[str, Any]: ...
+    def send_route(self, waypoints: list[tuple[float, float]]) -> dict[str, Any]: ...
     def cancel_mission(self) -> dict[str, Any]: ...
     def set_params(self, params: dict[str, Any]) -> dict[str, Any]: ...
     def acquire_camera_viewer(
@@ -340,6 +373,14 @@ class MapUIState:
             "geofence_center_enu": [0.0, 0.0],
             "geofence_center_latlon": None,
             "geofence_world_warning": None,
+            "formation_preset": "grid",
+            "formation_grid_width": DEFAULT_GRID_WIDTH,
+            "formation_spacing_m": DEFAULT_SPACING_M,
+            "formation_altitude_m": DEFAULT_ALTITUDE_M,
+            "leader_max_speed_mps": 1.5,
+            "leader_max_accel_mps2": 0.75,
+            "leader_max_lateral_accel_mps2": 0.5,
+            "leader_corner_fillet_m": 3.0,
             "speed_mps": 0.0,
             "dist_remaining_m": 0.0,
             "max_drone_error_m": None,
@@ -435,6 +476,89 @@ def validate_goal_payload(payload: dict[str, Any]) -> tuple[float, float]:
     if not (isfinite(lon) and -180.0 <= lon <= 180.0):
         raise ValueError(f"lon out of bounds [-180, 180]: {payload['lon']!r}")
     return lat, lon
+
+
+def validate_route_payload(payload: dict[str, Any]) -> list[tuple[float, float]]:
+    """Validate POST /api/route and /api/route/preview {waypoints: [{lat, lon}, ...]}."""
+    raw = payload.get("waypoints")
+    if not isinstance(raw, list) or not raw:
+        raise ValueError("waypoints must be a non-empty list")
+    if len(raw) > 50:
+        raise ValueError(f"route exceeds maximum 50 waypoints (got {len(raw)})")
+    pts: list[tuple[float, float]] = []
+    for idx, item in enumerate(raw):
+        if not isinstance(item, dict):
+            raise ValueError(f"waypoint {idx + 1} must be an object with lat and lon")
+        try:
+            pts.append(validate_goal_payload(item))
+        except ValueError as exc:
+            raise ValueError(f"waypoint {idx + 1}: {exc}") from exc
+    return pts
+
+
+def compute_route_preview_from_state(
+    snap_state: dict[str, Any],
+    waypoints_latlon: list[tuple[float, float]],
+) -> dict[str, Any]:
+    """Build corner-limited polyline preview, ETA, and geofence check from MapUIState snapshot."""
+    m = snap_state.get("mission") or {}
+    origin = m.get("world_geo_origin")
+    if not isinstance(origin, dict):
+        raise RuntimeError("PX4 HomePosition not received yet")
+    ref = WorldGeoReference(float(origin["lat0_deg"]), float(origin["lon0_deg"]), float(origin["alt0_m"]))
+    waypoints_enu = [
+        (ref.latlon_to_world_enu(lat, lon, None)[0], ref.latlon_to_world_enu(lat, lon, None)[1])
+        for lat, lon in waypoints_latlon
+    ]
+    cen = m.get("geofence_center_enu") or [0.0, 0.0]
+    fence = GeofenceConfig(
+        radius_m=float(m.get("geofence_radius_m") or 150.0),
+        center_x_m=float(cen[0]),
+        center_y_m=float(cen[1]),
+    )
+    n_drones = int(snap_state.get("n_drones") or 5)
+    preset = str(m.get("formation_preset") or snap_state.get("formation_preset") or "grid")
+    gw = int(m.get("formation_grid_width") or DEFAULT_GRID_WIDTH)
+    sp = float(m.get("formation_spacing_m") or DEFAULT_SPACING_M)
+    alt = float(m.get("formation_altitude_m") or DEFAULT_ALTITUDE_M)
+    slots = preset_slots(preset, n_drones, spacing_m=sp, altitude_m=alt, grid_width=gw, center_x=0.0, center_y=0.0)
+    offsets = [(s.x, s.y) for s in slots]
+    fence_ok, fence_reason = check_route_geofence(waypoints_enu, offsets, alt, fence)
+
+    start_raw = m.get("center_world_enu") or [0.0, 0.0]
+    start_xy = (float(start_raw[0]), float(start_raw[1]))
+    vcfg = VirtualLeaderConfig(
+        max_speed_mps=float(m.get("leader_max_speed_mps") or 1.5),
+        max_accel_mps2=float(m.get("leader_max_accel_mps2") or 0.75),
+        max_lateral_accel_mps2=float(m.get("leader_max_lateral_accel_mps2") or 0.5),
+        corner_fillet_m=float(m.get("leader_corner_fillet_m") or 3.0),
+    )
+    plan = build_route_plan(start_xy, waypoints_enu, vcfg)
+    path_latlon = [
+        [ref.world_enu_to_latlon(px, py, 0.0)[0], ref.world_enu_to_latlon(px, py, 0.0)[1]]
+        for px, py in plan.preview_xy
+    ]
+    return {
+        "ok": fence_ok,
+        "geofence_ok": fence_ok,
+        "geofence_reason": fence_reason,
+        "waypoints_enu": [[round(x, 3), round(y, 3)] for x, y in plan.waypoints_xy],
+        "path_enu": [[round(x, 3), round(y, 3)] for x, y in plan.preview_xy],
+        "path_latlon": path_latlon,
+        "total_distance_m": round(plan.total_length_m, 3),
+        "eta_s": round(plan.eta_s, 2),
+        "min_corner_radius_m": round(plan.min_corner_radius_m, 3) if plan.min_corner_radius_m is not None else None,
+        "min_corner_speed_mps": round(plan.min_corner_speed_mps, 3),
+        "corners": [
+            {
+                "vertex_index": c.vertex_index,
+                "radius_m": round(c.radius_m, 3),
+                "speed_limit_mps": round(c.speed_limit_mps, 3),
+                "turn_deg": round(math.degrees(c.turn_rad), 1),
+            }
+            for c in plan.corners
+        ],
+    }
 
 
 def validate_lead_payload(payload: dict[str, Any], n_drones: int) -> int:
@@ -537,6 +661,47 @@ class MapHTTPHandler(BaseHTTPRequestHandler):
         if parsed.path == "/api/state":
             self._send_json(HTTPStatus.OK, self.backend.get_state())
             return
+        if parsed.path.startswith("/static/"):
+            rel = urllib.parse.unquote(parsed.path[len("/static/"):]).lstrip("/")
+            static_root = resolve_static_dir()
+            target = (static_root / rel).resolve()
+            if not target.is_relative_to(static_root) or not target.is_file():
+                self._send_json(HTTPStatus.NOT_FOUND, {"ok": False, "error": "Static asset not found"})
+                return
+            ext = target.suffix.lower() if target.name != "LICENSE" else ""
+            ctype = _STATIC_CONTENT_TYPES.get(ext)
+            if ctype is None:
+                self._send_json(HTTPStatus.NOT_FOUND, {"ok": False, "error": "Unsupported static type"})
+                return
+            data = target.read_bytes()
+            self.send_response(HTTPStatus.OK)
+            self.send_header("Content-Type", ctype)
+            self.send_header("Cache-Control", "public, max-age=86400")
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+            return
+        if parsed.path.startswith("/tiles/offline/"):
+            tail = parsed.path[len("/tiles/offline/"):]
+            if not tail.endswith(".png"):
+                self._send_json(HTTPStatus.NOT_FOUND, {"ok": False, "error": "Invalid tile path"})
+                return
+            parts = tail[:-4].split("/")
+            if len(parts) != 3 or not all(p.isdigit() for p in parts):
+                self._send_json(HTTPStatus.BAD_REQUEST, {"ok": False, "error": "Invalid tile z/x/y"})
+                return
+            try:
+                png = render_offline_grid_tile_png(int(parts[0]), int(parts[1]), int(parts[2]))
+            except ValueError as exc:
+                self._send_json(HTTPStatus.BAD_REQUEST, {"ok": False, "error": str(exc)})
+                return
+            self.send_response(HTTPStatus.OK)
+            self.send_header("Content-Type", "image/png")
+            self.send_header("Cache-Control", "public, max-age=86400")
+            self.send_header("Content-Length", str(len(png)))
+            self.end_headers()
+            self.wfile.write(png)
+            return
         if parsed.path == "/api/camera/stream":
             qs = urllib.parse.parse_qs(parsed.query)
             try:
@@ -613,6 +778,14 @@ class MapHTTPHandler(BaseHTTPRequestHandler):
                 lat, lon = validate_goal_payload(payload)
                 self._send_json(HTTPStatus.OK, self.backend.send_goal(lat, lon))
                 return
+            if self.path == "/api/route/preview":
+                wps = validate_route_payload(payload)
+                self._send_json(HTTPStatus.OK, self.backend.preview_route(wps))
+                return
+            if self.path == "/api/route":
+                wps = validate_route_payload(payload)
+                self._send_json(HTTPStatus.OK, self.backend.send_route(wps))
+                return
             if self.path == "/api/cancel":
                 self._send_json(HTTPStatus.OK, self.backend.cancel_mission())
                 return
@@ -652,7 +825,7 @@ LEAFLET_HTML = r"""<!DOCTYPE html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>SwarmNet v2.0 — Leaflet Fleet Map</title>
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+<link rel="stylesheet" href="/static/leaflet/leaflet.css">
 <style>
   :root {
     --bg: #0b1120;
@@ -993,6 +1166,40 @@ LEAFLET_HTML = r"""<!DOCTYPE html>
     </div>
 
     <div class="card">
+      <h2>Map Base Layer <span id="tileStatusBadge" class="badge ok mono">ONLINE</span></h2>
+      <div class="btn-row" id="layerBtns">
+        <button data-layer="osm" onclick="setBaseLayer('osm')">OSM</button>
+        <button data-layer="esri" onclick="setBaseLayer('esri')">Satellite (Esri)</button>
+        <button data-layer="swisstopo" onclick="setBaseLayer('swisstopo')">swisstopo</button>
+        <button data-layer="offline" onclick="setBaseLayer('offline')">Offline Grid</button>
+      </div>
+      <div class="btn-row" id="tileRetryRow" style="margin-top:6px;display:none;">
+        <button onclick="retryOnlineBaseLayer()">Retry Online Tiles</button>
+      </div>
+      <div style="font-size:0.70rem;color:var(--muted);margin-top:5px;">
+        Esri World Imagery (default satellite) &amp; swisstopo SWISSIMAGE: verify provider terms before public use. Automatic grid fallback when offline.
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Waypoint Route (v &le; &radic;(a<sub>lat</sub>&middot;R))</h2>
+      <div class="btn-row" id="clickModeBtns">
+        <button id="modeGoalBtn" class="active" onclick="setClickMode('goal')">Click-to-Go</button>
+        <button id="modeRouteBtn" onclick="setClickMode('route')">Route Mode</button>
+      </div>
+      <div class="kv" style="margin-top:6px;"><span>Planned Waypoints</span><b id="routeWpCount" class="mono">0</b></div>
+      <div class="kv"><span>Route Distance</span><b id="routeDistLabel" class="mono">-</b></div>
+      <div class="kv"><span>Estimated Time</span><b id="routeEtaLabel" class="mono">-</b></div>
+      <div class="kv"><span>Min Corner Limit</span><b id="routeCornerLabel" class="mono">-</b></div>
+      <div id="routeWarnBanner" class="warn-banner mono"></div>
+      <div class="btn-row" style="margin-top:8px;">
+        <button id="startRouteBtn" onclick="startPlannedRoute()">Start Route</button>
+        <button id="undoRouteBtn" onclick="undoPlannedWaypoint()">Undo</button>
+        <button id="clearRouteBtn" onclick="clearPlannedRoute()">Clear</button>
+      </div>
+    </div>
+
+    <div class="card">
       <h2>Formation Preset (Hungarian Kept)</h2>
       <div class="btn-row" id="presetBtns">
         <button data-preset="grid" onclick="setPreset('grid')">Grid</button>
@@ -1036,10 +1243,20 @@ LEAFLET_HTML = r"""<!DOCTYPE html>
 
 <div id="toast" class="mono"></div>
 
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+<script src="/static/leaflet/leaflet.js"></script>
 <script>
+const DEFAULT_CENTER_LAT = 47.39797106;
+const DEFAULT_CENTER_LON = 8.54616374;
 let map = null;
 let mapCentered = false;
+let baseLayers = null;
+let layerControl = null;
+let currentTileLayer = null;
+let activeBaseKey = "osm";
+let preferredOnlineKey = "osm";
+let layerTileErrors = 0;
+let layerTileLoads = 0;
+let suppressLayerChangeEvent = false;
 let geofenceCircle = null;
 let gazeboBoundsRect = null;
 let fenceDragMarker = null;
@@ -1051,6 +1268,11 @@ let homeMarker = null;
 let centerMarker = null;
 let goalMarker = null;
 let routeLine = null;
+let clickMode = "goal";
+let plannedWaypoints = [];
+let plannedPreviewLine = null;
+let plannedWpMarkers = [];
+let activeRouteMarkers = [];
 let selectedCameraDroneId = null;
 let activeLeadDroneId = null;
 const heldKeys = new Set();
@@ -1072,6 +1294,54 @@ function showToast(msg, isErr = false) {
   window._t = setTimeout(() => { el.style.display = "none"; }, 3500);
 }
 
+function updateLayerUI(statusText, badgeClass) {
+  document.querySelectorAll("#layerBtns button").forEach((b) => {
+    b.classList.toggle("active", b.dataset.layer === activeBaseKey);
+  });
+  const badge = document.getElementById("tileStatusBadge");
+  if (badge && statusText) {
+    badge.textContent = statusText;
+    badge.className = "badge mono " + (badgeClass || "ok");
+  }
+  const retryRow = document.getElementById("tileRetryRow");
+  if (retryRow) {
+    retryRow.style.display = activeBaseKey === "offline" ? "flex" : "none";
+  }
+}
+
+function setBaseLayer(key, opts = {}) {
+  if (!map || !baseLayers || !baseLayers[key]) return;
+  const target = baseLayers[key];
+  if (key !== "offline") {
+    preferredOnlineKey = key;
+  }
+  layerTileErrors = 0;
+  layerTileLoads = 0;
+  if (currentTileLayer !== target) {
+    suppressLayerChangeEvent = true;
+    try {
+      if (currentTileLayer && map.hasLayer(currentTileLayer)) {
+        map.removeLayer(currentTileLayer);
+      }
+      target.addTo(map);
+      currentTileLayer = target;
+    } finally {
+      suppressLayerChangeEvent = false;
+    }
+  }
+  activeBaseKey = key;
+  if (key === "offline") {
+    updateLayerUI(opts.fallback ? "OFFLINE FALLBACK" : "OFFLINE GRID", opts.fallback ? "warn" : "info");
+  } else {
+    updateLayerUI(`ONLINE (${key.toUpperCase()})`, "ok");
+  }
+}
+
+function retryOnlineBaseLayer() {
+  const retryKey = preferredOnlineKey || "osm";
+  setBaseLayer(retryKey);
+}
+
 function initMapIfReady(lat, lon) {
   if (map) return;
   if (typeof L === "undefined") {
@@ -1079,24 +1349,92 @@ function initMapIfReady(lat, lon) {
     return;
   }
   map = L.map("map", { zoomControl: true }).setView([lat, lon], 18);
-  L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
-    maxZoom: 21,
-    attribution: "&copy; OpenStreetMap contributors",
-  }).addTo(map);
+
+  baseLayers = {
+    osm: L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      maxZoom: 21,
+      maxNativeZoom: 19,
+      attribution: "&copy; OpenStreetMap contributors",
+    }),
+    esri: L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", {
+      maxZoom: 21,
+      maxNativeZoom: 19,
+      attribution: "Tiles &copy; Esri &mdash; Source: Esri, Maxar, Earthstar Geographics, USDA FSA, USGS, Aerogrid, IGN, IGP, and the GIS User Community",
+    }),
+    swisstopo: L.tileLayer("https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.swissimage/default/current/3857/{z}/{x}/{y}.jpeg", {
+      maxZoom: 21,
+      maxNativeZoom: 20,
+      attribution: "&copy; swisstopo (SWISSIMAGE)",
+    }),
+    offline: L.tileLayer("/tiles/offline/{z}/{x}/{y}.png", {
+      maxZoom: 21,
+      attribution: "Offline Grid (SwarmNet v2 local tiles)",
+    }),
+  };
+
+  Object.entries(baseLayers).forEach(([key, layer]) => {
+    if (key === "offline") return;
+    layer.on("tileload", () => {
+      if (activeBaseKey !== key) return;
+      layerTileLoads += 1;
+      layerTileErrors = 0;
+      updateLayerUI(`ONLINE (${key.toUpperCase()})`, "ok");
+    });
+    layer.on("tileerror", () => {
+      if (activeBaseKey !== key) return;
+      layerTileErrors += 1;
+      if (navigator.onLine === false || (layerTileErrors >= 2 && layerTileLoads === 0) || layerTileErrors >= 4) {
+        setBaseLayer("offline", { fallback: true });
+        showToast("Tile provider unreachable — switched to Offline Grid fallback", true);
+      }
+    });
+  });
+
+  const controlLayers = {
+    "OSM Streets": baseLayers.osm,
+    "Satellite (Esri)": baseLayers.esri,
+    "Satellite CH (swisstopo)": baseLayers.swisstopo,
+    "Offline Grid": baseLayers.offline,
+  };
+  layerControl = L.control.layers(controlLayers, null, { collapsed: false }).addTo(map);
+  map.on("baselayerchange", (ev) => {
+    if (suppressLayerChangeEvent) return;
+    const found = Object.entries(baseLayers).find(([, lyr]) => lyr === ev.layer);
+    if (found) {
+      const [key] = found;
+      currentTileLayer = ev.layer;
+      if (key !== "offline") preferredOnlineKey = key;
+      activeBaseKey = key;
+      layerTileErrors = 0;
+      layerTileLoads = 0;
+      updateLayerUI(key === "offline" ? "OFFLINE GRID" : `ONLINE (${key.toUpperCase()})`, key === "offline" ? "info" : "ok");
+    }
+  });
+
+  if (navigator.onLine === false) {
+    setBaseLayer("offline", { fallback: true });
+  } else {
+    setBaseLayer("osm");
+  }
 
   map.on("click", async (ev) => {
-    const body = { lat: ev.latlng.lat, lon: ev.latlng.lng };
+    const pt = { lat: ev.latlng.lat, lon: ev.latlng.lng };
+    if (clickMode === "route") {
+      plannedWaypoints.push(pt);
+      await refreshPlannedRoutePreview();
+      return;
+    }
     try {
       const res = await fetch("/api/goal", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
+        body: JSON.stringify(pt),
       });
       const data = await res.json();
       if (!res.ok || !data.ok) {
         showToast(data.error || "Goal rejected", true);
       } else {
-        showToast(`Goal sent: (${ev.latlng.lat.toFixed(6)}, ${ev.latlng.lng.toFixed(6)})`, false);
+        showToast(`Goal sent: (${pt.lat.toFixed(6)}, ${pt.lon.toFixed(6)})`, false);
       }
       refreshState();
     } catch (err) {
@@ -1104,6 +1442,134 @@ function initMapIfReady(lat, lon) {
     }
   });
 }
+
+function setClickMode(mode) {
+  clickMode = mode === "route" ? "route" : "goal";
+  document.getElementById("modeGoalBtn").classList.toggle("active", clickMode === "goal");
+  document.getElementById("modeRouteBtn").classList.toggle("active", clickMode === "route");
+  showToast(clickMode === "route" ? "Route Mode: click map points, then press Start Route" : "Click-to-Go Mode active", false);
+}
+
+function clearPlannedPreviewLayers() {
+  if (plannedPreviewLine && map) { map.removeLayer(plannedPreviewLine); plannedPreviewLine = null; }
+  plannedWpMarkers.forEach((m) => { if (map) map.removeLayer(m); });
+  plannedWpMarkers = [];
+}
+
+function renderPlannedMarkers(isValid) {
+  if (!map) return;
+  plannedWpMarkers.forEach((m) => map.removeLayer(m));
+  plannedWpMarkers = plannedWaypoints.map((pt, idx) =>
+    L.circleMarker([pt.lat, pt.lon], {
+      radius: 6,
+      color: isValid ? "#0f172a" : "#7f1d1d",
+      weight: 2,
+      fillColor: isValid ? "#22d3ee" : "#ef4444",
+      fillOpacity: 0.95,
+    }).bindTooltip(`W${idx + 1}`, { permanent: true, direction: "top", offset: [0, -6], className: "swarm-label" }).addTo(map)
+  );
+}
+
+async function refreshPlannedRoutePreview() {
+  document.getElementById("routeWpCount").textContent = String(plannedWaypoints.length);
+  const warnEl = document.getElementById("routeWarnBanner");
+  if (plannedWaypoints.length === 0) {
+    clearPlannedPreviewLayers();
+    document.getElementById("routeDistLabel").textContent = "-";
+    document.getElementById("routeEtaLabel").textContent = "-";
+    document.getElementById("routeCornerLabel").textContent = "-";
+    warnEl.style.display = "none";
+    return;
+  }
+  try {
+    const res = await fetch("/api/route/preview", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ waypoints: plannedWaypoints }),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      renderPlannedMarkers(false);
+      warnEl.textContent = data.error || "Route preview unavailable";
+      warnEl.style.display = "block";
+      return;
+    }
+    const valid = Boolean(data.geofence_ok);
+    document.getElementById("routeDistLabel").textContent = data.total_distance_m != null ? `${Number(data.total_distance_m).toFixed(1)} m` : "-";
+    document.getElementById("routeEtaLabel").textContent = data.eta_s != null ? `${Number(data.eta_s).toFixed(1)} s` : "-";
+    document.getElementById("routeCornerLabel").textContent = data.min_corner_speed_mps != null ? `${Number(data.min_corner_speed_mps).toFixed(2)} m/s` : "-";
+    if (!valid) {
+      warnEl.textContent = data.geofence_reason || "Route rejected by geofence";
+      warnEl.style.display = "block";
+    } else {
+      warnEl.style.display = "none";
+    }
+    renderPlannedMarkers(valid);
+    const pts = Array.isArray(data.path_latlon) && data.path_latlon.length > 0
+      ? data.path_latlon
+      : plannedWaypoints.map((w) => [w.lat, w.lon]);
+    if (map) {
+      if (!plannedPreviewLine) {
+        plannedPreviewLine = L.polyline(pts, {
+          color: valid ? "#22d3ee" : "#ef4444",
+          weight: 3,
+          dashArray: "6,6",
+        }).addTo(map);
+      } else {
+        plannedPreviewLine.setLatLngs(pts).setStyle({ color: valid ? "#22d3ee" : "#ef4444" });
+      }
+    }
+  } catch (err) {
+    renderPlannedMarkers(false);
+    warnEl.textContent = "Preview failed: " + err;
+    warnEl.style.display = "block";
+  }
+}
+
+function undoPlannedWaypoint() {
+  if (plannedWaypoints.length === 0) return;
+  plannedWaypoints.pop();
+  refreshPlannedRoutePreview();
+}
+
+function clearPlannedRoute() {
+  plannedWaypoints = [];
+  refreshPlannedRoutePreview();
+}
+
+async function startPlannedRoute() {
+  if (plannedWaypoints.length === 0) {
+    showToast("Add waypoints in Route Mode first", true);
+    return;
+  }
+  try {
+    const res = await fetch("/api/route", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ waypoints: plannedWaypoints }),
+    });
+    const data = await res.json();
+    if (!res.ok || !data.ok) {
+      showToast(data.error || "Route rejected", true);
+      return;
+    }
+    showToast(`Route started (${plannedWaypoints.length} waypoints, ETA ${data.eta_s ?? "-"}s)`, false);
+    clearPlannedRoute();
+    refreshState();
+  } catch (err) {
+    showToast("Start route failed: " + err, true);
+  }
+}
+
+window.addEventListener("offline", () => {
+  if (activeBaseKey !== "offline") {
+    setBaseLayer("offline", { fallback: true });
+    showToast("Network offline — switched to Offline Grid fallback", true);
+  }
+});
+window.addEventListener("online", () => {
+  updateLayerUI(activeBaseKey === "offline" ? "OFFLINE GRID (ONLINE READY)" : `ONLINE (${activeBaseKey.toUpperCase()})`, "info");
+});
 
 async function setLeadDrone(did) {
   try {
@@ -1526,7 +1992,9 @@ function updateUI(st) {
   document.getElementById("reasonText").textContent = m.reason || "-";
   const cen = m.center_world_enu || [0, 0];
   document.getElementById("centerEnu").textContent = `(${cen[0].toFixed(2)}, ${cen[1].toFixed(2)}) m`;
-  document.getElementById("distRem").textContent = m.dist_remaining_m != null ? `${m.dist_remaining_m.toFixed(2)} m` : "-";
+  const remStr = m.dist_remaining_m != null ? `${m.dist_remaining_m.toFixed(2)} m` : "-";
+  const etaStr = (m.route_total_waypoints > 0 && m.route_eta_remaining_s > 0) ? ` (${m.route_eta_remaining_s.toFixed(1)}s ETA)` : "";
+  document.getElementById("distRem").textContent = remStr + etaStr;
   document.getElementById("centerSpd").textContent = m.speed_mps != null ? `${m.speed_mps.toFixed(2)} m/s` : "-";
   document.getElementById("maxErr").textContent = m.max_drone_error_m != null ? `${m.max_drone_error_m.toFixed(3)} m` : "-";
 
@@ -1555,7 +2023,7 @@ function updateUI(st) {
       if (!sl.streaming) continue;
       const key = `${sl.droneId}:${sl.source}`;
       const info = (cam.sources || {})[key];
-      const isConfigured = configured.length === 0 || configured.some((c) => Number(c.drone_id) === sl.droneId && c.source === sl.source);
+      const isConfigured = (!cam.sources_known && configured.length === 0) || configured.some((c) => Number(c.drone_id) === sl.droneId && c.source === sl.source);
       if (info && info.age_s <= 2.0) {
         badge.textContent = "LIVE";
         badge.className = "badge mono ok";
@@ -1648,6 +2116,17 @@ function updateUI(st) {
           centerMarker.setLatLng(m.center_latlon);
         }
       }
+      const activePath = Array.isArray(m.route_path_latlon) && m.route_path_latlon.length >= 2 ? m.route_path_latlon : null;
+      const activeWps = Array.isArray(m.route_waypoints_latlon) ? m.route_waypoints_latlon : [];
+      activeRouteMarkers.forEach((mk) => map.removeLayer(mk));
+      activeRouteMarkers = activeWps.map((ll, idx) =>
+        L.circleMarker(ll, {
+          radius: 5,
+          color: "#f59e0b",
+          fillColor: "#fbbf24",
+          fillOpacity: 0.9,
+        }).bindTooltip(`R${idx + 1}`, { className: "swarm-label" }).addTo(map)
+      );
       if (m.goal_latlon && m.center_latlon) {
         if (!goalMarker) {
           goalMarker = L.circleMarker(m.goal_latlon, {
@@ -1659,14 +2138,15 @@ function updateUI(st) {
         } else {
           goalMarker.setLatLng(m.goal_latlon);
         }
+        const linePts = activePath || [m.center_latlon, m.goal_latlon];
         if (!routeLine) {
-          routeLine = L.polyline([m.center_latlon, m.goal_latlon], {
+          routeLine = L.polyline(linePts, {
             color: "#fbbf24",
-            weight: 2,
+            weight: 2.5,
             dashArray: "5,5",
           }).addTo(map);
         } else {
-          routeLine.setLatLngs([m.center_latlon, m.goal_latlon]);
+          routeLine.setLatLngs(linePts);
         }
       } else {
         if (goalMarker) { map.removeLayer(goalMarker); goalMarker = null; }
@@ -1748,6 +2228,7 @@ async function refreshState() {
   } catch (_err) {}
 }
 
+initMapIfReady(DEFAULT_CENTER_LAT, DEFAULT_CENTER_LON);
 refreshState();
 setInterval(refreshState, 250);
 </script>
@@ -1821,6 +2302,7 @@ class MapUINode:
                 )
 
         self.goal_pub = self.node.create_publisher(NavSatFix, "/swarm/goal", 10)
+        self.route_pub = self.node.create_publisher(String, "/swarm/route", 10)
         self.teleop_pub = self.node.create_publisher(Twist, "/swarm/lead_teleop", 10)
         self.camera_streams_pub = self.node.create_publisher(String, CAMERA_STREAMS_TOPIC, latched)
         self.camera_streams_pub.publish(String(data=format_camera_streams_payload([])))
@@ -1934,6 +2416,20 @@ class MapUINode:
     def send_goal(self, lat_deg: float, lon_deg: float) -> dict[str, Any]:
         return self._enqueue_and_wait("goal", (lat_deg, lon_deg))
 
+    def preview_route(self, waypoints: list[tuple[float, float]]) -> dict[str, Any]:
+        return compute_route_preview_from_state(self.get_state(), waypoints)
+
+    def send_route(self, waypoints: list[tuple[float, float]]) -> dict[str, Any]:
+        snap = self.get_state()
+        m = snap.get("mission") or {}
+        if m.get("lead_drone_id") is not None:
+            raise RuntimeError("Cannot run fleet waypoint route while Lead Drone mode is active (Clear Lead first)")
+        preview = compute_route_preview_from_state(snap, waypoints)
+        if not preview["geofence_ok"]:
+            raise RuntimeError(preview["geofence_reason"])
+        res = self._enqueue_and_wait("route", waypoints)
+        return {**res, "eta_s": preview["eta_s"], "total_distance_m": preview["total_distance_m"]}
+
     def cancel_mission(self) -> dict[str, Any]:
         return self._enqueue_and_wait("cancel", None)
 
@@ -1964,6 +2460,13 @@ class MapUINode:
                 msg.altitude = float("nan")
                 self.goal_pub.publish(msg)
                 holder["result"] = {"ok": True, "lat": lat_deg, "lon": lon_deg}
+                done.set()
+            elif kind == "route":
+                route_payload = {
+                    "waypoints": [{"lat": float(lat), "lon": float(lon)} for lat, lon in payload],
+                }
+                self.route_pub.publish(self._String(data=json.dumps(route_payload)))
+                holder["result"] = {"ok": True, "count": len(payload)}
                 done.set()
             elif kind == "teleop":
                 vx_mps, vy_mps = payload

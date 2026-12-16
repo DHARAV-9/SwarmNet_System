@@ -21,10 +21,12 @@ from swarmnet_master.geo import WorldGeoReference  # noqa: E402
 from swarmnet_master.map_ui_node import (  # noqa: E402
     CameraStreamHub,
     MapUIState,
+    compute_route_preview_from_state,
     make_map_http_server,
     validate_goal_payload,
     validate_lead_payload,
     validate_params_payload,
+    validate_route_payload,
     validate_teleop_payload,
 )
 
@@ -91,9 +93,17 @@ class _FakeBackend:
         self.camera_hub = CameraStreamHub(self.n_drones, on_demand_changed=self.demands.append)
 
     def get_state(self) -> dict:
+        ref = WorldGeoReference(47.397971, 8.546164, 47.45)
         return {
             "n_drones": self.n_drones,
-            "mission": {"state": "IDLE"},
+            "formation_preset": "grid",
+            "mission": {
+                "state": "IDLE",
+                "world_geo_origin": {"lat0_deg": ref.lat0_deg, "lon0_deg": ref.lon0_deg, "alt0_m": ref.alt0_m},
+                "geofence_radius_m": 150.0,
+                "geofence_center_enu": [0.0, 0.0],
+                "center_world_enu": [0.0, 0.0],
+            },
             "drones": {},
             "camera": self.camera_hub.status_snapshot(),
         }
@@ -109,6 +119,16 @@ class _FakeBackend:
     def send_goal(self, lat_deg: float, lon_deg: float) -> dict:
         self.goals.append((lat_deg, lon_deg))
         return {"ok": True, "lat": lat_deg, "lon": lon_deg}
+
+    def preview_route(self, waypoints: list[tuple[float, float]]) -> dict:
+        return compute_route_preview_from_state(self.get_state(), waypoints)
+
+    def send_route(self, waypoints: list[tuple[float, float]]) -> dict:
+        prev = self.preview_route(waypoints)
+        if not prev["geofence_ok"]:
+            raise RuntimeError(prev["geofence_reason"])
+        self.routes = getattr(self, "routes", []) + [waypoints]
+        return {"ok": True, "count": len(waypoints), "eta_s": prev["eta_s"]}
 
     def cancel_mission(self) -> dict:
         self.cancelled = True
@@ -214,6 +234,10 @@ def test_map_http_handler_routes_and_zero_bind() -> None:
         assert "applyGeofenceInputs" in html
         assert "toggleDragFence" in html
         assert "resetGeofenceOrigin" in html
+        assert "modeRouteBtn" in html
+        assert "/api/route/preview" in html
+        assert "/api/route" in html
+        assert "startPlannedRoute" in html
         assert "150" in html
 
         code, body_state = _dispatch(handler_cls, b"GET /api/state HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n")
@@ -313,5 +337,64 @@ def test_map_http_handler_routes_and_zero_bind() -> None:
         assert code == 200
         code, _ = _dispatch(handler_cls, _post_bytes("/api/camera/stop", {}))
         assert code == 200
+
+        # Step 2: vendored Leaflet assets (no CDN) + satellite/OSM switcher + offline grid tiles
+        assert "unpkg.com" not in html
+        assert "/static/leaflet/leaflet.css" in html
+        assert "/static/leaflet/leaflet.js" in html
+        assert "server.arcgisonline.com/ArcGIS/rest/services/World_Imagery" in html
+        assert "wmts.geo.admin.ch/1.0.0/ch.swisstopo.swissimage" in html
+        assert "tile.openstreetmap.org" in html
+        assert "/tiles/offline/{z}/{x}/{y}.png" in html
+        assert "verify provider terms before public use" in html
+
+        code_css, body_css = _dispatch(handler_cls, b"GET /static/leaflet/leaflet.css HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n")
+        assert code_css == 200 and b".leaflet-container" in body_css
+        code_js, body_js = _dispatch(handler_cls, b"GET /static/leaflet/leaflet.js HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n")
+        assert code_js == 200 and len(body_js) > 50_000
+        code_img, body_img = _dispatch(handler_cls, b"GET /static/leaflet/images/layers.png HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n")
+        assert code_img == 200 and body_img.startswith(b"\x89PNG")
+        code_trav, _ = _dispatch(handler_cls, b"GET /static/leaflet/../map_ui_node.py HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n")
+        assert code_trav == 404
+
+        code_tile, body_tile = _dispatch(handler_cls, b"GET /tiles/offline/18/137297/91573.png HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n")
+        assert code_tile == 200
+        assert body_tile.startswith(b"\x89PNG\r\n\x1a\n")
+        assert body_tile[12:16] == b"IHDR"
+        assert int.from_bytes(body_tile[16:20], "big") == 256
+        assert int.from_bytes(body_tile[20:24], "big") == 256
+
+        code_bad_tile, _ = _dispatch(handler_cls, b"GET /tiles/offline/99/0/0.png HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n")
+        assert code_bad_tile == 400
+
+        # Step 3: Route validation, preview endpoint (valid + out-of-fence), and dispatch
+        with pytest.raises(ValueError):
+            validate_route_payload({"waypoints": []})
+        ref = WorldGeoReference(47.397971, 8.546164, 47.45)
+        wps_ok = [
+            {"lat": ref.world_enu_to_latlon(20.0, 0.0, 0.0)[0], "lon": ref.world_enu_to_latlon(20.0, 0.0, 0.0)[1]},
+            {"lat": ref.world_enu_to_latlon(20.0, 20.0, 0.0)[0], "lon": ref.world_enu_to_latlon(20.0, 20.0, 0.0)[1]},
+            {"lat": ref.world_enu_to_latlon(0.0, 20.0, 0.0)[0], "lon": ref.world_enu_to_latlon(0.0, 20.0, 0.0)[1]},
+            {"lat": ref.world_enu_to_latlon(0.0, 0.0, 0.0)[0], "lon": ref.world_enu_to_latlon(0.0, 0.0, 0.0)[1]},
+        ]
+        code_rp, body_rp = _dispatch(handler_cls, _post_bytes("/api/route/preview", {"waypoints": wps_ok}))
+        assert code_rp == 200
+        rp = json.loads(body_rp)
+        assert rp["geofence_ok"] is True
+        assert rp["total_distance_m"] > 60.0
+        assert rp["eta_s"] > 40.0
+        assert len(rp["path_latlon"]) > len(wps_ok)
+        assert rp["min_corner_speed_mps"] < 1.5
+
+        wps_bad = [wps_ok[0], {"lat": ref.world_enu_to_latlon(260.0, 0.0, 0.0)[0], "lon": ref.world_enu_to_latlon(260.0, 0.0, 0.0)[1]}]
+        code_rpb, body_rpb = _dispatch(handler_cls, _post_bytes("/api/route/preview", {"waypoints": wps_bad}))
+        assert code_rpb == 200
+        rpb = json.loads(body_rpb)
+        assert rpb["geofence_ok"] is False and "waypoint 2" in rpb["geofence_reason"]
+
+        code_r, body_r = _dispatch(handler_cls, _post_bytes("/api/route", {"waypoints": wps_ok}))
+        assert code_r == 200 and json.loads(body_r)["count"] == 4
+        code_rb, _ = _dispatch(handler_cls, _post_bytes("/api/route", {"waypoints": wps_bad}))
+        assert code_rb == 409
     finally:
         server.server_close()

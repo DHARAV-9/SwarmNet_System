@@ -50,6 +50,7 @@ from swarmnet_master.mission_guard import (
     GeofenceConfig,
     check_geofence,
     check_geofence_change,
+    check_route_geofence,
     world_ground_warning_for_circle,
 )
 from swarmnet_master.routing import validate_fleet_size
@@ -75,6 +76,8 @@ class MasterNode(Node):
         self.declare_parameter("max_speed_mps", 3.0)
         self.declare_parameter("leader_max_speed_mps", 1.5)
         self.declare_parameter("leader_max_accel_mps2", 0.75)
+        self.declare_parameter("leader_max_lateral_accel_mps2", 0.5)
+        self.declare_parameter("leader_corner_fillet_m", 3.0)
         self.declare_parameter("goal_tolerance_m", 0.30)
         self.declare_parameter("error_slowdown_m", 1.0)
         self.declare_parameter("error_pause_m", 2.5)
@@ -116,6 +119,8 @@ class MasterNode(Node):
             VirtualLeaderConfig(
                 max_speed_mps=float(self.get_parameter("leader_max_speed_mps").value),
                 max_accel_mps2=float(self.get_parameter("leader_max_accel_mps2").value),
+                max_lateral_accel_mps2=float(self.get_parameter("leader_max_lateral_accel_mps2").value),
+                corner_fillet_m=float(self.get_parameter("leader_corner_fillet_m").value),
                 goal_tolerance_m=float(self.get_parameter("goal_tolerance_m").value),
                 error_slowdown_m=float(self.get_parameter("error_slowdown_m").value),
                 error_pause_m=float(self.get_parameter("error_pause_m").value),
@@ -203,6 +208,7 @@ class MasterNode(Node):
             qos_profile_sensor_data,
         )
         self.create_subscription(NavSatFix, "/swarm/goal", self._on_geo_goal, 10)
+        self.create_subscription(String, "/swarm/route", self._on_geo_route, 10)
         self.create_subscription(Twist, "/swarm/lead_teleop", self._on_lead_teleop, 10)
         self.create_subscription(Empty, "/swarm/goal/cancel", self._on_cancel_msg, 10)
         self.create_service(Trigger, "/swarm/cancel", self._on_cancel_srv)
@@ -293,6 +299,39 @@ class MasterNode(Node):
             f"MISSION_GOAL_GEO lat={msg.latitude:.7f} lon={msg.longitude:.7f} -> world=({gx:.2f}, {gy:.2f})"
         )
         self._start_world_goal(gx, gy)
+
+    def _on_geo_route(self, msg: String) -> None:
+        if self.geo_ref is None:
+            if self.lead_drone.lead_drone_id is not None:
+                self._lead_reject_reason = "PX4 HomePosition not received yet"
+            else:
+                self.virtual_leader.reject_goal("PX4 HomePosition not received yet")
+            self._emit_status_now()
+            return
+        try:
+            payload = json.loads(msg.data)
+            raw_wps = payload.get("waypoints") if isinstance(payload, dict) else None
+            if not isinstance(raw_wps, list) or not raw_wps:
+                raise ValueError("waypoints must be a non-empty list")
+            waypoints_xy: list[tuple[float, float]] = []
+            for idx, wp in enumerate(raw_wps):
+                if not isinstance(wp, dict) or "lat" not in wp or "lon" not in wp:
+                    raise ValueError(f"waypoint {idx + 1} requires lat and lon")
+                lat = float(wp["lat"])
+                lon = float(wp["lon"])
+                if not (isfinite(lat) and -90.0 <= lat <= 90.0 and isfinite(lon) and -180.0 <= lon <= 180.0):
+                    raise ValueError(f"waypoint {idx + 1} lat/lon out of bounds")
+                wx, wy, _ = self.geo_ref.latlon_to_world_enu(lat, lon, None)
+                waypoints_xy.append((wx, wy))
+        except (ValueError, TypeError, json.JSONDecodeError) as exc:
+            self.virtual_leader.reject_goal(f"Invalid /swarm/route: {exc}")
+            self._emit_status_now()
+            return
+
+        self.get_logger().info(
+            f"MISSION_ROUTE_GEO count={len(waypoints_xy)} first=({waypoints_xy[0][0]:.2f}, {waypoints_xy[0][1]:.2f})"
+        )
+        self._start_world_route(waypoints_xy)
 
     def _on_lead_teleop(self, msg: Twist) -> None:
         if self.lead_drone.lead_drone_id is None:
@@ -658,6 +697,57 @@ class MasterNode(Node):
         self.get_logger().info(f"MISSION_GOAL_WORLD target=({goal_x:.2f}, {goal_y:.2f})")
         return True
 
+    def _start_world_route(self, waypoints_xy: list[tuple[float, float]]) -> bool:
+        now_mono = time.monotonic()
+        if self.lead_drone.lead_drone_id is not None:
+            reason = "Cannot run fleet waypoint route while Lead Drone mode is active (Clear Lead first)"
+            self._lead_reject_reason = reason
+            self._emit_status_now()
+            self.get_logger().warning(f"ROUTE_REJECTED_LEAD_ACTIVE: {reason}")
+            return False
+
+        preset, grid_width, spacing_m, altitude_m, _use_h, _reb = self._config()
+        slots = preset_slots(
+            preset,
+            self.n_drones,
+            spacing_m=spacing_m,
+            altitude_m=altitude_m,
+            grid_width=grid_width,
+            center_x=0.0,
+            center_y=0.0,
+        )
+        offsets = [(s.x, s.y) for s in slots]
+        fence_ok, fence_reason = check_route_geofence(waypoints_xy, offsets, altitude_m, self.geofence)
+        if not fence_ok:
+            self.virtual_leader.reject_goal(fence_reason)
+            step = self.virtual_leader.step(dt_s=0.0, now_mono=now_mono, max_drone_error_m=self._last_max_drone_error_m)
+            self._last_leader_step = step
+            self._publish_mission_status(step, time.time())
+            self.get_logger().warning(f"ROUTE_REJECTED_GEOFENCE: {fence_reason}")
+            return False
+
+        stale = self.health_monitor.first_stale_drone(now_mono, self.mission_stale_timeout_s)
+        if stale is not None:
+            reason = f"cannot start route: {stale[1]}"
+            self.virtual_leader.halt_stale(reason)
+            step = self.virtual_leader.step(dt_s=0.0, now_mono=now_mono, max_drone_error_m=self._last_max_drone_error_m)
+            self._last_leader_step = step
+            self._publish_mission_status(step, time.time())
+            self.get_logger().warning(f"ROUTE_BLOCKED_STALE {reason}")
+            return False
+
+        plan = self.virtual_leader.set_route(waypoints_xy, now_mono=now_mono)
+        self._mission_assign_epoch += 1
+        self._dirty = True
+        step = self.virtual_leader.step(dt_s=0.0, now_mono=now_mono, max_drone_error_m=self._last_max_drone_error_m)
+        self._last_leader_step = step
+        self._publish_mission_status(step, time.time())
+        self.get_logger().info(
+            f"MISSION_ROUTE_WORLD points={len(plan.waypoints_xy)} dist={plan.total_length_m:.2f}m "
+            f"eta={plan.eta_s:.2f}s min_corner_v={plan.min_corner_speed_mps:.2f}m/s"
+        )
+        return True
+
     def _max_tracking_error_m(self, live_positions: dict[int, tuple[float, float, float]]) -> float | None:
         errors = [
             math.dist(live_positions[t.drone_id], t.xyz)
@@ -924,10 +1014,18 @@ class MasterNode(Node):
 
         center_latlon = None
         goal_latlon = None
+        route_waypoints_latlon: list[list[float]] = []
+        route_path_latlon: list[list[float]] = []
         geofence_center_latlon = None
         world_origin_dict = None
         world_ground_bounds_latlon = None
         drone_latlons: dict[str, list[float]] = {}
+        route_wps_xy = () if in_lead_mode or step is None else step.route_waypoints_xy
+        route_path_xy = () if in_lead_mode or step is None else step.route_path_xy
+        route_wp_idx = 0 if in_lead_mode or step is None else step.route_waypoint_index
+        route_eta_rem = 0.0 if in_lead_mode or step is None else step.route_eta_remaining_s
+        route_corner_v = None if in_lead_mode or step is None else step.route_corner_speed_limit_mps
+
         if self.geo_ref is not None:
             world_origin_dict = {
                 "lat0_deg": self.geo_ref.lat0_deg,
@@ -950,11 +1048,19 @@ class MasterNode(Node):
             if goal_xy is not None:
                 glat, glon, _ = self.geo_ref.world_enu_to_latlon(goal_xy[0], goal_xy[1], 0.0)
                 goal_latlon = [glat, glon]
+            for wx, wy in route_wps_xy:
+                wlat, wlon, _ = self.geo_ref.world_enu_to_latlon(wx, wy, 0.0)
+                route_waypoints_latlon.append([wlat, wlon])
+            for px, py in route_path_xy:
+                plat, plon, _ = self.geo_ref.world_enu_to_latlon(px, py, 0.0)
+                route_path_latlon.append([plat, plon])
             if self._last_health_snapshot is not None:
                 for did, pos in sorted(self._last_health_snapshot.healthy_positions.items()):
                     dlat, dlon, dalt = self.geo_ref.world_enu_to_latlon(*pos)
                     drone_latlons[str(did)] = [dlat, dlon, round(dalt, 3)]
 
+        preset_name, gw_val, spacing_val, alt_val, _uh, _reb = self._config()
+        vcfg = self.virtual_leader.config
         payload = {
             "wall_time_s": now_wall,
             "control_mode": "lead_drone" if in_lead_mode else "waypoint",
@@ -977,6 +1083,20 @@ class MasterNode(Node):
             "geofence_center_enu": [round(self.geofence.center_x_m, 4), round(self.geofence.center_y_m, 4)],
             "geofence_center_latlon": geofence_center_latlon,
             "geofence_world_warning": self._geofence_world_warning,
+            "formation_preset": preset_name,
+            "formation_grid_width": gw_val,
+            "formation_spacing_m": spacing_val,
+            "formation_altitude_m": alt_val,
+            "leader_max_speed_mps": vcfg.max_speed_mps,
+            "leader_max_accel_mps2": vcfg.max_accel_mps2,
+            "leader_max_lateral_accel_mps2": vcfg.max_lateral_accel_mps2,
+            "leader_corner_fillet_m": vcfg.corner_fillet_m,
+            "route_waypoints_latlon": route_waypoints_latlon,
+            "route_path_latlon": route_path_latlon,
+            "route_waypoint_index": route_wp_idx,
+            "route_total_waypoints": len(route_wps_xy),
+            "route_eta_remaining_s": round(route_eta_rem, 2),
+            "route_corner_speed_limit_mps": round(route_corner_v, 3) if route_corner_v is not None else None,
             "stale_timeout_s": self.mission_stale_timeout_s,
             "speed_mps": round(speed_mps, 4),
             "dist_remaining_m": round(dist_rem, 4),

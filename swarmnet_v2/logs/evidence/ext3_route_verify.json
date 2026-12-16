@@ -1,0 +1,64 @@
+{
+  "events": {
+    "invalid_route_rejection": {
+      "http_code": 409,
+      "reason": "waypoint 2: goal distance 165.00m exceeds geofence radius 150.00m"
+    },
+    "preview": {
+      "path_points": 28,
+      "total_distance_m": 70.753,
+      "eta_s": 51.9,
+      "min_corner_radius_m": 1.243,
+      "min_corner_speed_mps": 0.788,
+      "corners": [
+        {
+          "vertex_index": 1,
+          "radius_m": 3.0,
+          "speed_limit_mps": 1.225,
+          "turn_deg": 90.0
+        },
+        {
+          "vertex_index": 2,
+          "radius_m": 1.243,
+          "speed_limit_mps": 0.788,
+          "turn_deg": 135.0
+        }
+      ]
+    },
+    "actual_flight_s": 64.06,
+    "eta_diff_s": 12.16,
+    "corner_samples": 540,
+    "corner_speed_range_mps": [
+      0.783,
+      1.164
+    ],
+    "max_corner_speed_exceedance_mps": 0.0002,
+    "min_sep_overall_m": 1.811,
+    "min_sep_in_corners_m": 1.811,
+    "arrival_error": {
+      "centroid_error_m": 0.2351,
+      "per_drone_max_error_m": 0.0602
+    },
+    "min_sep_violations": 0,
+    "total_safety_violations": 0
+  },
+  "metrics_summary": {
+    "n_drones": 5,
+    "stale_samples": 0,
+    "mean_gz_rtf": 0.9824703714891231,
+    "real_time_factor": 1.0004809060413806,
+    "min_separation_m": 1.905259916846229,
+    "truth_error": {
+      "count": 3320,
+      "rms_m": 1.341265382130779,
+      "p95_m": 1.491500161138378,
+      "max_m": 1.5610850846981024
+    },
+    "est_error": {
+      "count": 3320,
+      "rms_m": 1.25222864152958,
+      "p95_m": 1.3873615815566598,
+      "max_m": 1.4596037078156707
+    }
+  }
+}

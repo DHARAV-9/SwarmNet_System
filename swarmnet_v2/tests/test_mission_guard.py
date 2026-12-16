@@ -21,6 +21,7 @@ from swarmnet_master.mission_guard import (  # noqa: E402
     GeofenceConfig,
     check_geofence,
     check_geofence_change,
+    check_route_geofence,
 )
 
 
@@ -135,3 +136,21 @@ def test_check_geofence_change_valid_invalid_and_mid_mission() -> None:
     ok_w, _, warn_msg = check_geofence_change(cand_warn, {1: (120.0, 0.0)}, {1: (120.0, 0.0)}, mission_active=False)
     assert ok_w is True
     assert warn_msg is not None and "+-250m" in warn_msg
+
+
+def test_route_geofence_and_ground_plane_rejection() -> None:
+    """check_route_geofence must reject any waypoint or slot outside active fence or +-250 m ground."""
+    fence = GeofenceConfig(radius_m=50.0, center_x_m=10.0, center_y_m=0.0)
+    offsets = [(-2.0, -1.0), (2.0, 1.0)]
+
+    ok, _ = check_route_geofence([(20.0, 0.0), (20.0, 20.0), (-10.0, 20.0)], offsets, 2.5, fence)
+    assert ok is True
+
+    ok_slot, reason_slot = check_route_geofence([(20.0, 0.0), (59.0, 0.0)], offsets, 2.5, fence)
+    assert ok_slot is False
+    assert "waypoint 2" in reason_slot and "exceeds geofence radius" in reason_slot
+
+    big_fence = GeofenceConfig(radius_m=100.0, center_x_m=200.0, center_y_m=0.0)
+    ok_gnd, reason_gnd = check_route_geofence([(210.0, 0.0), (255.0, 0.0)], offsets, 2.5, big_fence)
+    assert ok_gnd is False
+    assert "waypoint 2" in reason_gnd and "250m" in reason_gnd
