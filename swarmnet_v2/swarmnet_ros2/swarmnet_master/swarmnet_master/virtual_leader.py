@@ -105,6 +105,7 @@ class RoutePlan:
     preview_xy: tuple[tuple[float, float], ...]
     min_corner_speed_mps: float
     min_corner_radius_m: float | None
+    eta_is_approximate: bool = False
 
     def sample(self, s_m: float) -> tuple[tuple[float, float], tuple[float, float], float, int]:
         """Evaluate (pos_xy, tangent_xy, active_speed_limit_mps, waypoint_index) at arc position s_m."""
@@ -326,7 +327,7 @@ def build_route_plan(
         min_corner_speed_mps=min((c.speed_limit_mps for c in corners), default=cfg.max_speed_mps),
         min_corner_radius_m=min((c.radius_m for c in corners), default=None),
     )
-    eta_s = estimate_route_eta_s(temp_plan, cfg)
+    eta_s, eta_approx = estimate_route_eta(temp_plan, cfg)
     return RoutePlan(
         start_xy=temp_plan.start_xy,
         waypoints_xy=temp_plan.waypoints_xy,
@@ -337,18 +338,32 @@ def build_route_plan(
         preview_xy=temp_plan.preview_xy,
         min_corner_speed_mps=temp_plan.min_corner_speed_mps,
         min_corner_radius_m=temp_plan.min_corner_radius_m,
+        eta_is_approximate=eta_approx,
     )
 
 
-def estimate_route_eta_s(plan: RoutePlan, cfg: VirtualLeaderConfig, *, dt_s: float = 0.05) -> float:
-    """Integrate exact longitudinal/corner/braking speed bounds to estimate route ETA in seconds."""
+def estimate_route_eta(
+    plan: RoutePlan,
+    cfg: VirtualLeaderConfig,
+    *,
+    dt_s: float = 0.05,
+    max_iterations: int = 50_000,
+    max_exact_length_m: float = 2000.0,
+) -> tuple[float, bool]:
+    """Integrate speed bounds up to caps; fall back to distance / max_speed (approximate) beyond them."""
     if plan.total_length_m <= 1e-6 or not plan.segments:
-        return 0.0
+        return 0.0, False
+    cruise_v = max(float(cfg.max_speed_mps), 0.1)
+    if plan.total_length_m > max_exact_length_m:
+        return plan.total_length_m / cruise_v, True
+
     s = 0.0
     v = 0.0
     t = 0.0
+    iters = 0
     max_t = max(120.0, (plan.total_length_m / max(cfg.max_speed_mps * 0.25, 0.2)) + 60.0)
-    while t < max_t and (plan.total_length_m - s) > cfg.settle_center_epsilon_m:
+    while iters < max_iterations and t < max_t and (plan.total_length_m - s) > cfg.settle_center_epsilon_m:
+        iters += 1
         v_target = plan.allowed_speed_at(s, cfg, dt_s)
         if v <= v_target:
             v = min(v_target, v + cfg.max_accel_mps2 * dt_s)
@@ -361,7 +376,29 @@ def estimate_route_eta_s(plan: RoutePlan, cfg: VirtualLeaderConfig, *, dt_s: flo
         else:
             s = min(plan.total_length_m, s + v * dt_s)
         t += dt_s
-    return t
+    if (plan.total_length_m - s) > cfg.settle_center_epsilon_m:
+        rem = max(0.0, plan.total_length_m - s)
+        return t + (rem / cruise_v), True
+    return t, False
+
+
+def estimate_route_eta_s(
+    plan: RoutePlan,
+    cfg: VirtualLeaderConfig,
+    *,
+    dt_s: float = 0.05,
+    max_iterations: int = 50_000,
+    max_exact_length_m: float = 2000.0,
+) -> float:
+    """Return estimated route ETA in seconds (capped against large-distance loops)."""
+    eta_s, _ = estimate_route_eta(
+        plan,
+        cfg,
+        dt_s=dt_s,
+        max_iterations=max_iterations,
+        max_exact_length_m=max_exact_length_m,
+    )
+    return eta_s
 
 
 @dataclass(frozen=True)

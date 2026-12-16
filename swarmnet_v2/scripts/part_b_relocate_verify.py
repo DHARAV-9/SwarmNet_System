@@ -86,6 +86,7 @@ def main() -> int:
         rel_summary = mgr.process_pending_relocate_once()
         assert rel_summary is not None, "SimManager did not process pending relocation request"
 
+        t_collect_start = time.monotonic()
         collector = subprocess.Popen(
             _docker_cmd(
                 "ros2_nodes",
@@ -105,6 +106,10 @@ def main() -> int:
                 f"--output /evidence/part_b_post_events.json",
                 timeout=420.0,
             )
+            rem_rtf_window = 65.0 - (time.monotonic() - t_collect_start)
+            if rem_rtf_window > 0.0:
+                print(f"[verify] Holding hover {rem_rtf_window:.1f}s to ensure >= 60 s RTF measurement window...", flush=True)
+                time.sleep(rem_rtf_window)
         finally:
             subprocess.run(
                 _docker_cmd(
@@ -142,6 +147,8 @@ def main() -> int:
             "host_ui_relocate_state": host_ui_state.get("relocate"),
             "metrics_summary": {
                 "n_drones": summary.get("n_drones"),
+                "duration_wall_s": summary.get("duration_wall_s"),
+                "duration_sim_s": summary.get("duration_sim_s"),
                 "stale_samples": summary.get("stale_samples"),
                 "mean_gz_rtf": summary.get("mean_gz_rtf"),
                 "real_time_factor": summary.get("real_time_factor"),
@@ -153,6 +160,7 @@ def main() -> int:
         verify_json.write_text(json.dumps(combined, indent=2), encoding="utf-8")
         print("PART_B_RELOCATE_VERIFY_COMBINED", json.dumps(combined, indent=2), flush=True)
 
+        assert float(summary.get("duration_wall_s") or 0.0) >= 60.0, summary
         assert summary["n_drones"] == 5 and summary["stale_samples"] == 0, summary
         assert float(summary["min_separation_m"]) >= 1.2, summary
         assert post_data["safety_violations"]["min_sep_violations"] == 0, post_data

@@ -160,6 +160,7 @@ def run_pre_relocate_checks(node: RelocateVerifyDriver, ui_url: str, target_lat:
 
     c_mid, d_mid = _http_json(f"{ui_url}/api/relocate", {"lat": target_lat, "lon": target_lon})
     assert c_mid == 409 and "active" in d_mid.get("error", "").lower(), d_mid
+    assert d_mid["error"].count("cannot relocate simulation while fleet mission is active") == 1, d_mid
     print(f"[pre] Mid-mission relocate rejected as required: {d_mid['error']}", flush=True)
 
     node.wait_until(lambda s: s.get("state") == "ARRIVED", timeout_s=35.0, desc="pre-relocate ARRIVED")
@@ -232,8 +233,11 @@ def run_post_relocate_checks(
 
     # 2b: Far point back toward previous Zurich home -> clean geodesic rejection (no huge raw ENU)
     zurich_wp = {"lat": prev_lat, "lon": prev_lon}
+    t_z0 = time.perf_counter()
     c_zfp, d_zfp = _http_json(f"{ui_url}/api/route/preview", {"waypoints": [zurich_wp]})
+    zfp_ms = (time.perf_counter() - t_z0) * 1000.0
     assert c_zfp == 200 and d_zfp["geofence_ok"] is False, d_zfp
+    assert d_zfp["path_latlon"] == [] and d_zfp.get("can_relocate") is True, d_zfp
     assert "km" in d_zfp["geofence_reason"] and "deg True" in d_zfp["geofence_reason"], d_zfp
     assert "5347" not in d_zfp["geofence_reason"] and "535" not in d_zfp["geofence_reason"], d_zfp
     expected_dist_m, _ = geodesic_distance_and_bearing(o["lat0_deg"], o["lon0_deg"], prev_lat, prev_lon)
@@ -338,7 +342,9 @@ def run_post_relocate_checks(
         },
         "far_previous_home_rejection": {
             "geodesic_dist_m": round(expected_dist_m, 2),
+            "preview_elapsed_ms": round(zfp_ms, 2),
             "preview_reason": d_zfp["geofence_reason"],
+            "can_relocate": d_zfp.get("can_relocate"),
             "goal_status_reason": st_rej.get("reason"),
         },
         "relocated_goal_flight": {

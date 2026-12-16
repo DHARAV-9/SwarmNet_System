@@ -26,6 +26,7 @@ from swarmnet_master.virtual_leader import (  # noqa: E402
     VirtualLeader,
     VirtualLeaderConfig,
     build_route_plan,
+    estimate_route_eta,
 )
 
 
@@ -264,3 +265,19 @@ def test_route_180_degree_reversal_halts_smoothly() -> None:
     assert leader.state == STATE_ARRIVED
     assert min(speeds_near_12) <= 0.15
     assert math.dist(leader.center_xy, (0.0, 0.0)) <= 0.05
+
+
+def test_estimate_route_eta_caps_and_approximate_flag() -> None:
+    """Long routes (>2000m) or iteration-capped runs must fall back to distance / max_speed as approximate."""
+    cfg = VirtualLeaderConfig(max_speed_mps=1.5, max_accel_mps2=0.75, max_lateral_accel_mps2=0.5, corner_fillet_m=3.0)
+    short_plan = build_route_plan((0.0, 0.0), [(25.0, 0.0), (25.0, 25.0)], cfg)
+    assert short_plan.eta_is_approximate is False
+
+    far_plan = build_route_plan((0.0, 0.0), [(3000.0, 0.0)], cfg)
+    assert far_plan.eta_is_approximate is True
+    assert far_plan.eta_s == pytest.approx(3000.0 / 1.5, rel=1e-6)
+
+    mid_plan = build_route_plan((0.0, 0.0), [(500.0, 0.0)], cfg)
+    eta_capped, is_approx = estimate_route_eta(mid_plan, cfg, max_iterations=10, max_exact_length_m=10_000.0)
+    assert is_approx is True
+    assert eta_capped > 0.0 and eta_capped < 500.0

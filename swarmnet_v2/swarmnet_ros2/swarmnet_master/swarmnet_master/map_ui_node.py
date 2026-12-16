@@ -544,7 +544,11 @@ def compute_route_preview_from_state(
     slots = preset_slots(preset, n_drones, spacing_m=sp, altitude_m=alt, grid_width=gw, center_x=0.0, center_y=0.0)
     offsets = [(s.x, s.y) for s in slots]
     fence_ok, fence_reason = check_route_geofence(waypoints_enu, offsets, alt, fence)
-    if not fence_ok and "exceeds Gazebo ground plane" in fence_reason:
+    outside_plane = (
+        any(max(abs(wx), abs(wy)) > WORLD_GROUND_HALF_EXTENT_M for wx, wy in waypoints_enu)
+        or "exceeds Gazebo ground plane" in fence_reason
+    )
+    if outside_plane:
         bad_idx = 0
         for idx, (wx, wy) in enumerate(waypoints_enu):
             if max(abs(wx), abs(wy)) > WORLD_GROUND_HALF_EXTENT_M or f"waypoint {idx + 1}:" in fence_reason:
@@ -556,6 +560,26 @@ def compute_route_preview_from_state(
             f"waypoint {bad_idx + 1} at {readout} from active home is outside the active "
             f"+-{WORLD_GROUND_HALF_EXTENT_M:.0f}m Gazebo flat ground plane"
         )
+        offer = build_far_fence_relocate_offer(
+            snap_state,
+            {"geofence_center_lat": wlat, "geofence_center_lon": wlon},
+        )
+        return {
+            "ok": False,
+            "geofence_ok": False,
+            "geofence_reason": fence_reason,
+            "waypoints_enu": [],
+            "path_enu": [],
+            "path_latlon": [],
+            "total_distance_m": None,
+            "eta_s": None,
+            "eta_is_approximate": False,
+            "min_corner_radius_m": None,
+            "min_corner_speed_mps": None,
+            "corners": [],
+            "can_relocate": offer is not None,
+            "relocate_offer": offer,
+        }
 
     start_raw = m.get("center_world_enu") or [0.0, 0.0]
     start_xy = (float(start_raw[0]), float(start_raw[1]))
@@ -579,6 +603,7 @@ def compute_route_preview_from_state(
         "path_latlon": path_latlon,
         "total_distance_m": round(plan.total_length_m, 3),
         "eta_s": round(plan.eta_s, 2),
+        "eta_is_approximate": bool(plan.eta_is_approximate),
         "min_corner_radius_m": round(plan.min_corner_radius_m, 3) if plan.min_corner_radius_m is not None else None,
         "min_corner_speed_mps": round(plan.min_corner_speed_mps, 3),
         "corners": [
@@ -685,6 +710,8 @@ def validate_relocate_payload(payload: dict[str, Any]) -> tuple[float, float, fl
 
 def _check_relocate_gate(snap_state: dict[str, Any]) -> tuple[bool, str]:
     m = snap_state.get("mission") or {}
+    if m.get("relocate_allowed") is False and m.get("relocate_blocked_reason"):
+        return False, str(m["relocate_blocked_reason"])
     m_state = str(m.get("state") or "IDLE")
     lead_state = str(m.get("lead_drone_state") or "")
     explicit_active = m.get("mission_active")
@@ -696,7 +723,11 @@ def _check_relocate_gate(snap_state: dict[str, Any]) -> tuple[bool, str]:
             or lead_state in ("LEAD_MOVING_TO_GOAL", "LEAD_TELEOP")
             or m.get("goal_world_enu") is not None
         )
-    reason = str(m.get("relocate_blocked_reason") or m.get("reason") or m_state)
+    detail = lead_state or m_state
+    if m.get("lead_drone_id") is not None and lead_state:
+        detail = f"lead drone {m['lead_drone_id']} {lead_state}"
+    elif mission_active:
+        detail = f"virtual leader {m_state}"
     max_speed: float | None = None
     for d in (snap_state.get("drones") or {}).values():
         ds = (d or {}).get("state") or {}
@@ -705,7 +736,7 @@ def _check_relocate_gate(snap_state: dict[str, Any]) -> tuple[bool, str]:
             max_speed = spd if max_speed is None else max(max_speed, spd)
     return check_relocation_allowed(
         mission_active=mission_active,
-        mission_reason=reason,
+        mission_reason=detail,
         max_drone_speed_mps=max_speed,
     )
 
@@ -806,7 +837,7 @@ def read_relocate_status(evidence_dir: Path, now_wall: float | None = None) -> d
     return {
         "manager_online": manager_online,
         "heartbeat_age_s": round(hb_age, 2) if hb_age is not None else None,
-        "estimated_restart_s": hb.get("estimated_restart_s", 45.0),
+        "estimated_restart_s": hb.get("estimated_restart_s", 110.0),
         "state": str(st.get("state") or "idle"),
         "phase": str(st.get("phase") or ""),
         "request_id": st.get("request_id"),
@@ -910,11 +941,11 @@ def submit_relocate_request(
         "distance_km": dist_km,
         "bearing_deg": brg_deg,
         "readout": readout,
-        "estimated_restart_s": rel_status.get("estimated_restart_s", 45.0),
+        "estimated_restart_s": rel_status.get("estimated_restart_s", 110.0),
         "flat_ground_note": FLAT_GROUND_NOTE,
         "message": (
             f"Relocating simulation {readout} cleanly "
-            f"(~{float(rel_status.get('estimated_restart_s', 45.0)):.0f}s clean restart). {FLAT_GROUND_NOTE}"
+            f"(~{float(rel_status.get('estimated_restart_s', 110.0)):.0f}s clean restart). {FLAT_GROUND_NOTE}"
         ),
     }
 
@@ -1202,6 +1233,41 @@ LEAFLET_HTML = r"""<!DOCTYPE html>
     background: #070d19;
     cursor: crosshair;
   }
+  .relocate-overlay {
+    position: absolute;
+    inset: 0;
+    background: rgba(11, 17, 32, 0.78);
+    backdrop-filter: blur(2px);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 900;
+    padding: 24px;
+  }
+  .relocate-overlay-card {
+    max-width: 460px;
+    width: 100%;
+    background: var(--panel);
+    border: 1px solid var(--cyan);
+    border-radius: 12px;
+    padding: 16px 18px;
+    box-shadow: 0 16px 40px rgba(0, 0, 0, 0.65);
+  }
+  .relocate-progress-track {
+    width: 100%;
+    height: 8px;
+    background: #0f172a;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    overflow: hidden;
+    margin: 10px 0 6px;
+  }
+  .relocate-progress-fill {
+    height: 100%;
+    width: 10%;
+    background: linear-gradient(90deg, #06b6d4, #22d3ee);
+    transition: width 0.25s linear;
+  }
   .camera-dock {
     position: absolute;
     right: 12px;
@@ -1392,6 +1458,23 @@ LEAFLET_HTML = r"""<!DOCTYPE html>
 <div class="layout">
   <div class="map-stage">
     <div id="map"></div>
+    <div id="relocateOverlay" class="relocate-overlay">
+      <div class="relocate-overlay-card">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+          <strong class="mono" style="color:var(--cyan);font-size:0.86rem;">RELOCATING SIMULATION</strong>
+          <span id="relocateOverlayElapsed" class="badge info mono">0s / ~110s</span>
+        </div>
+        <div class="relocate-progress-track">
+          <div id="relocateProgressFill" class="relocate-progress-fill"></div>
+        </div>
+        <div id="relocateOverlayMsg" class="mono" style="font-size:0.76rem;color:var(--text);">
+          Restarting Gazebo + PX4 + ROS2 at new home... Map and route controls disabled until fleet is ready.
+        </div>
+        <div class="mono" style="font-size:0.70rem;color:var(--muted);margin-top:6px;">
+          Gazebo's ground is flat (&plusmn;250 m) around active home.
+        </div>
+      </div>
+    </div>
     <div id="cameraDock" class="camera-dock" style="display:none;">
       <div class="camera-dock-hdr">
         <div style="display:flex;align-items:center;gap:8px;">
@@ -1553,7 +1636,7 @@ LEAFLET_HTML = r"""<!DOCTYPE html>
       <h2>Sim Home &amp; Relocate</h2>
       <div class="kv"><span>Active Home</span><b id="homeOriginLabel" class="mono">-</b></div>
       <div style="font-size:0.70rem;color:var(--muted);margin:4px 0 6px;">
-        Gazebo's ground is flat (&plusmn;250 m) centered at active home. Moving farther requires a clean PX4/Gazebo restart while fleet is idle or landed.
+        Gazebo's ground is flat (&plusmn;250 m) centered at active home. Moving farther requires a clean PX4/Gazebo restart (~110 s) while fleet is idle or landed.
       </div>
       <div class="field-grid">
         <label class="field-label">New Home Lat
@@ -1609,6 +1692,8 @@ let lastHomeOriginKey = null;
 let activeHomeLatLonAlt = null;
 let pendingRelocateOffer = null;
 let clientRelocateStartedMs = null;
+let relocateEstRestartS = 110.0;
+let relocateControlsLocked = false;
 let lastCompletedRelocateId = null;
 let homeMarker = null;
 let centerMarker = null;
@@ -1779,6 +1864,10 @@ function initMapIfReady(lat, lon) {
   });
 
   map.on("click", async (ev) => {
+    if (relocateControlsLocked) {
+      showToast("Relocation in progress (~110 s) — controls disabled until fleet is ready", true);
+      return;
+    }
     const pt = { lat: ev.latlng.lat, lon: ev.latlng.lng };
     if (clickMode === "route") {
       plannedWaypoints.push(pt);
@@ -1805,6 +1894,7 @@ function initMapIfReady(lat, lon) {
 }
 
 function setClickMode(mode) {
+  if (relocateControlsLocked) return;
   clickMode = mode === "route" ? "route" : "goal";
   document.getElementById("modeGoalBtn").classList.toggle("active", clickMode === "goal");
   document.getElementById("modeRouteBtn").classList.toggle("active", clickMode === "route");
@@ -1857,27 +1947,34 @@ async function refreshPlannedRoutePreview() {
     }
     const valid = Boolean(data.geofence_ok);
     document.getElementById("routeDistLabel").textContent = data.total_distance_m != null ? `${Number(data.total_distance_m).toFixed(1)} m` : "-";
-    document.getElementById("routeEtaLabel").textContent = data.eta_s != null ? `${Number(data.eta_s).toFixed(1)} s` : "-";
+    const etaPrefix = data.eta_is_approximate ? "~" : "";
+    document.getElementById("routeEtaLabel").textContent = data.eta_s != null ? `${etaPrefix}${Number(data.eta_s).toFixed(1)} s` : "-";
     document.getElementById("routeCornerLabel").textContent = data.min_corner_speed_mps != null ? `${Number(data.min_corner_speed_mps).toFixed(2)} m/s` : "-";
     if (!valid) {
       warnEl.textContent = data.geofence_reason || "Route rejected by geofence";
       warnEl.style.display = "block";
+      if (data.can_relocate && data.relocate_offer) {
+        showRelocateOffer(data.relocate_offer);
+      }
     } else {
       warnEl.style.display = "none";
     }
     renderPlannedMarkers(valid);
-    const pts = Array.isArray(data.path_latlon) && data.path_latlon.length > 0
-      ? data.path_latlon
-      : plannedWaypoints.map((w) => [w.lat, w.lon]);
+    const pts = Array.isArray(data.path_latlon) ? data.path_latlon : [];
     if (map) {
-      if (!plannedPreviewLine) {
-        plannedPreviewLine = L.polyline(pts, {
-          color: valid ? "#22d3ee" : "#ef4444",
-          weight: 3,
-          dashArray: "6,6",
-        }).addTo(map);
-      } else {
-        plannedPreviewLine.setLatLngs(pts).setStyle({ color: valid ? "#22d3ee" : "#ef4444" });
+      if (pts.length >= 2) {
+        if (!plannedPreviewLine) {
+          plannedPreviewLine = L.polyline(pts, {
+            color: valid ? "#22d3ee" : "#ef4444",
+            weight: 3,
+            dashArray: "6,6",
+          }).addTo(map);
+        } else {
+          plannedPreviewLine.setLatLngs(pts).setStyle({ color: valid ? "#22d3ee" : "#ef4444" });
+        }
+      } else if (plannedPreviewLine) {
+        map.removeLayer(plannedPreviewLine);
+        plannedPreviewLine = null;
       }
     }
   } catch (err) {
@@ -2380,9 +2477,39 @@ function showRelocateOffer(offer) {
   const blockNote = offer.relocate_allowed ? "" : ` [Blocked: ${offer.relocate_blocked_reason}]`;
   txt.textContent =
     `Target ${offer.readout} (${Number(offer.lat).toFixed(5)}, ${Number(offer.lon).toFixed(5)}) is beyond active ±250m Gazebo flat plane. ` +
-    `Relocate simulation cleanly here (~45s restart; Gazebo's ground is flat ±250m)?${blockNote}`;
-  btn.disabled = !offer.relocate_allowed;
+    `Relocate simulation cleanly here (~${Math.round(relocateEstRestartS)}s restart; Gazebo's ground is flat ±250m)?${blockNote}`;
+  btn.disabled = !offer.relocate_allowed || relocateControlsLocked;
   banner.style.display = "block";
+}
+
+function setRelocationControlsLocked(locked, msg = "", elapsedS = 0.0, estS = 110.0) {
+  relocateControlsLocked = Boolean(locked);
+  const overlay = document.getElementById("relocateOverlay");
+  const fill = document.getElementById("relocateProgressFill");
+  const elapsedEl = document.getElementById("relocateOverlayElapsed");
+  const msgEl = document.getElementById("relocateOverlayMsg");
+  if (overlay) overlay.style.display = locked ? "flex" : "none";
+  if (locked) {
+    if (elapsedEl) elapsedEl.textContent = `${elapsedS.toFixed(0)}s / ~${Math.round(estS)}s`;
+    if (fill) fill.style.width = `${Math.min(96, Math.max(5, (elapsedS / Math.max(estS, 10)) * 100)).toFixed(1)}%`;
+    if (msgEl && msg) msgEl.textContent = msg;
+  }
+  const lockIds = [
+    "modeGoalBtn", "modeRouteBtn", "startRouteBtn", "undoRouteBtn", "clearRouteBtn",
+    "applyFenceBtn", "dragFenceBtn", "resetFenceBtn",
+    "fenceLatInput", "fenceLonInput", "fenceRadiusInput",
+    "relocateHomeBtn", "relocateLatInput", "relocateLonInput", "relocateAltInput",
+    "confirmRelocateOfferBtn",
+  ];
+  lockIds.forEach((id) => {
+    const el = document.getElementById(id);
+    if (el) el.disabled = locked;
+  });
+  document.querySelectorAll("#presetBtns button, aside button[onclick*='cancelMission']").forEach((b) => {
+    b.disabled = locked;
+  });
+  const mapEl = document.getElementById("map");
+  if (mapEl) mapEl.style.pointerEvents = locked ? "none" : "auto";
 }
 
 function dismissRelocateOffer() {
@@ -2427,6 +2554,13 @@ async function submitRelocation(lat, lon, alt = 0.0) {
     }
     dismissRelocateOffer();
     clientRelocateStartedMs = Date.now();
+    relocateEstRestartS = Number(data.estimated_restart_s || 110.0);
+    setRelocationControlsLocked(
+      true,
+      data.message || `Relocating Gazebo + PX4 + ROS2 (~${Math.round(relocateEstRestartS)}s)...`,
+      0.0,
+      relocateEstRestartS
+    );
     showToast(data.message || "Relocating Gazebo & PX4 home...", false);
     refreshState();
   } catch (err) {
@@ -2545,6 +2679,7 @@ function updateUI(st) {
 
   const origin = m.world_geo_origin;
   const rel = st.relocate || {};
+  relocateEstRestartS = Number(rel.estimated_restart_s || relocateEstRestartS || 110.0);
   const homeLbl = document.getElementById("homeOriginLabel");
   if (homeLbl) {
     homeLbl.textContent = origin
@@ -2553,16 +2688,28 @@ function updateUI(st) {
   }
   const relBtn = document.getElementById("relocateHomeBtn");
   const relBanner = document.getElementById("relocateStatusBanner");
-  const relInProgress = rel.state === "pending" || rel.state === "restarting";
+  const relServerBusy = rel.state === "pending" || rel.state === "restarting";
+  const fleetReadyAfterReloc = Boolean(origin) && (rel.state === "completed" || rel.state === "failed" || !clientRelocateStartedMs);
+  const relInProgress = relServerBusy || (Boolean(clientRelocateStartedMs) && !fleetReadyAfterReloc);
+  const relElapsedS = clientRelocateStartedMs ? (Date.now() - clientRelocateStartedMs) / 1000.0 : 0.0;
+  if (relInProgress) {
+    if (!clientRelocateStartedMs) clientRelocateStartedMs = Date.now();
+    const msg = `Relocating to (${Number(rel.target_lat || 0).toFixed(5)}, ${Number(rel.target_lon || 0).toFixed(5)}) — ${rel.phase || rel.state} — waiting until fleet is ready.`;
+    setRelocationControlsLocked(true, msg, relElapsedS, relocateEstRestartS);
+    document.getElementById("missionBadge").textContent = "RELOCATING";
+    document.getElementById("missionBadge").className = "badge mono warn";
+  } else {
+    setRelocationControlsLocked(false);
+  }
   if (relBtn) {
     relBtn.disabled = relInProgress || m.relocate_allowed === false || rel.manager_online === false;
   }
   if (relBanner) {
     if (relInProgress) {
-      const sec = clientRelocateStartedMs ? ((Date.now() - clientRelocateStartedMs) / 1000).toFixed(1) : "0.0";
-      relBanner.textContent = `Relocating to (${Number(rel.target_lat).toFixed(5)}, ${Number(rel.target_lon).toFixed(5)}) — ${rel.phase || rel.state} (${sec}s elapsed). Gazebo's ground is flat (±250 m).`;
+      relBanner.textContent = `Relocating (~${Math.round(relocateEstRestartS)}s): ${rel.phase || rel.state} (${relElapsedS.toFixed(1)}s elapsed). Gazebo's ground is flat (±250 m).`;
       relBanner.style.display = "block";
     } else if (rel.state === "failed" && rel.error) {
+      clientRelocateStartedMs = null;
       relBanner.textContent = `Relocation failed: ${rel.error}`;
       relBanner.style.display = "block";
     } else if (rel.state === "completed" && rel.restart_duration_s != null) {
@@ -2778,7 +2925,17 @@ async function refreshState() {
   try {
     const res = await fetch("/api/state", { cache: "no-store" });
     if (res.ok) updateUI(await res.json());
-  } catch (_err) {}
+  } catch (_err) {
+    if (clientRelocateStartedMs) {
+      const elapsedS = (Date.now() - clientRelocateStartedMs) / 1000.0;
+      setRelocationControlsLocked(
+        true,
+        `Restarting Gazebo + PX4 + ROS2 containers... waiting for fleet ready (${elapsedS.toFixed(0)}s elapsed).`,
+        elapsedS,
+        relocateEstRestartS
+      );
+    }
+  }
 }
 
 initMapIfReady(DEFAULT_CENTER_LAT, DEFAULT_CENTER_LON);

@@ -28,7 +28,7 @@ from v2_web_ui import load_env_lock  # noqa: E402
 HEARTBEAT_FILE = EVIDENCE_DIR / ".sim_manager_heartbeat.json"
 REQUEST_FILE = EVIDENCE_DIR / ".relocate_request.json"
 STATUS_FILE = EVIDENCE_DIR / ".relocate_status.json"
-DEFAULT_ESTIMATED_RESTART_S = 55.0
+DEFAULT_ESTIMATED_RESTART_S = 110.0
 
 
 def _atomic_write_json(path: Path, payload: dict) -> None:

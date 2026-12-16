@@ -1,0 +1,40 @@
+{
+  "initial_origin": {
+    "lat0_deg": 47.39797085295347,
+    "lon0_deg": 8.546163699245374,
+    "alt0_m": 47.46297799003559
+  },
+  "geodesic_to_target": {
+    "ok": true,
+    "home_lat": 47.39797085295347,
+    "home_lon": 8.546163699245374,
+    "lat": 22.3973186,
+    "lon": 73.547808,
+    "distance_m": 6344306.16,
+    "distance_km": 6344.306,
+    "bearing_deg": 91.9,
+    "readout": "6344.31 km @ 091.9 deg True",
+    "within_ground_plane": false,
+    "local_enu": null,
+    "flat_ground_note": "Gazebo uses a flat local ground plane (+-250m) centered at active home."
+  },
+  "far_fence_offer": {
+    "lat": 22.3973186,
+    "lon": 73.547808,
+    "alt": 47.46297799003559,
+    "distance_m": 6344306.16,
+    "distance_km": 6344.306,
+    "bearing_deg": 91.9,
+    "readout": "6344.31 km @ 091.9 deg True",
+    "relocate_allowed": true,
+    "relocate_blocked_reason": "",
+    "flat_ground_note": "Gazebo uses a flat local ground plane (+-250m) centered at active home."
+  },
+  "far_fence_error": "6344.31 km @ 091.9 deg True from active home is outside the active +-250m Gazebo flat ground plane \u2014 relocate simulation to move here",
+  "mid_mission_relocate_rejection": {
+    "http_status": 409,
+    "ok": false,
+    "error": "cannot relocate simulation while fleet mission is active (virtual leader MOVING)",
+    "relocate_allowed": false
+  }
+}

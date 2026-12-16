@@ -419,6 +419,11 @@ def test_map_http_handler_routes_and_zero_bind() -> None:
         assert "Gazebo's ground is flat" in html
         assert "lastHomeOriginKey" in html
         assert "droneTrails" in html
+        assert "relocateOverlay" in html
+        assert "setRelocationControlsLocked" in html
+        assert "relocateProgressFill" in html
+        assert "eta_is_approximate" in html
+        assert "110" in html
 
         code_geo, body_geo = _dispatch(handler_cls, _post_bytes("/api/geodesic", {"lat": 22.3973186, "lon": 73.5478080}))
         assert code_geo == 200
@@ -480,12 +485,51 @@ def test_relocate_http_idle_vs_mid_mission(tmp_path: Path) -> None:
         fake_state = fake.get_state()
         fake_state["mission"]["state"] = "MOVING"
         fake_state["mission"]["mission_active"] = True
+        fake_state["mission"]["relocate_allowed"] = False
+        fake_state["mission"]["relocate_blocked_reason"] = (
+            "cannot relocate simulation while fleet mission is active (virtual leader MOVING)"
+        )
         (tmp_path / ".relocate_status.json").write_text(json.dumps({"state": "completed"}), encoding="utf-8")
         code_mid, body_mid = submit_relocate_request(tmp_path, fake_state, 28.613939, 77.209021)
         assert code_mid == 409
-        assert "active" in body_mid["error"]
+        assert body_mid["error"].count("cannot relocate simulation while fleet mission is active") == 1
 
         offer = build_far_fence_relocate_offer(fake_state, {"geofence_center_lat": 28.6, "geofence_center_lon": 77.2})
         assert offer is not None and offer["relocate_allowed"] is False
+    finally:
+        server.server_close()
+
+
+def test_6000km_route_preview_returns_under_50ms() -> None:
+    """A >6,000 km route preview must short-circuit before build_route_plan in under 50 ms."""
+    import time as _time
+
+    fake = _FakeBackend()
+    server = make_map_http_server("0.0.0.0", 0, fake)
+    handler_cls = server.RequestHandlerClass
+    try:
+        far_wps = [{"lat": 22.3973186, "lon": 73.5478080}]
+        # Warm import/GeoRef once, then measure timed call cleanly
+        snap = fake.get_state()
+        t0 = _time.perf_counter()
+        res_direct = compute_route_preview_from_state(snap, [(22.3973186, 73.5478080)])
+        dt_direct_ms = (_time.perf_counter() - t0) * 1000.0
+        assert dt_direct_ms < 50.0, f"compute_route_preview_from_state took {dt_direct_ms:.2f} ms"
+        assert res_direct["geofence_ok"] is False
+        assert res_direct["path_latlon"] == []
+        assert res_direct["path_enu"] == []
+        assert res_direct["eta_s"] is None
+        assert res_direct["can_relocate"] is True
+        assert res_direct["relocate_offer"]["distance_km"] > 5000.0
+
+        t1 = _time.perf_counter()
+        code, body = _dispatch(handler_cls, _post_bytes("/api/route/preview", {"waypoints": far_wps}))
+        dt_http_ms = (_time.perf_counter() - t1) * 1000.0
+        assert code == 200
+        assert dt_http_ms < 50.0, f"HTTP /api/route/preview took {dt_http_ms:.2f} ms"
+        data = json.loads(body)
+        assert data["geofence_ok"] is False
+        assert data["path_latlon"] == []
+        assert data["can_relocate"] is True
     finally:
         server.server_close()
