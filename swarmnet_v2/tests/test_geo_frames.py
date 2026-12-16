@@ -15,6 +15,8 @@ if str(MASTER_ROOT) not in sys.path:
 
 from swarmnet_master.geo import (  # noqa: E402
     WorldGeoReference,
+    format_geodesic_readout,
+    geodesic_distance_and_bearing,
     haversine_m,
     local_enu_to_px4_ned,
     px4_ned_to_local_enu,
@@ -94,3 +96,32 @@ def test_invalid_coordinates_raise_value_error() -> None:
     ):
         with pytest.raises(ValueError):
             fn()
+
+
+def test_geodesic_short_far_and_relocated_india_roundtrip() -> None:
+    """Verify WGS-84 geodesic distance/bearing (~100m and >5000km) and <0.5m round-trip in India."""
+    zurich = (47.39797110, 8.54616353)
+    vadodara = (22.3973186, 73.5478080)
+
+    ref_zurich = WorldGeoReference(zurich[0], zurich[1], 47.487)
+    short_lat, short_lon, _ = ref_zurich.world_enu_to_latlon(0.0, 100.0, 0.0)
+    short_d, short_brg = geodesic_distance_and_bearing(zurich[0], zurich[1], short_lat, short_lon)
+    assert short_d == pytest.approx(100.0, abs=0.2)
+    assert short_brg == pytest.approx(0.0, abs=0.5)
+
+    far_d, far_brg = geodesic_distance_and_bearing(zurich[0], zurich[1], vadodara[0], vadodara[1])
+    assert far_d > 5_000_000.0
+    assert far_d == pytest.approx(6_344_306.0, abs=50.0)
+    assert 90.0 < far_brg < 95.0
+    txt = format_geodesic_readout(zurich[0], zurich[1], vadodara[0], vadodara[1])
+    assert "6344.31 km" in txt and "deg True" in txt
+
+    ref_india = WorldGeoReference.from_px4_home(
+        home_lat_deg=28.613939,
+        home_lon_deg=77.209021,
+        home_alt_m=216.0,
+        origin_world_enu=(0.0, 0.0, 0.0),
+    )
+    t_lat, t_lon, t_alt = ref_india.world_enu_to_latlon(35.0, -45.0, 220.0)
+    rx, ry, rz = ref_india.latlon_to_world_enu(t_lat, t_lon, t_alt)
+    assert math.dist((35.0, -45.0, 220.0), (rx, ry, rz)) < 1e-4

@@ -120,6 +120,36 @@ def haversine_m(lat1_deg: float, lon1_deg: float, lat2_deg: float, lon2_deg: flo
     return 2.0 * r_mean * math.asin(ratio)
 
 
+def geodesic_distance_and_bearing(
+    lat1_deg: float,
+    lon1_deg: float,
+    lat2_deg: float,
+    lon2_deg: float,
+) -> tuple[float, float]:
+    """Return WGS-84 geodesic (distance_m, initial_bearing_deg) via geographiclib."""
+    from geographiclib.geodesic import Geodesic  # type: ignore[import-not-found]
+
+    lat1, lon1, _ = _validate_geo(lat1_deg, lon1_deg, 0.0)
+    lat2, lon2, _ = _validate_geo(lat2_deg, lon2_deg, 0.0)
+    res = Geodesic.WGS84.Inverse(lat1, lon1, lat2, lon2)
+    dist_m = float(res["s12"])
+    azi1 = res.get("azi1")
+    bearing_deg = (float(azi1) % 360.0) if azi1 is not None and isfinite(float(azi1)) else 0.0
+    return dist_m, bearing_deg
+
+
+def format_geodesic_readout(
+    lat1_deg: float,
+    lon1_deg: float,
+    lat2_deg: float,
+    lon2_deg: float,
+) -> str:
+    """Format human-readable WGS-84 great-circle distance and true bearing from home."""
+    dist_m, brg_deg = geodesic_distance_and_bearing(lat1_deg, lon1_deg, lat2_deg, lon2_deg)
+    dist_txt = f"{dist_m / 1000.0:.2f} km" if dist_m >= 1000.0 else f"{dist_m:.1f} m"
+    return f"{dist_txt} @ {brg_deg:05.1f} deg True"
+
+
 @dataclass(frozen=True)
 class WorldGeoReference:
     """Geodetic anchor mapped exactly to Gazebo world ENU (0, 0, 0)."""

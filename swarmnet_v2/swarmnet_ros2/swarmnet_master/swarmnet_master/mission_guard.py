@@ -198,3 +198,18 @@ def check_route_geofence(
         if not ok:
             return False, f"waypoint {idx + 1}: {reason}"
     return True, f"route ({len(waypoints_xy)} waypoints) inside geofence"
+
+
+def check_relocation_allowed(
+    *,
+    mission_active: bool,
+    mission_reason: str = "",
+    max_drone_speed_mps: float | None = None,
+) -> tuple[bool, str]:
+    """Allow PX4/Gazebo home relocation only when the fleet is idle hovering or landed."""
+    if mission_active:
+        detail = f" ({mission_reason})" if mission_reason else ""
+        return False, f"cannot relocate simulation while fleet mission is active{detail}"
+    if max_drone_speed_mps is not None and isfinite(max_drone_speed_mps) and max_drone_speed_mps > 0.6:
+        return False, f"cannot relocate while vehicle is moving ({max_drone_speed_mps:.2f} m/s); wait until settled"
+    return True, "fleet idle or landed; relocation permitted"

@@ -34,7 +34,7 @@ from swarmnet_master.formation import (
     normalize_preset,
     preset_slots,
 )
-from swarmnet_master.geo import WorldGeoReference
+from swarmnet_master.geo import WorldGeoReference, format_geodesic_readout
 from swarmnet_master.health_monitor import HealthMonitor, HealthSnapshot
 from swarmnet_master.lead_drone import (
     DroneCommandPose,
@@ -50,6 +50,7 @@ from swarmnet_master.mission_guard import (
     GeofenceConfig,
     check_geofence,
     check_geofence_change,
+    check_relocation_allowed,
     check_route_geofence,
     world_ground_warning_for_circle,
 )
@@ -298,7 +299,7 @@ class MasterNode(Node):
         self.get_logger().info(
             f"MISSION_GOAL_GEO lat={msg.latitude:.7f} lon={msg.longitude:.7f} -> world=({gx:.2f}, {gy:.2f})"
         )
-        self._start_world_goal(gx, gy)
+        self._start_world_goal(gx, gy, goal_latlon=(float(msg.latitude), float(msg.longitude)))
 
     def _on_geo_route(self, msg: String) -> None:
         if self.geo_ref is None:
@@ -314,6 +315,7 @@ class MasterNode(Node):
             if not isinstance(raw_wps, list) or not raw_wps:
                 raise ValueError("waypoints must be a non-empty list")
             waypoints_xy: list[tuple[float, float]] = []
+            waypoints_latlon: list[tuple[float, float]] = []
             for idx, wp in enumerate(raw_wps):
                 if not isinstance(wp, dict) or "lat" not in wp or "lon" not in wp:
                     raise ValueError(f"waypoint {idx + 1} requires lat and lon")
@@ -323,6 +325,7 @@ class MasterNode(Node):
                     raise ValueError(f"waypoint {idx + 1} lat/lon out of bounds")
                 wx, wy, _ = self.geo_ref.latlon_to_world_enu(lat, lon, None)
                 waypoints_xy.append((wx, wy))
+                waypoints_latlon.append((lat, lon))
         except (ValueError, TypeError, json.JSONDecodeError) as exc:
             self.virtual_leader.reject_goal(f"Invalid /swarm/route: {exc}")
             self._emit_status_now()
@@ -331,7 +334,7 @@ class MasterNode(Node):
         self.get_logger().info(
             f"MISSION_ROUTE_GEO count={len(waypoints_xy)} first=({waypoints_xy[0][0]:.2f}, {waypoints_xy[0][1]:.2f})"
         )
-        self._start_world_route(waypoints_xy)
+        self._start_world_route(waypoints_xy, waypoints_latlon=waypoints_latlon)
 
     def _on_lead_teleop(self, msg: Twist) -> None:
         if self.lead_drone.lead_drone_id is None:
@@ -438,6 +441,31 @@ class MasterNode(Node):
         )
         return {idx + 1: (float(s.x), float(s.y)) for idx, s in enumerate(slots)}
 
+    def _format_outside_plane_reason(
+        self,
+        wx: float,
+        wy: float,
+        *,
+        kind: str,
+        latlon: tuple[float, float] | None = None,
+        base_reason: str = "",
+    ) -> str:
+        """Replace large flat-plane ENU coordinates with WGS-84 geodesic distance and bearing."""
+        half = WORLD_GROUND_HALF_EXTENT_M
+        if self.geo_ref is None:
+            return base_reason or f"{kind} ({wx:.1f}, {wy:.1f})m is outside active +-{half:.0f}m Gazebo flat ground plane"
+        if latlon is None:
+            lat, lon, _ = self.geo_ref.world_enu_to_latlon(wx, wy, 0.0)
+        else:
+            lat, lon = latlon
+        readout = format_geodesic_readout(self.geo_ref.lat0_deg, self.geo_ref.lon0_deg, lat, lon)
+        if kind == "geofence":
+            return (
+                f"{readout} from active home is outside the active +-{half:.0f}m Gazebo flat ground plane "
+                f"— relocate simulation to move here"
+            )
+        return f"{kind} at {readout} from active home is outside the active +-{half:.0f}m Gazebo flat ground plane"
+
     def _validate_candidate_geofence(
         self,
         *,
@@ -446,6 +474,7 @@ class MasterNode(Node):
         lon_changed: bool,
     ) -> tuple[GeofenceConfig, str | None]:
         cand_r = float(values["geofence_radius_m"])
+        center_latlon: tuple[float, float] | None = None
         if lat_changed or lon_changed:
             clat = float(values["geofence_center_lat"])
             clon = float(values["geofence_center_lon"])
@@ -461,6 +490,7 @@ class MasterNode(Node):
                 if self.geo_ref is None:
                     raise ValueError("Cannot set geofence center lat/lon before PX4 HomePosition is received")
                 cand_cx, cand_cy, _ = self.geo_ref.latlon_to_world_enu(clat, clon, None)
+                center_latlon = (clat, clon)
         else:
             cand_cx = self.geofence.center_x_m
             cand_cy = self.geofence.center_y_m
@@ -483,6 +513,16 @@ class MasterNode(Node):
             mission_reason=mission_reason,
         )
         if not ok:
+            if "exceeds Gazebo ground plane" in reason:
+                raise ValueError(
+                    self._format_outside_plane_reason(
+                        cand_cx,
+                        cand_cy,
+                        kind="geofence",
+                        latlon=center_latlon,
+                        base_reason=reason,
+                    )
+                )
             raise ValueError(reason)
         return cand_fence, warn
 
@@ -618,7 +658,13 @@ class MasterNode(Node):
         )
         self._on_tick()
 
-    def _start_world_goal(self, goal_x: float, goal_y: float) -> bool:
+    def _start_world_goal(
+        self,
+        goal_x: float,
+        goal_y: float,
+        *,
+        goal_latlon: tuple[float, float] | None = None,
+    ) -> bool:
         now_mono = time.monotonic()
         preset, grid_width, spacing_m, altitude_m, _use_h, _reb = self._config()
         if self.lead_drone.lead_drone_id is not None:
@@ -650,6 +696,14 @@ class MasterNode(Node):
             self.geofence,
         )
         if not fence_ok:
+            if "exceeds Gazebo ground plane" in fence_reason:
+                fence_reason = self._format_outside_plane_reason(
+                    goal_x,
+                    goal_y,
+                    kind="goal",
+                    latlon=goal_latlon,
+                    base_reason=fence_reason,
+                )
             if self.lead_drone.lead_drone_id is not None:
                 self._lead_reject_reason = fence_reason
                 self._emit_status_now()
@@ -697,7 +751,12 @@ class MasterNode(Node):
         self.get_logger().info(f"MISSION_GOAL_WORLD target=({goal_x:.2f}, {goal_y:.2f})")
         return True
 
-    def _start_world_route(self, waypoints_xy: list[tuple[float, float]]) -> bool:
+    def _start_world_route(
+        self,
+        waypoints_xy: list[tuple[float, float]],
+        *,
+        waypoints_latlon: list[tuple[float, float]] | None = None,
+    ) -> bool:
         now_mono = time.monotonic()
         if self.lead_drone.lead_drone_id is not None:
             reason = "Cannot run fleet waypoint route while Lead Drone mode is active (Clear Lead first)"
@@ -719,6 +778,21 @@ class MasterNode(Node):
         offsets = [(s.x, s.y) for s in slots]
         fence_ok, fence_reason = check_route_geofence(waypoints_xy, offsets, altitude_m, self.geofence)
         if not fence_ok:
+            if "exceeds Gazebo ground plane" in fence_reason:
+                bad_idx = 0
+                for idx, (wx, wy) in enumerate(waypoints_xy):
+                    if max(abs(wx), abs(wy)) > WORLD_GROUND_HALF_EXTENT_M or f"waypoint {idx + 1}:" in fence_reason:
+                        bad_idx = idx
+                        break
+                bad_wx, bad_wy = waypoints_xy[bad_idx]
+                bad_ll = waypoints_latlon[bad_idx] if waypoints_latlon and bad_idx < len(waypoints_latlon) else None
+                fence_reason = self._format_outside_plane_reason(
+                    bad_wx,
+                    bad_wy,
+                    kind=f"waypoint {bad_idx + 1}",
+                    latlon=bad_ll,
+                    base_reason=fence_reason,
+                )
             self.virtual_leader.reject_goal(fence_reason)
             step = self.virtual_leader.step(dt_s=0.0, now_mono=now_mono, max_drone_error_m=self._last_max_drone_error_m)
             self._last_leader_step = step
@@ -1061,8 +1135,25 @@ class MasterNode(Node):
 
         preset_name, gw_val, spacing_val, alt_val, _uh, _reb = self._config()
         vcfg = self.virtual_leader.config
+        mission_active, mission_reason = self._current_mission_active()
+        max_speed = (
+            self._last_safety_report.max_observed_speed_mps
+            if self._last_safety_report is not None
+            else None
+        )
+        relocate_ok, relocate_reason = check_relocation_allowed(
+            mission_active=mission_active,
+            mission_reason=mission_reason,
+            max_drone_speed_mps=max_speed,
+        )
         payload = {
             "wall_time_s": now_wall,
+            "mission_active": bool(mission_active),
+            "relocate_allowed": bool(relocate_ok),
+            "relocate_blocked_reason": "" if relocate_ok else relocate_reason,
+            "flat_ground_note": (
+                f"Gazebo uses a flat local ground plane (+-{WORLD_GROUND_HALF_EXTENT_M:.0f}m) centered at active home."
+            ),
             "control_mode": "lead_drone" if in_lead_mode else "waypoint",
             "lead_drone_id": self.lead_drone.lead_drone_id,
             "lead_drone_state": self.lead_drone.state if in_lead_mode else None,

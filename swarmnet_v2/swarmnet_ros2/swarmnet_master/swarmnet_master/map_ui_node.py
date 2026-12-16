@@ -9,12 +9,14 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import math
 from math import isfinite
+import os
 from pathlib import Path
 import queue
 import threading
 import time
 from typing import Any, Callable, Protocol
 import urllib.parse
+import uuid
 
 from swarmnet_master.camera_bridge_node import (
     CAMERA_SOURCES_TOPIC,
@@ -30,14 +32,26 @@ from swarmnet_master.camera_bridge_node import (
     normalize_camera_source,
 )
 from swarmnet_master.formation import DEFAULT_ALTITUDE_M, DEFAULT_GRID_WIDTH, DEFAULT_SPACING_M, preset_slots
-from swarmnet_master.geo import WorldGeoReference
-from swarmnet_master.mission_guard import GeofenceConfig, WORLD_GROUND_HALF_EXTENT_M, check_route_geofence
+from swarmnet_master.geo import WorldGeoReference, format_geodesic_readout, geodesic_distance_and_bearing
+from swarmnet_master.mission_guard import (
+    GeofenceConfig,
+    WORLD_GROUND_HALF_EXTENT_M,
+    check_relocation_allowed,
+    check_route_geofence,
+)
 from swarmnet_master.offline_tiles import render_offline_grid_tile_png
 from swarmnet_master.virtual_leader import VirtualLeaderConfig, build_route_plan
 
 DEFAULT_PORT = 8080
 DEFAULT_HOST = "0.0.0.0"
 DEFAULT_MAP_CENTER = (47.39797106, 8.54616374)
+DEFAULT_EVIDENCE_DIR = Path("/evidence")
+SIM_HEARTBEAT_FILENAME = ".sim_manager_heartbeat.json"
+RELOCATE_REQUEST_FILENAME = ".relocate_request.json"
+RELOCATE_STATUS_FILENAME = ".relocate_status.json"
+FLAT_GROUND_NOTE = (
+    f"Gazebo uses a flat local ground plane (+-{WORLD_GROUND_HALF_EXTENT_M:.0f}m) centered at active home."
+)
 _STATIC_CONTENT_TYPES = {
     ".css": "text/css; charset=utf-8",
     ".js": "application/javascript; charset=utf-8",
@@ -343,6 +357,8 @@ class MapBackendProtocol(Protocol):
     def send_goal(self, lat_deg: float, lon_deg: float) -> dict[str, Any]: ...
     def preview_route(self, waypoints: list[tuple[float, float]]) -> dict[str, Any]: ...
     def send_route(self, waypoints: list[tuple[float, float]]) -> dict[str, Any]: ...
+    def compute_geodesic(self, lat_deg: float, lon_deg: float) -> dict[str, Any]: ...
+    def request_relocate(self, lat_deg: float, lon_deg: float, alt_m: float = 0.0) -> tuple[int, dict[str, Any]]: ...
     def cancel_mission(self) -> dict[str, Any]: ...
     def set_params(self, params: dict[str, Any]) -> dict[str, Any]: ...
     def acquire_camera_viewer(
@@ -385,6 +401,10 @@ class MapUIState:
             "dist_remaining_m": 0.0,
             "max_drone_error_m": None,
             "error_pause_elapsed_s": 0.0,
+            "mission_active": False,
+            "relocate_allowed": True,
+            "relocate_blocked_reason": "",
+            "flat_ground_note": FLAT_GROUND_NOTE,
         }
         self.health_payload: dict[str, Any] | None = None
         self.safety_payload: dict[str, Any] | None = None
@@ -524,6 +544,18 @@ def compute_route_preview_from_state(
     slots = preset_slots(preset, n_drones, spacing_m=sp, altitude_m=alt, grid_width=gw, center_x=0.0, center_y=0.0)
     offsets = [(s.x, s.y) for s in slots]
     fence_ok, fence_reason = check_route_geofence(waypoints_enu, offsets, alt, fence)
+    if not fence_ok and "exceeds Gazebo ground plane" in fence_reason:
+        bad_idx = 0
+        for idx, (wx, wy) in enumerate(waypoints_enu):
+            if max(abs(wx), abs(wy)) > WORLD_GROUND_HALF_EXTENT_M or f"waypoint {idx + 1}:" in fence_reason:
+                bad_idx = idx
+                break
+        wlat, wlon = waypoints_latlon[bad_idx]
+        readout = format_geodesic_readout(ref.lat0_deg, ref.lon0_deg, wlat, wlon)
+        fence_reason = (
+            f"waypoint {bad_idx + 1} at {readout} from active home is outside the active "
+            f"+-{WORLD_GROUND_HALF_EXTENT_M:.0f}m Gazebo flat ground plane"
+        )
 
     start_raw = m.get("center_world_enu") or [0.0, 0.0]
     start_xy = (float(start_raw[0]), float(start_raw[1]))
@@ -628,6 +660,263 @@ def validate_params_payload(payload: dict[str, Any]) -> dict[str, Any]:
                 cleaned["geofence_center_lat"] = lat
                 cleaned["geofence_center_lon"] = lon
     return cleaned
+
+
+def validate_relocate_payload(payload: dict[str, Any]) -> tuple[float, float, float]:
+    """Validate POST /api/relocate {lat, lon, alt?} coordinates."""
+    if "lat" not in payload or "lon" not in payload:
+        raise ValueError("lat and lon are required")
+    raw_lat = payload["lat"]
+    raw_lon = payload["lon"]
+    raw_alt = payload.get("alt", 0.0)
+    if isinstance(raw_lat, bool) or isinstance(raw_lon, bool) or isinstance(raw_alt, bool):
+        raise ValueError("lat, lon, and alt must be numeric")
+    lat = float(raw_lat)
+    lon = float(raw_lon)
+    alt = float(raw_alt)
+    if not (isfinite(lat) and -90.0 <= lat <= 90.0):
+        raise ValueError(f"lat out of bounds [-90, 90]: {raw_lat!r}")
+    if not (isfinite(lon) and -180.0 <= lon <= 180.0):
+        raise ValueError(f"lon out of bounds [-180, 180]: {raw_lon!r}")
+    if not (isfinite(alt) and -500.0 <= alt <= 6000.0):
+        raise ValueError(f"alt out of bounds [-500, 6000] m: {raw_alt!r}")
+    return lat, lon, alt
+
+
+def _check_relocate_gate(snap_state: dict[str, Any]) -> tuple[bool, str]:
+    m = snap_state.get("mission") or {}
+    m_state = str(m.get("state") or "IDLE")
+    lead_state = str(m.get("lead_drone_state") or "")
+    explicit_active = m.get("mission_active")
+    if isinstance(explicit_active, bool):
+        mission_active = explicit_active
+    else:
+        mission_active = (
+            m_state in ("MOVING", "PAUSED", "PAUSE_TIMEOUT", "LEAD_MOVING_TO_GOAL", "LEAD_TELEOP")
+            or lead_state in ("LEAD_MOVING_TO_GOAL", "LEAD_TELEOP")
+            or m.get("goal_world_enu") is not None
+        )
+    reason = str(m.get("relocate_blocked_reason") or m.get("reason") or m_state)
+    max_speed: float | None = None
+    for d in (snap_state.get("drones") or {}).values():
+        ds = (d or {}).get("state") or {}
+        if ds.get("vx") is not None and ds.get("vy") is not None:
+            spd = math.hypot(float(ds["vx"]), float(ds["vy"]))
+            max_speed = spd if max_speed is None else max(max_speed, spd)
+    return check_relocation_allowed(
+        mission_active=mission_active,
+        mission_reason=reason,
+        max_drone_speed_mps=max_speed,
+    )
+
+
+def compute_geodesic_from_state(snap_state: dict[str, Any], target_lat: float, target_lon: float) -> dict[str, Any]:
+    """Return exact WGS-84 distance and bearing from the active PX4 home origin."""
+    m = snap_state.get("mission") or {}
+    origin = m.get("world_geo_origin")
+    if not isinstance(origin, dict):
+        raise RuntimeError("PX4 HomePosition not received yet")
+    lat0 = float(origin["lat0_deg"])
+    lon0 = float(origin["lon0_deg"])
+    alt0 = float(origin.get("alt0_m", 0.0))
+    dist_m, bearing_deg = geodesic_distance_and_bearing(lat0, lon0, target_lat, target_lon)
+    readout = format_geodesic_readout(lat0, lon0, target_lat, target_lon)
+    local_enu: list[float] | None = None
+    within_plane = False
+    if dist_m <= WORLD_GROUND_HALF_EXTENT_M * 1.42 + 1.0:
+        ref = WorldGeoReference(lat0, lon0, alt0)
+        wx, wy, _ = ref.latlon_to_world_enu(target_lat, target_lon, None)
+        within_plane = max(abs(wx), abs(wy)) <= WORLD_GROUND_HALF_EXTENT_M
+        local_enu = [round(wx, 2), round(wy, 2)]
+    return {
+        "ok": True,
+        "home_lat": lat0,
+        "home_lon": lon0,
+        "lat": float(target_lat),
+        "lon": float(target_lon),
+        "distance_m": round(dist_m, 2),
+        "distance_km": round(dist_m / 1000.0, 3),
+        "bearing_deg": round(bearing_deg, 1),
+        "readout": readout,
+        "within_ground_plane": within_plane,
+        "local_enu": local_enu,
+        "flat_ground_note": FLAT_GROUND_NOTE,
+    }
+
+
+def build_far_fence_relocate_offer(snap_state: dict[str, Any], params: dict[str, Any]) -> dict[str, Any] | None:
+    """When a geofence center exceeds +-250 m, return a relocation offer with WGS-84 distance/bearing."""
+    clat = params.get("geofence_center_lat")
+    clon = params.get("geofence_center_lon")
+    if clat is None or clon is None:
+        return None
+    try:
+        lat_f = float(clat)
+        lon_f = float(clon)
+    except (TypeError, ValueError):
+        return None
+    if not (isfinite(lat_f) and isfinite(lon_f)):
+        return None
+    m = snap_state.get("mission") or {}
+    if not isinstance(m.get("world_geo_origin"), dict):
+        return None
+    info = compute_geodesic_from_state(snap_state, lat_f, lon_f)
+    if info["within_ground_plane"]:
+        return None
+    rel_ok, rel_reason = _check_relocate_gate(snap_state)
+    return {
+        "lat": lat_f,
+        "lon": lon_f,
+        "alt": float(m["world_geo_origin"].get("alt0_m", 0.0)),
+        "distance_m": info["distance_m"],
+        "distance_km": info["distance_km"],
+        "bearing_deg": info["bearing_deg"],
+        "readout": info["readout"],
+        "relocate_allowed": rel_ok,
+        "relocate_blocked_reason": "" if rel_ok else rel_reason,
+        "flat_ground_note": FLAT_GROUND_NOTE,
+    }
+
+
+def _atomic_write_json(path: Path, payload: dict[str, Any]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(f".tmp.{os.getpid()}.{uuid.uuid4().hex[:6]}")
+    tmp.write_text(json.dumps(payload, indent=2), encoding="utf-8")
+    tmp.replace(path)
+
+
+def _read_json_safe(path: Path) -> dict[str, Any] | None:
+    try:
+        if not path.is_file():
+            return None
+        data = json.loads(path.read_text(encoding="utf-8"))
+        return data if isinstance(data, dict) else None
+    except (OSError, json.JSONDecodeError):
+        return None
+
+
+def read_relocate_status(evidence_dir: Path, now_wall: float | None = None) -> dict[str, Any]:
+    """Read host sim_manager heartbeat and active relocation status files."""
+    t_now = time.time() if now_wall is None else float(now_wall)
+    hb = _read_json_safe(evidence_dir / SIM_HEARTBEAT_FILENAME) or {}
+    st = _read_json_safe(evidence_dir / RELOCATE_STATUS_FILENAME) or {}
+    hb_wall = hb.get("wall_time_s")
+    hb_age = (t_now - float(hb_wall)) if isinstance(hb_wall, (int, float)) else None
+    manager_online = hb_age is not None and hb_age <= 15.0
+    return {
+        "manager_online": manager_online,
+        "heartbeat_age_s": round(hb_age, 2) if hb_age is not None else None,
+        "estimated_restart_s": hb.get("estimated_restart_s", 45.0),
+        "state": str(st.get("state") or "idle"),
+        "phase": str(st.get("phase") or ""),
+        "request_id": st.get("request_id"),
+        "target_lat": st.get("target_lat"),
+        "target_lon": st.get("target_lon"),
+        "target_alt": st.get("target_alt"),
+        "distance_km": st.get("distance_km"),
+        "bearing_deg": st.get("bearing_deg"),
+        "restart_duration_s": st.get("restart_duration_s"),
+        "error": st.get("error"),
+        "updated_wall_s": st.get("updated_wall_s"),
+        "flat_ground_note": FLAT_GROUND_NOTE,
+    }
+
+
+def submit_relocate_request(
+    evidence_dir: Path,
+    snap_state: dict[str, Any],
+    lat: float,
+    lon: float,
+    alt: float = 0.0,
+    now_wall: float | None = None,
+) -> tuple[int, dict[str, Any]]:
+    """Validate fleet idle state and queue a clean PX4/Gazebo home relocation for host sim_manager."""
+    t_now = time.time() if now_wall is None else float(now_wall)
+    allowed, reason = _check_relocate_gate(snap_state)
+    if not allowed:
+        return int(HTTPStatus.CONFLICT), {
+            "ok": False,
+            "error": reason,
+            "relocate_allowed": False,
+        }
+    rel_status = read_relocate_status(evidence_dir, now_wall=t_now)
+    if rel_status["state"] in ("pending", "restarting"):
+        return int(HTTPStatus.CONFLICT), {
+            "ok": False,
+            "error": f"Simulation relocation already in progress ({rel_status['phase'] or rel_status['state']})",
+            "relocate": rel_status,
+        }
+    if not rel_status["manager_online"]:
+        return int(HTTPStatus.CONFLICT), {
+            "ok": False,
+            "error": (
+                "Host sim_manager is offline — start simulation with swarmnet_v2/scripts/sim_manager.py "
+                "to enable clean Gazebo/PX4 home relocation."
+            ),
+            "relocate": rel_status,
+        }
+
+    m = snap_state.get("mission") or {}
+    origin = m.get("world_geo_origin")
+    from_lat = float(origin["lat0_deg"]) if isinstance(origin, dict) else None
+    from_lon = float(origin["lon0_deg"]) if isinstance(origin, dict) else None
+    dist_km: float | None = None
+    brg_deg: float | None = None
+    readout = f"({lat:.6f}, {lon:.6f})"
+    if from_lat is not None and from_lon is not None:
+        dist_m, brg_val = geodesic_distance_and_bearing(from_lat, from_lon, lat, lon)
+        dist_km = round(dist_m / 1000.0, 3)
+        brg_deg = round(brg_val, 1)
+        readout = format_geodesic_readout(from_lat, from_lon, lat, lon)
+
+    req_id = f"reloc-{int(t_now * 1000)}-{uuid.uuid4().hex[:6]}"
+    _atomic_write_json(
+        evidence_dir / RELOCATE_STATUS_FILENAME,
+        {
+            "state": "pending",
+            "phase": "queued",
+            "request_id": req_id,
+            "target_lat": lat,
+            "target_lon": lon,
+            "target_alt": alt,
+            "distance_km": dist_km,
+            "bearing_deg": brg_deg,
+            "restart_duration_s": None,
+            "error": None,
+            "updated_wall_s": t_now,
+        },
+    )
+    _atomic_write_json(
+        evidence_dir / RELOCATE_REQUEST_FILENAME,
+        {
+            "request_id": req_id,
+            "lat": lat,
+            "lon": lon,
+            "alt": alt,
+            "from_lat": from_lat,
+            "from_lon": from_lon,
+            "distance_km": dist_km,
+            "bearing_deg": brg_deg,
+            "requested_wall_s": t_now,
+        },
+    )
+    return int(HTTPStatus.ACCEPTED), {
+        "ok": True,
+        "state": "pending",
+        "request_id": req_id,
+        "lat": lat,
+        "lon": lon,
+        "alt": alt,
+        "distance_km": dist_km,
+        "bearing_deg": brg_deg,
+        "readout": readout,
+        "estimated_restart_s": rel_status.get("estimated_restart_s", 45.0),
+        "flat_ground_note": FLAT_GROUND_NOTE,
+        "message": (
+            f"Relocating simulation {readout} cleanly "
+            f"(~{float(rel_status.get('estimated_restart_s', 45.0)):.0f}s clean restart). {FLAT_GROUND_NOTE}"
+        ),
+    }
 
 
 class MapHTTPHandler(BaseHTTPRequestHandler):
@@ -786,12 +1075,31 @@ class MapHTTPHandler(BaseHTTPRequestHandler):
                 wps = validate_route_payload(payload)
                 self._send_json(HTTPStatus.OK, self.backend.send_route(wps))
                 return
+            if self.path == "/api/geodesic":
+                lat, lon = validate_goal_payload(payload)
+                self._send_json(HTTPStatus.OK, self.backend.compute_geodesic(lat, lon))
+                return
+            if self.path == "/api/relocate":
+                lat, lon, alt = validate_relocate_payload(payload)
+                code, body = self.backend.request_relocate(lat, lon, alt)
+                self._send_json(code, body)
+                return
             if self.path == "/api/cancel":
                 self._send_json(HTTPStatus.OK, self.backend.cancel_mission())
                 return
             if self.path == "/api/params":
                 cleaned_params = validate_params_payload(payload)
-                self._send_json(HTTPStatus.OK, self.backend.set_params(cleaned_params))
+                try:
+                    self._send_json(HTTPStatus.OK, self.backend.set_params(cleaned_params))
+                except ValueError:
+                    raise
+                except Exception as exc:
+                    err_body: dict[str, Any] = {"ok": False, "error": str(exc)}
+                    offer = build_far_fence_relocate_offer(self.backend.get_state(), cleaned_params)
+                    if offer is not None:
+                        err_body["can_relocate"] = True
+                        err_body["relocate_offer"] = offer
+                    self._send_json(HTTPStatus.CONFLICT, err_body)
                 return
             if self.path == "/api/camera/stop":
                 slot_val = payload.get("slot") if "slot" in payload else None
@@ -1076,8 +1384,8 @@ LEAFLET_HTML = r"""<!DOCTYPE html>
     <span id="missionBadge" class="badge info mono">IDLE</span>
     <span id="presetBadge" class="badge mono">GRID</span>
   </div>
-  <div class="mono" style="font-size:0.78rem;color:var(--cyan);">
-    Click anywhere on the map inside the geofence ring to fly the fleet
+  <div id="cursorReadout" class="mono" style="font-size:0.78rem;color:var(--cyan);">
+    Click inside the geofence ring to fly | Move cursor for geodesic distance from home
   </div>
 </header>
 
@@ -1227,10 +1535,43 @@ LEAFLET_HTML = r"""<!DOCTYPE html>
         </label>
       </div>
       <div id="fenceWarnBanner" class="warn-banner mono"></div>
+      <div id="relocatePromptBanner" class="warn-banner mono" style="display:none;border-color:rgba(34,211,238,0.75);background:rgba(14,116,144,0.22);color:#e0f2fe;">
+        <div id="relocatePromptText"></div>
+        <div class="btn-row" style="margin-top:6px;">
+          <button id="confirmRelocateOfferBtn" class="active" onclick="confirmPendingRelocate()">Relocate Simulation Here</button>
+          <button id="dismissRelocateOfferBtn" onclick="dismissRelocateOffer()">Dismiss</button>
+        </div>
+      </div>
       <div class="btn-row" style="margin-top:8px;">
         <button id="applyFenceBtn" onclick="applyGeofenceInputs()">Apply</button>
         <button id="dragFenceBtn" onclick="toggleDragFence()">Drag Center</button>
         <button id="resetFenceBtn" onclick="resetGeofenceOrigin()">Origin</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Sim Home &amp; Relocate</h2>
+      <div class="kv"><span>Active Home</span><b id="homeOriginLabel" class="mono">-</b></div>
+      <div style="font-size:0.70rem;color:var(--muted);margin:4px 0 6px;">
+        Gazebo's ground is flat (&plusmn;250 m) centered at active home. Moving farther requires a clean PX4/Gazebo restart while fleet is idle or landed.
+      </div>
+      <div class="field-grid">
+        <label class="field-label">New Home Lat
+          <input id="relocateLatInput" type="number" step="0.000001" placeholder="28.613939">
+        </label>
+        <label class="field-label">New Home Lon
+          <input id="relocateLonInput" type="number" step="0.000001" placeholder="77.209021">
+        </label>
+      </div>
+      <div class="field-grid">
+        <label class="field-label" style="grid-column: span 2;">New Home Alt (m AMSL)
+          <input id="relocateAltInput" type="number" step="1" value="0.0">
+        </label>
+      </div>
+      <div id="relocateStatusBanner" class="warn-banner mono"></div>
+      <div class="btn-row" style="margin-top:8px;">
+        <button id="relocateHomeBtn" onclick="applyRelocateInputs()">Relocate Simulation Here</button>
+        <button onclick="copyFenceToRelocate()">Use Fence Lat/Lon</button>
       </div>
     </div>
 
@@ -1252,8 +1593,8 @@ let mapCentered = false;
 let baseLayers = null;
 let layerControl = null;
 let currentTileLayer = null;
-let activeBaseKey = "osm";
-let preferredOnlineKey = "osm";
+let activeBaseKey = "esri";
+let preferredOnlineKey = "esri";
 let layerTileErrors = 0;
 let layerTileLoads = 0;
 let suppressLayerChangeEvent = false;
@@ -1264,6 +1605,11 @@ let dragFenceMode = false;
 let draggingFence = false;
 let fenceInputsDirty = false;
 let lastAuthoritativeFence = null;
+let lastHomeOriginKey = null;
+let activeHomeLatLonAlt = null;
+let pendingRelocateOffer = null;
+let clientRelocateStartedMs = null;
+let lastCompletedRelocateId = null;
 let homeMarker = null;
 let centerMarker = null;
 let goalMarker = null;
@@ -1414,8 +1760,23 @@ function initMapIfReady(lat, lon) {
   if (navigator.onLine === false) {
     setBaseLayer("offline", { fallback: true });
   } else {
-    setBaseLayer("osm");
+    setBaseLayer("esri");
   }
+
+  map.on("mousemove", (ev) => {
+    const el = document.getElementById("cursorReadout");
+    if (!el || !activeHomeLatLonAlt) return;
+    const g = wgs84Geodesic(activeHomeLatLonAlt[0], activeHomeLatLonAlt[1], ev.latlng.lat, ev.latlng.lng);
+    const txt = formatGeodesicText(g.distance_m, g.bearing_deg);
+    if (g.distance_m <= 250.0) {
+      const rad = g.bearing_deg * Math.PI / 180.0;
+      const east = g.distance_m * Math.sin(rad);
+      const north = g.distance_m * Math.cos(rad);
+      el.textContent = `Cursor: ${txt} | ENU (${east.toFixed(1)}, ${north.toFixed(1)}) m`;
+    } else {
+      el.textContent = `Cursor: ${txt} from active home (outside ±250m Gazebo flat plane)`;
+    }
+  });
 
   map.on("click", async (ev) => {
     const pt = { lat: ev.latlng.lat, lon: ev.latlng.lng };
@@ -1933,15 +2294,143 @@ async function submitGeofenceParams(payload) {
         }
         ensureFenceDragMarker(lastAuthoritativeFence.lat, lastAuthoritativeFence.lon);
       }
-      showToast(data.error || "Geofence update rejected", true);
+      if (data.can_relocate && data.relocate_offer) {
+        showRelocateOffer(data.relocate_offer);
+        showToast(`${data.relocate_offer.readout} is outside ±250m plane — relocate simulation to move there`, true);
+      } else {
+        showToast(data.error || "Geofence update rejected", true);
+      }
     } else {
       fenceInputsDirty = false;
+      dismissRelocateOffer();
       showToast("Geofence updated", false);
     }
     refreshState();
   } catch (err) {
     fenceInputsDirty = false;
     showToast("Geofence update failed: " + err, true);
+  }
+}
+
+function wgs84Geodesic(lat1Deg, lon1Deg, lat2Deg, lon2Deg) {
+  const a = 6378137.0;
+  const f = 1.0 / 298.257223563;
+  const b = (1.0 - f) * a;
+  const toRad = Math.PI / 180.0;
+  const phi1 = lat1Deg * toRad;
+  const phi2 = lat2Deg * toRad;
+  const U1 = Math.atan((1 - f) * Math.tan(phi1));
+  const U2 = Math.atan((1 - f) * Math.tan(phi2));
+  const L = (lon2Deg - lon1Deg) * toRad;
+  const sinU1 = Math.sin(U1), cosU1 = Math.cos(U1);
+  const sinU2 = Math.sin(U2), cosU2 = Math.cos(U2);
+  let lam = L;
+  let lamPrev = 0;
+  let sinSigma = 0, cosSigma = 0, sigma = 0, sinAlpha = 0, cos2Alpha = 0, cos2SigmaM = 0;
+  let iters = 100;
+  do {
+    const sinLam = Math.sin(lam), cosLam = Math.cos(lam);
+    const t1 = cosU2 * sinLam;
+    const t2 = cosU1 * sinU2 - sinU1 * cosU2 * cosLam;
+    sinSigma = Math.sqrt(t1 * t1 + t2 * t2);
+    if (sinSigma === 0) return { distance_m: 0.0, bearing_deg: 0.0 };
+    cosSigma = sinU1 * sinU2 + cosU1 * cosU2 * cosLam;
+    sigma = Math.atan2(sinSigma, cosSigma);
+    sinAlpha = (cosU1 * cosU2 * sinLam) / sinSigma;
+    cos2Alpha = 1 - sinAlpha * sinAlpha;
+    cos2SigmaM = cos2Alpha !== 0 ? (cosSigma - (2 * sinU1 * sinU2) / cos2Alpha) : 0;
+    const C = (f / 16) * cos2Alpha * (4 + f * (4 - 3 * cos2Alpha));
+    lamPrev = lam;
+    lam = L + (1 - C) * f * sinAlpha * (sigma + C * sinSigma * (cos2SigmaM + C * cosSigma * (-1 + 2 * cos2SigmaM * cos2SigmaM)));
+  } while (Math.abs(lam - lamPrev) > 1e-11 && --iters > 0);
+  if (iters === 0) {
+    const dPhi = phi2 - phi1;
+    const dLam = L;
+    const q = Math.sin(dPhi / 2) ** 2 + Math.cos(phi1) * Math.cos(phi2) * Math.sin(dLam / 2) ** 2;
+    const dist = 2 * 6371000.0 * Math.asin(Math.min(1, Math.sqrt(q)));
+    const y = Math.sin(dLam) * Math.cos(phi2);
+    const x = Math.cos(phi1) * Math.sin(phi2) - Math.sin(phi1) * Math.cos(phi2) * Math.cos(dLam);
+    const brg = ((Math.atan2(y, x) * 180 / Math.PI) + 360) % 360;
+    return { distance_m: dist, bearing_deg: brg };
+  }
+  const uSq = cos2Alpha * (a * a - b * b) / (b * b);
+  const A = 1 + (uSq / 16384) * (4096 + uSq * (-768 + uSq * (320 - 175 * uSq)));
+  const B = (uSq / 1024) * (256 + uSq * (-128 + uSq * (74 - 47 * uSq)));
+  const dSigma = B * sinSigma * (cos2SigmaM + (B / 4) * (cosSigma * (-1 + 2 * cos2SigmaM * cos2SigmaM) - (B / 6) * cos2SigmaM * (-3 + 4 * sinSigma * sinSigma) * (-3 + 4 * cos2SigmaM * cos2SigmaM)));
+  const s = b * A * (sigma - dSigma);
+  const fwdAz = Math.atan2(cosU2 * Math.sin(lam), cosU1 * sinU2 - sinU1 * cosU2 * Math.cos(lam));
+  const brgDeg = ((fwdAz * 180.0 / Math.PI) + 360.0) % 360.0;
+  return { distance_m: s, bearing_deg: brgDeg };
+}
+
+function formatGeodesicText(distM, brgDeg) {
+  const distTxt = distM >= 1000.0 ? `${(distM / 1000.0).toFixed(2)} km` : `${distM.toFixed(1)} m`;
+  return `${distTxt} @ ${String(brgDeg.toFixed(1)).padStart(5, "0")} deg True`;
+}
+
+function showRelocateOffer(offer) {
+  pendingRelocateOffer = offer;
+  const banner = document.getElementById("relocatePromptBanner");
+  const txt = document.getElementById("relocatePromptText");
+  const btn = document.getElementById("confirmRelocateOfferBtn");
+  document.getElementById("relocateLatInput").value = Number(offer.lat).toFixed(7);
+  document.getElementById("relocateLonInput").value = Number(offer.lon).toFixed(7);
+  document.getElementById("relocateAltInput").value = Number(offer.alt || 0.0).toFixed(1);
+  if (!banner || !txt || !btn) return;
+  const blockNote = offer.relocate_allowed ? "" : ` [Blocked: ${offer.relocate_blocked_reason}]`;
+  txt.textContent =
+    `Target ${offer.readout} (${Number(offer.lat).toFixed(5)}, ${Number(offer.lon).toFixed(5)}) is beyond active ±250m Gazebo flat plane. ` +
+    `Relocate simulation cleanly here (~45s restart; Gazebo's ground is flat ±250m)?${blockNote}`;
+  btn.disabled = !offer.relocate_allowed;
+  banner.style.display = "block";
+}
+
+function dismissRelocateOffer() {
+  pendingRelocateOffer = null;
+  const banner = document.getElementById("relocatePromptBanner");
+  if (banner) banner.style.display = "none";
+}
+
+async function confirmPendingRelocate() {
+  if (!pendingRelocateOffer) return;
+  await submitRelocation(pendingRelocateOffer.lat, pendingRelocateOffer.lon, pendingRelocateOffer.alt || 0.0);
+}
+
+function copyFenceToRelocate() {
+  document.getElementById("relocateLatInput").value = document.getElementById("fenceLatInput").value;
+  document.getElementById("relocateLonInput").value = document.getElementById("fenceLonInput").value;
+}
+
+async function applyRelocateInputs() {
+  const lat = Number(document.getElementById("relocateLatInput").value);
+  const lon = Number(document.getElementById("relocateLonInput").value);
+  const alt = Number(document.getElementById("relocateAltInput").value || 0.0);
+  if (!Number.isFinite(lat) || !Number.isFinite(lon) || !Number.isFinite(alt)) {
+    showToast("Enter finite relocation lat, lon, and alt", true);
+    return;
+  }
+  await submitRelocation(lat, lon, alt);
+}
+
+async function submitRelocation(lat, lon, alt = 0.0) {
+  try {
+    const res = await fetch("/api/relocate", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ lat, lon, alt }),
+    });
+    const data = await res.json();
+    if (!res.ok || !data.ok) {
+      showToast(data.error || "Relocation rejected", true);
+      refreshState();
+      return;
+    }
+    dismissRelocateOffer();
+    clientRelocateStartedMs = Date.now();
+    showToast(data.message || "Relocating Gazebo & PX4 home...", false);
+    refreshState();
+  } catch (err) {
+    showToast("Relocate request failed: " + err, true);
   }
 }
 
@@ -2055,7 +2544,68 @@ function updateUI(st) {
   }
 
   const origin = m.world_geo_origin;
+  const rel = st.relocate || {};
+  const homeLbl = document.getElementById("homeOriginLabel");
+  if (homeLbl) {
+    homeLbl.textContent = origin
+      ? `${origin.lat0_deg.toFixed(6)}, ${origin.lon0_deg.toFixed(6)} (${origin.alt0_m.toFixed(1)}m)`
+      : "-";
+  }
+  const relBtn = document.getElementById("relocateHomeBtn");
+  const relBanner = document.getElementById("relocateStatusBanner");
+  const relInProgress = rel.state === "pending" || rel.state === "restarting";
+  if (relBtn) {
+    relBtn.disabled = relInProgress || m.relocate_allowed === false || rel.manager_online === false;
+  }
+  if (relBanner) {
+    if (relInProgress) {
+      const sec = clientRelocateStartedMs ? ((Date.now() - clientRelocateStartedMs) / 1000).toFixed(1) : "0.0";
+      relBanner.textContent = `Relocating to (${Number(rel.target_lat).toFixed(5)}, ${Number(rel.target_lon).toFixed(5)}) — ${rel.phase || rel.state} (${sec}s elapsed). Gazebo's ground is flat (±250 m).`;
+      relBanner.style.display = "block";
+    } else if (rel.state === "failed" && rel.error) {
+      relBanner.textContent = `Relocation failed: ${rel.error}`;
+      relBanner.style.display = "block";
+    } else if (rel.state === "completed" && rel.restart_duration_s != null) {
+      relBanner.textContent = `Relocated in ${Number(rel.restart_duration_s).toFixed(1)}s. Gazebo's ground is flat (±250 m) around active home.`;
+      relBanner.style.display = "block";
+      if (rel.request_id && rel.request_id !== lastCompletedRelocateId) {
+        lastCompletedRelocateId = rel.request_id;
+        clientRelocateStartedMs = null;
+        showToast(`Simulation relocated in ${Number(rel.restart_duration_s).toFixed(1)}s! Gazebo ground is flat (±250 m).`, false);
+      }
+    } else if (m.relocate_allowed === false && m.relocate_blocked_reason) {
+      relBanner.textContent = m.relocate_blocked_reason;
+      relBanner.style.display = "block";
+    } else if (rel.manager_online === false) {
+      relBanner.textContent = "sim_manager offline — start via sim_manager.py to enable live web relocation";
+      relBanner.style.display = "block";
+    } else {
+      relBanner.style.display = "none";
+    }
+  }
+
   if (origin) {
+    activeHomeLatLonAlt = [origin.lat0_deg, origin.lon0_deg, origin.alt0_m];
+    const originKey = `${origin.lat0_deg.toFixed(7)},${origin.lon0_deg.toFixed(7)}`;
+    const originChanged = lastHomeOriginKey !== null && lastHomeOriginKey !== originKey;
+    if (originChanged) {
+      lastHomeOriginKey = originKey;
+      mapCentered = false;
+      fenceInputsDirty = false;
+      clearPlannedRoute();
+      if (gazeboBoundsRect && map) { map.removeLayer(gazeboBoundsRect); gazeboBoundsRect = null; }
+      if (homeMarker) { homeMarker.setLatLng([origin.lat0_deg, origin.lon0_deg]); }
+      Object.keys(droneTrails).forEach((k) => {
+        if (map) map.removeLayer(droneTrails[k]);
+        delete droneTrails[k];
+        delete droneTrailCoords[k];
+      });
+      if (goalMarker && map) { map.removeLayer(goalMarker); goalMarker = null; }
+      if (routeLine && map) { map.removeLayer(routeLine); routeLine = null; }
+    } else if (lastHomeOriginKey === null) {
+      lastHomeOriginKey = originKey;
+    }
+
     const fenceLL = m.geofence_center_latlon || [origin.lat0_deg, origin.lon0_deg];
     lastAuthoritativeFence = { lat: fenceLL[0], lon: fenceLL[1], radius_m: fenceR };
     const latEl = document.getElementById("fenceLatInput");
@@ -2101,6 +2651,9 @@ function updateUI(st) {
       } else if (!draggingFence) {
         geofenceCircle.setLatLng(fenceLL);
         geofenceCircle.setRadius(fenceR);
+        if (homeMarker) {
+          homeMarker.setLatLng([origin.lat0_deg, origin.lon0_deg]);
+        }
       }
       ensureFenceDragMarker(fenceLL[0], fenceLL[1]);
       if (m.center_latlon) {
@@ -2277,6 +2830,7 @@ class MapUINode:
         n_drones = self.n_drones
         self.bind_host = str(self.node.get_parameter("bind_host").value)
         self.port = int(self.node.get_parameter("port").value)
+        self.evidence_dir = Path(os.environ.get("SWARM_EVIDENCE_DIR", str(DEFAULT_EVIDENCE_DIR)))
         self.store = MapUIState(n_drones)
         self._cmd_queue: queue.SimpleQueue[tuple[str, Any, threading.Event, dict[str, Any]]] = queue.SimpleQueue()
         self._camera_demand_queue: queue.SimpleQueue[list[tuple[int, str]]] = queue.SimpleQueue()
@@ -2394,7 +2948,14 @@ class MapUINode:
     def get_state(self) -> dict[str, Any]:
         snap = self.store.snapshot()
         snap["camera"] = self.camera_hub.status_snapshot()
+        snap["relocate"] = read_relocate_status(self.evidence_dir)
         return snap
+
+    def compute_geodesic(self, lat_deg: float, lon_deg: float) -> dict[str, Any]:
+        return compute_geodesic_from_state(self.get_state(), lat_deg, lon_deg)
+
+    def request_relocate(self, lat_deg: float, lon_deg: float, alt_m: float = 0.0) -> tuple[int, dict[str, Any]]:
+        return submit_relocate_request(self.evidence_dir, self.get_state(), lat_deg, lon_deg, alt_m)
 
     def _enqueue_and_wait(self, kind: str, payload: Any, timeout_s: float = 4.0) -> dict[str, Any]:
         done = threading.Event()

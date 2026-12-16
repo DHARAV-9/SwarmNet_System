@@ -21,11 +21,15 @@ from swarmnet_master.geo import WorldGeoReference  # noqa: E402
 from swarmnet_master.map_ui_node import (  # noqa: E402
     CameraStreamHub,
     MapUIState,
+    build_far_fence_relocate_offer,
+    compute_geodesic_from_state,
     compute_route_preview_from_state,
     make_map_http_server,
+    submit_relocate_request,
     validate_goal_payload,
     validate_lead_payload,
     validate_params_payload,
+    validate_relocate_payload,
     validate_route_payload,
     validate_teleop_payload,
 )
@@ -139,8 +143,18 @@ class _FakeBackend:
             raise ValueError("Unsupported formation_preset")
         if params.get("geofence_radius_m") == 1.5:
             raise RuntimeError("cannot change geofence during an active mission")
+        if params.get("geofence_center_lat") and float(params["geofence_center_lat"]) < 30.0:
+            raise RuntimeError("6344.31 km @ 091.9 deg True from active home is outside the active +-250m Gazebo flat ground plane")
         self.params.append(params)
         return {"ok": True}
+
+    def compute_geodesic(self, lat_deg: float, lon_deg: float) -> dict:
+        return compute_geodesic_from_state(self.get_state(), lat_deg, lon_deg)
+
+    def request_relocate(self, lat_deg: float, lon_deg: float, alt_m: float = 0.0) -> tuple[int, dict]:
+        if getattr(self, "_evidence_dir", None) is not None:
+            return submit_relocate_request(self._evidence_dir, self.get_state(), lat_deg, lon_deg, alt_m)
+        return 202, {"ok": True, "state": "pending", "lat": lat_deg, "lon": lon_deg, "alt": alt_m}
 
     def acquire_camera_viewer(
         self, drone_id: int, source: str = "gz", slot: str | int | None = None
@@ -396,5 +410,82 @@ def test_map_http_handler_routes_and_zero_bind() -> None:
         assert code_r == 200 and json.loads(body_r)["count"] == 4
         code_rb, _ = _dispatch(handler_cls, _post_bytes("/api/route", {"waypoints": wps_bad}))
         assert code_rb == 409
+
+        # Part B: WGS-84 geodesic readout, far-fence relocate prompt, relocate UI assets
+        assert "wgs84Geodesic" in html
+        assert "/api/relocate" in html
+        assert "relocatePromptBanner" in html
+        assert "relocateHomeBtn" in html
+        assert "Gazebo's ground is flat" in html
+        assert "lastHomeOriginKey" in html
+        assert "droneTrails" in html
+
+        code_geo, body_geo = _dispatch(handler_cls, _post_bytes("/api/geodesic", {"lat": 22.3973186, "lon": 73.5478080}))
+        assert code_geo == 200
+        g = json.loads(body_geo)
+        assert g["distance_km"] > 5000.0
+        assert g["within_ground_plane"] is False
+        assert g["local_enu"] is None
+        assert "km" in g["readout"]
+
+        code_far_p, body_far_p = _dispatch(
+            handler_cls,
+            _post_bytes("/api/params", {"geofence_center_lat": 22.3973186, "geofence_center_lon": 73.5478080, "geofence_radius_m": 150.0}),
+        )
+        assert code_far_p == 409
+        fp = json.loads(body_far_p)
+        assert fp["can_relocate"] is True
+        assert fp["relocate_offer"]["distance_km"] > 5000.0
+        assert fp["relocate_offer"]["relocate_allowed"] is True
+    finally:
+        server.server_close()
+
+
+def test_relocate_http_idle_vs_mid_mission(tmp_path: Path) -> None:
+    """Verify /api/relocate writes request when idle with heartbeat, and returns 409 mid-mission or offline."""
+    with pytest.raises(ValueError):
+        validate_relocate_payload({"lat": 28.6, "lon": 77.2, "alt": 99999.0})
+
+    fake = _FakeBackend()
+    fake._evidence_dir = tmp_path
+    server = make_map_http_server("0.0.0.0", 0, fake)
+    handler_cls = server.RequestHandlerClass
+    try:
+        # Offline sim_manager -> 409
+        code_off, body_off = _dispatch(handler_cls, _post_bytes("/api/relocate", {"lat": 28.613939, "lon": 77.209021}))
+        assert code_off == 409
+        assert "sim_manager" in json.loads(body_off)["error"]
+
+        # Heartbeat online, idle -> 202 Accepted and writes request/status files
+        import time as _time
+        (tmp_path / ".sim_manager_heartbeat.json").write_text(
+            json.dumps({"wall_time_s": _time.time(), "estimated_restart_s": 42.0}),
+            encoding="utf-8",
+        )
+        code_ok, body_ok = _dispatch(
+            handler_cls,
+            _post_bytes("/api/relocate", {"lat": 28.613939, "lon": 77.209021, "alt": 216.0}),
+        )
+        assert code_ok == 202
+        ok_data = json.loads(body_ok)
+        assert ok_data["state"] == "pending"
+        assert ok_data["distance_km"] > 5000.0
+        assert (tmp_path / ".relocate_request.json").is_file()
+
+        # Duplicate request while pending -> 409
+        code_dup, _ = _dispatch(handler_cls, _post_bytes("/api/relocate", {"lat": 28.613939, "lon": 77.209021}))
+        assert code_dup == 409
+
+        # Mid-mission gate via mission state -> 409
+        fake_state = fake.get_state()
+        fake_state["mission"]["state"] = "MOVING"
+        fake_state["mission"]["mission_active"] = True
+        (tmp_path / ".relocate_status.json").write_text(json.dumps({"state": "completed"}), encoding="utf-8")
+        code_mid, body_mid = submit_relocate_request(tmp_path, fake_state, 28.613939, 77.209021)
+        assert code_mid == 409
+        assert "active" in body_mid["error"]
+
+        offer = build_far_fence_relocate_offer(fake_state, {"geofence_center_lat": 28.6, "geofence_center_lon": 77.2})
+        assert offer is not None and offer["relocate_allowed"] is False
     finally:
         server.server_close()

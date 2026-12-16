@@ -21,6 +21,7 @@ from swarmnet_master.mission_guard import (  # noqa: E402
     GeofenceConfig,
     check_geofence,
     check_geofence_change,
+    check_relocation_allowed,
     check_route_geofence,
 )
 
@@ -154,3 +155,17 @@ def test_route_geofence_and_ground_plane_rejection() -> None:
     ok_gnd, reason_gnd = check_route_geofence([(210.0, 0.0), (255.0, 0.0)], offsets, 2.5, big_fence)
     assert ok_gnd is False
     assert "waypoint 2" in reason_gnd and "250m" in reason_gnd
+
+
+def test_check_relocation_allowed_gating() -> None:
+    """Relocation is permitted only when fleet is idle/settled and rejected mid-mission or moving."""
+    ok, _ = check_relocation_allowed(mission_active=False, max_drone_speed_mps=0.08)
+    assert ok is True
+
+    ok_act, r_act = check_relocation_allowed(mission_active=True, mission_reason="virtual leader MOVING")
+    assert ok_act is False
+    assert "active" in r_act and "MOVING" in r_act
+
+    ok_spd, r_spd = check_relocation_allowed(mission_active=False, max_drone_speed_mps=1.2)
+    assert ok_spd is False
+    assert "moving" in r_spd
