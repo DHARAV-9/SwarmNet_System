@@ -1,10 +1,8 @@
 # SwarmNet Project Guide (v1 & v2)
 
-> **Accuracy notice:** Every symbol name, file path, formula, parameter default, and test measurement in this guide comes directly from reading the codebase, configuration files, and saved evidence logs in [`swarmnet_v2/logs/evidence/`](file:///Users/dharavbhatt/swaram_net/swarmnet_v2/logs/evidence/). Planned features from early PRDs/TRDs or future UI steps that do not exist in code or lack saved evidence are explicitly labeled **not implemented** or **unverified**.
+> **Accuracy notice:** Every symbol name, file path, formula, parameter default, and test measurement in this guide comes directly from reading the codebase, configuration files, and saved evidence logs in [`swarmnet_v2/logs/evidence/`](file:///Users/dharavbhatt/swaram_net/swarmnet_v2/logs/evidence/). Planned features from early PRDs/TRDs or future UI steps that do not exist in code or lack saved evidence are explicitly labeled **not implemented** or *unverified*.
 
----
-
-## 1. One-Paragraph Summary & Architecture Diagram
+1. One-Paragraph Summary & Architecture Diagram
 
 SwarmNet is a two-generation autonomous drone swarm project: **SwarmNet v1** ([`swarmnet/`](file:///Users/dharavbhatt/swaram_net/swarmnet/)) simulates `N` headless 2D drones as independent localhost Python processes communicating over ZeroMQ TCP sockets (`PULL`/`PUSH`/`PUB`/`SUB`) to elect a leader via Raft, spread state via periodic Last-Writer-Wins (LWW) gossip, allocate tasks via Contract Net auctions, and steer in formation with 2D Reynolds flocking, visualized in Pygame and a Flask dashboard; **SwarmNet v2** ([`swarmnet_v2/`](file:///Users/dharavbhatt/swaram_net/swarmnet_v2/)) upgrades the simulator to Dockerized native Linux ARM64 physics and autopilot using PX4 SITL (`v1.16.0`) and Gazebo Harmonic (`gz-sim8`) in one container (`swarmnet_px4`) connected over UDP MAVLink (`15000+i <-> 16000+i`) and UDP ground truth (`17000`) / camera MJPEG (`17050`) to ROS 2 Humble, MAVROS2, CycloneDDS, Hungarian formation assignment, virtual-leader/lead-drone kinematics, health/safety monitors, communication-fault injection, `metric_collector`, and a Leaflet Map/Camera UI (`0.0.0.0:8080`) in a second container (`swarmnet_ros2`), while forwarding GCS telemetry over UDP `18570+i -> 14550` to native macOS QGroundControl (`N=5` verified; `N=10` scaling experiment; `N > 10` and AI/ORCA/PBFT specs remain unverified).
 
