@@ -39,6 +39,14 @@ from swarmnet_master.mission_guard import (
     check_relocation_allowed,
     check_route_geofence,
 )
+from swarmnet_master.nofly_planner import (
+    DEFAULT_NOFLY_MARGIN_M,
+    MAX_NOFLY_ZONES,
+    NoFlyZone,
+    VIRTUAL_NOFLY_NOTE,
+    formation_bounding_radius_m,
+    plan_around_nofly_zones,
+)
 from swarmnet_master.offline_tiles import render_offline_grid_tile_png
 from swarmnet_master.virtual_leader import VirtualLeaderConfig, build_route_plan
 
@@ -83,6 +91,7 @@ DOUBLE_PARAM_NAMES = frozenset({
     "geofence_radius_m",
     "geofence_center_lat",
     "geofence_center_lon",
+    "nofly_safety_margin_m",
     "mission_goal_x",
     "mission_goal_y",
 })
@@ -361,6 +370,7 @@ class MapBackendProtocol(Protocol):
     def request_relocate(self, lat_deg: float, lon_deg: float, alt_m: float = 0.0) -> tuple[int, dict[str, Any]]: ...
     def cancel_mission(self) -> dict[str, Any]: ...
     def set_params(self, params: dict[str, Any]) -> dict[str, Any]: ...
+    def set_nofly_zones(self, zones: list[dict[str, Any]]) -> dict[str, Any]: ...
     def acquire_camera_viewer(
         self, drone_id: int, source: str = "gz", slot: str | int | None = None
     ) -> int: ...
@@ -389,6 +399,12 @@ class MapUIState:
             "geofence_center_enu": [0.0, 0.0],
             "geofence_center_latlon": None,
             "geofence_world_warning": None,
+            "nofly_zones": [],
+            "nofly_count": 0,
+            "nofly_formation_radius_m": 0.0,
+            "nofly_safety_margin_m": DEFAULT_NOFLY_MARGIN_M,
+            "nofly_inflation_radius_m": DEFAULT_NOFLY_MARGIN_M,
+            "nofly_note": VIRTUAL_NOFLY_NOTE,
             "formation_preset": "grid",
             "formation_grid_width": DEFAULT_GRID_WIDTH,
             "formation_spacing_m": DEFAULT_SPACING_M,
@@ -583,21 +599,75 @@ def compute_route_preview_from_state(
 
     start_raw = m.get("center_world_enu") or [0.0, 0.0]
     start_xy = (float(start_raw[0]), float(start_raw[1]))
+    raw_nf = m.get("nofly_zones") or []
+    nf_zones: list[NoFlyZone] = []
+    for idx, z in enumerate(raw_nf):
+        if isinstance(z, dict) and isinstance(z.get("vertices_enu"), list):
+            nf_zones.append(
+                NoFlyZone(
+                    zone_id=str(z.get("id") or f"nfz-{idx + 1}"),
+                    vertices_xy=tuple((float(p[0]), float(p[1])) for p in z["vertices_enu"]),
+                    label=str(z.get("label") or z.get("id") or f"nfz-{idx + 1}"),
+                )
+            )
+    nofly_ok = True
+    nofly_reason = "no virtual no-fly zones active"
+    detoured = False
+    nofly_min_clearance = None
+    planned_enu = waypoints_enu
+    if nf_zones and fence_ok:
+        r_form = formation_bounding_radius_m(offsets)
+        margin_m = float(m.get("nofly_safety_margin_m") or DEFAULT_NOFLY_MARGIN_M)
+        nf_plan = plan_around_nofly_zones(
+            start_xy,
+            waypoints_enu,
+            nf_zones,
+            formation_radius_m=r_form,
+            safety_margin_m=margin_m,
+            geofence=fence,
+        )
+        if not nf_plan.ok:
+            return {
+                "ok": False,
+                "geofence_ok": False,
+                "geofence_reason": nf_plan.reason,
+                "nofly_ok": False,
+                "nofly_reason": nf_plan.reason,
+                "waypoints_enu": [],
+                "path_enu": [],
+                "path_latlon": [],
+                "total_distance_m": None,
+                "eta_s": None,
+                "eta_is_approximate": False,
+                "min_corner_radius_m": None,
+                "min_corner_speed_mps": None,
+                "corners": [],
+                "detoured": False,
+            }
+        planned_enu = list(nf_plan.planned_waypoints_xy)
+        detoured = nf_plan.detoured
+        nofly_reason = nf_plan.reason
+        nofly_min_clearance = round(nf_plan.min_clearance_m, 3) if nf_plan.min_clearance_m is not None else None
+
     vcfg = VirtualLeaderConfig(
         max_speed_mps=float(m.get("leader_max_speed_mps") or 1.5),
         max_accel_mps2=float(m.get("leader_max_accel_mps2") or 0.75),
         max_lateral_accel_mps2=float(m.get("leader_max_lateral_accel_mps2") or 0.5),
         corner_fillet_m=float(m.get("leader_corner_fillet_m") or 3.0),
     )
-    plan = build_route_plan(start_xy, waypoints_enu, vcfg)
+    plan = build_route_plan(start_xy, planned_enu, vcfg)
     path_latlon = [
         [ref.world_enu_to_latlon(px, py, 0.0)[0], ref.world_enu_to_latlon(px, py, 0.0)[1]]
         for px, py in plan.preview_xy
     ]
     return {
-        "ok": fence_ok,
-        "geofence_ok": fence_ok,
+        "ok": fence_ok and nofly_ok,
+        "geofence_ok": fence_ok and nofly_ok,
         "geofence_reason": fence_reason,
+        "nofly_ok": nofly_ok,
+        "nofly_reason": nofly_reason,
+        "detoured": detoured,
+        "nofly_min_clearance_m": nofly_min_clearance,
         "waypoints_enu": [[round(x, 3), round(y, 3)] for x, y in plan.waypoints_xy],
         "path_enu": [[round(x, 3), round(y, 3)] for x, y in plan.preview_xy],
         "path_latlon": path_latlon,
@@ -706,6 +776,37 @@ def validate_relocate_payload(payload: dict[str, Any]) -> tuple[float, float, fl
     if not (isfinite(alt) and -500.0 <= alt <= 6000.0):
         raise ValueError(f"alt out of bounds [-500, 6000] m: {raw_alt!r}")
     return lat, lon, alt
+
+
+def validate_nofly_payload(payload: dict[str, Any]) -> list[dict[str, Any]]:
+    """Validate POST /api/nofly {zones: [{id?, label?, waypoints: [{lat, lon}, ...]}]}."""
+    raw = payload.get("zones")
+    if not isinstance(raw, list):
+        raise ValueError("zones must be a list of polygon objects")
+    if len(raw) > MAX_NOFLY_ZONES:
+        raise ValueError(f"too many no-fly zones ({len(raw)} > {MAX_NOFLY_ZONES})")
+    cleaned: list[dict[str, Any]] = []
+    for idx, z in enumerate(raw):
+        if not isinstance(z, dict):
+            raise ValueError(f"zone {idx + 1} must be an object")
+        zid = str(z.get("id") or f"nfz-{idx + 1}").strip() or f"nfz-{idx + 1}"
+        label = str(z.get("label") or zid).strip() or zid
+        if "waypoints" in z:
+            wps_raw = z.get("waypoints")
+            if not isinstance(wps_raw, list) or len(wps_raw) < 3:
+                raise ValueError(f"zone '{label}' requires at least 3 lat/lon vertices")
+            wps = validate_route_payload({"waypoints": wps_raw})
+            cleaned.append({
+                "id": zid,
+                "label": label,
+                "waypoints": [{"lat": float(la), "lon": float(lo)} for la, lo in wps],
+            })
+        elif "vertices_enu" in z and isinstance(z["vertices_enu"], list) and len(z["vertices_enu"]) >= 3:
+            verts = [[float(p[0]), float(p[1])] for p in z["vertices_enu"]]
+            cleaned.append({"id": zid, "label": label, "vertices_enu": verts})
+        else:
+            raise ValueError(f"zone '{label}' must contain at least 3 vertices in 'waypoints'")
+    return cleaned
 
 
 def _check_relocate_gate(snap_state: dict[str, Any]) -> tuple[bool, str]:
@@ -1117,6 +1218,10 @@ class MapHTTPHandler(BaseHTTPRequestHandler):
                 return
             if self.path == "/api/cancel":
                 self._send_json(HTTPStatus.OK, self.backend.cancel_mission())
+                return
+            if self.path == "/api/nofly":
+                zones = validate_nofly_payload(payload)
+                self._send_json(HTTPStatus.OK, self.backend.set_nofly_zones(zones))
                 return
             if self.path == "/api/params":
                 cleaned_params = validate_params_payload(payload)
@@ -1633,6 +1738,23 @@ LEAFLET_HTML = r"""<!DOCTYPE html>
     </div>
 
     <div class="card">
+      <h2>No-Fly Zones (Virtual Only)</h2>
+      <div style="font-size:0.70rem;color:var(--muted);margin-bottom:6px;">
+        Virtual no-fly zones only (no physical Gazebo obstacles). Inflated by formation radius + margin for visibility-graph detours.
+      </div>
+      <div class="kv"><span>Active Zones</span><b id="noflyCountLabel" class="mono">0</b></div>
+      <div class="kv"><span>Inflation Margin</span><b id="noflyInflationLabel" class="mono">-</b></div>
+      <div id="noflyWarnBanner" class="warn-banner mono"></div>
+      <div class="btn-row" style="margin-top:8px;">
+        <button id="modeNoflyBtn" onclick="setClickMode('nofly')">Draw Polygon</button>
+        <button id="finishNoflyBtn" onclick="finishDraftNoflyZone()">Finish Zone</button>
+        <button id="undoNoflyBtn" onclick="undoDraftNoflyVertex()">Undo Vtx</button>
+        <button id="clearNoflyBtn" class="danger" onclick="clearAllNoflyZones()">Clear</button>
+      </div>
+      <div id="noflyList" style="margin-top:6px;"></div>
+    </div>
+
+    <div class="card">
       <h2>Sim Home &amp; Relocate</h2>
       <div class="kv"><span>Active Home</span><b id="homeOriginLabel" class="mono">-</b></div>
       <div style="font-size:0.70rem;color:var(--muted);margin:4px 0 6px;">
@@ -1704,6 +1826,11 @@ let plannedWaypoints = [];
 let plannedPreviewLine = null;
 let plannedWpMarkers = [];
 let activeRouteMarkers = [];
+let draftNoflyPts = [];
+let draftNoflyMarkers = [];
+let draftNoflyPoly = null;
+let authoritativeNoflyZones = [];
+let activeNoflyLayers = [];
 let selectedCameraDroneId = null;
 let activeLeadDroneId = null;
 const heldKeys = new Set();
@@ -1869,6 +1996,11 @@ function initMapIfReady(lat, lon) {
       return;
     }
     const pt = { lat: ev.latlng.lat, lon: ev.latlng.lng };
+    if (clickMode === "nofly") {
+      draftNoflyPts.push(pt);
+      renderDraftNoflyPolygon();
+      return;
+    }
     if (clickMode === "route") {
       plannedWaypoints.push(pt);
       await refreshPlannedRoutePreview();
@@ -1895,10 +2027,118 @@ function initMapIfReady(lat, lon) {
 
 function setClickMode(mode) {
   if (relocateControlsLocked) return;
-  clickMode = mode === "route" ? "route" : "goal";
+  clickMode = (mode === "route" || mode === "nofly") ? mode : "goal";
   document.getElementById("modeGoalBtn").classList.toggle("active", clickMode === "goal");
   document.getElementById("modeRouteBtn").classList.toggle("active", clickMode === "route");
-  showToast(clickMode === "route" ? "Route Mode: click map points, then press Start Route" : "Click-to-Go Mode active", false);
+  const nBtn = document.getElementById("modeNoflyBtn");
+  if (nBtn) nBtn.classList.toggle("active", clickMode === "nofly");
+  showToast(
+    clickMode === "nofly"
+      ? "Draw Polygon: click 3+ points inside +-250m ground plane, then Finish Zone"
+      : (clickMode === "route" ? "Route Mode: click map points, then press Start Route" : "Click-to-Go Mode active"),
+    false
+  );
+}
+
+function renderDraftNoflyPolygon() {
+  if (!map) return;
+  draftNoflyMarkers.forEach((mk) => map.removeLayer(mk));
+  draftNoflyMarkers = draftNoflyPts.map((p, idx) =>
+    L.circleMarker([p.lat, p.lon], {
+      radius: 5,
+      color: "#a855f7",
+      fillColor: "#c084fc",
+      fillOpacity: 0.95,
+    }).bindTooltip(`NF${idx + 1}`, { permanent: true, direction: "top", offset: [0, -5], className: "swarm-label" }).addTo(map)
+  );
+  if (draftNoflyPoly) { map.removeLayer(draftNoflyPoly); draftNoflyPoly = null; }
+  if (draftNoflyPts.length >= 2) {
+    const coords = draftNoflyPts.map((p) => [p.lat, p.lon]);
+    draftNoflyPoly = L.polygon(coords, {
+      color: "#a855f7",
+      weight: 2,
+      dashArray: "5,5",
+      fillColor: "#a855f7",
+      fillOpacity: 0.14,
+    }).addTo(map);
+  }
+}
+
+function undoDraftNoflyVertex() {
+  if (draftNoflyPts.length === 0) return;
+  draftNoflyPts.pop();
+  renderDraftNoflyPolygon();
+}
+
+function clearDraftNoflyPolygon() {
+  draftNoflyPts = [];
+  if (map) {
+    draftNoflyMarkers.forEach((mk) => map.removeLayer(mk));
+    if (draftNoflyPoly) map.removeLayer(draftNoflyPoly);
+  }
+  draftNoflyMarkers = [];
+  draftNoflyPoly = null;
+}
+
+async function submitNoflyZones(zonesPayload) {
+  const warnEl = document.getElementById("noflyWarnBanner");
+  try {
+    const res = await fetch("/api/nofly", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ zones: zonesPayload }),
+    });
+    const data = await res.json();
+    if (!res.ok || !data.ok) {
+      if (warnEl) {
+        warnEl.textContent = data.error || "No-fly zone rejected";
+        warnEl.style.display = "block";
+      }
+      showToast(data.error || "No-fly zone rejected", true);
+      return false;
+    }
+    if (warnEl) warnEl.style.display = "none";
+    showToast(`Virtual no-fly zones updated (${zonesPayload.length})`, false);
+    refreshState();
+    return true;
+  } catch (err) {
+    showToast("No-fly zone update failed: " + err, true);
+    return false;
+  }
+}
+
+async function finishDraftNoflyZone() {
+  if (draftNoflyPts.length < 3) {
+    showToast("Click at least 3 vertices to define a virtual no-fly polygon", true);
+    return;
+  }
+  const existing = authoritativeNoflyZones.map((z) => ({
+    id: z.id,
+    label: z.label,
+    waypoints: (z.polygon_latlon || []).map((ll) => ({ lat: ll[0], lon: ll[1] })),
+  }));
+  const nextId = `nfz-${existing.length + 1}`;
+  existing.push({ id: nextId, label: nextId, waypoints: draftNoflyPts });
+  if (await submitNoflyZones(existing)) {
+    clearDraftNoflyPolygon();
+    setClickMode("goal");
+  }
+}
+
+async function deleteNoflyZone(idx) {
+  const kept = authoritativeNoflyZones
+    .filter((_, i) => i !== idx)
+    .map((z) => ({
+      id: z.id,
+      label: z.label,
+      waypoints: (z.polygon_latlon || []).map((ll) => ({ lat: ll[0], lon: ll[1] })),
+    }));
+  await submitNoflyZones(kept);
+}
+
+async function clearAllNoflyZones() {
+  clearDraftNoflyPolygon();
+  await submitNoflyZones([]);
 }
 
 function clearPlannedPreviewLayers() {
@@ -2500,6 +2740,7 @@ function setRelocationControlsLocked(locked, msg = "", elapsedS = 0.0, estS = 11
     "fenceLatInput", "fenceLonInput", "fenceRadiusInput",
     "relocateHomeBtn", "relocateLatInput", "relocateLonInput", "relocateAltInput",
     "confirmRelocateOfferBtn",
+    "modeNoflyBtn", "finishNoflyBtn", "undoNoflyBtn", "clearNoflyBtn",
   ];
   lockIds.forEach((id) => {
     const el = document.getElementById(id);
@@ -2740,6 +2981,9 @@ function updateUI(st) {
       mapCentered = false;
       fenceInputsDirty = false;
       clearPlannedRoute();
+      clearDraftNoflyPolygon();
+      activeNoflyLayers.forEach((lyr) => { if (map) map.removeLayer(lyr); });
+      activeNoflyLayers = [];
       if (gazeboBoundsRect && map) { map.removeLayer(gazeboBoundsRect); gazeboBoundsRect = null; }
       if (homeMarker) { homeMarker.setLatLng([origin.lat0_deg, origin.lon0_deg]); }
       Object.keys(droneTrails).forEach((k) => {
@@ -2852,6 +3096,41 @@ function updateUI(st) {
         if (goalMarker) { map.removeLayer(goalMarker); goalMarker = null; }
         if (routeLine) { map.removeLayer(routeLine); routeLine = null; }
       }
+      const nfzList = Array.isArray(m.nofly_zones) ? m.nofly_zones : [];
+      authoritativeNoflyZones = nfzList;
+      document.getElementById("noflyCountLabel").textContent = String(nfzList.length);
+      document.getElementById("noflyInflationLabel").textContent =
+        m.nofly_inflation_radius_m != null
+          ? `${Number(m.nofly_inflation_radius_m).toFixed(2)} m (R=${Number(m.nofly_formation_radius_m || 0).toFixed(2)} + ${Number(m.nofly_safety_margin_m || 1).toFixed(1)})`
+          : "-";
+      activeNoflyLayers.forEach((lyr) => map.removeLayer(lyr));
+      activeNoflyLayers = [];
+      let nfHtml = "";
+      nfzList.forEach((z, idx) => {
+        if (Array.isArray(z.inflated_latlon) && z.inflated_latlon.length >= 3) {
+          activeNoflyLayers.push(
+            L.polygon(z.inflated_latlon, {
+              color: "#f59e0b",
+              weight: 1.5,
+              dashArray: "4,4",
+              fill: false,
+              interactive: false,
+            }).addTo(map)
+          );
+        }
+        if (Array.isArray(z.polygon_latlon) && z.polygon_latlon.length >= 3) {
+          activeNoflyLayers.push(
+            L.polygon(z.polygon_latlon, {
+              color: "#ef4444",
+              weight: 2,
+              fillColor: "#ef4444",
+              fillOpacity: 0.24,
+            }).bindTooltip(`VIRTUAL NO-FLY: ${z.label || z.id}`, { className: "swarm-label" }).addTo(map)
+          );
+        }
+        nfHtml += `<div class="kv"><span>${z.label || z.id} (virtual)</span><button style="padding:2px 7px;font-size:0.70rem;" onclick="deleteNoflyZone(${idx})">Del</button></div>`;
+      });
+      document.getElementById("noflyList").innerHTML = nfHtml;
     }
   }
 
@@ -3154,6 +3433,9 @@ class MapUINode:
     def set_params(self, params: dict[str, Any]) -> dict[str, Any]:
         cleaned = validate_params_payload(params)
         return self._enqueue_and_wait("params", cleaned)
+
+    def set_nofly_zones(self, zones: list[dict[str, Any]]) -> dict[str, Any]:
+        return self._enqueue_and_wait("params", {"nofly_zones_json": json.dumps({"zones": zones})})
 
     def _drain_commands(self) -> None:
         latest_demand: list[tuple[int, str]] | None = None

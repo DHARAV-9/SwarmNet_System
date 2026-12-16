@@ -54,6 +54,17 @@ from swarmnet_master.mission_guard import (
     check_route_geofence,
     world_ground_warning_for_circle,
 )
+from swarmnet_master.nofly_planner import (
+    DEFAULT_NOFLY_MARGIN_M,
+    InflatedNoFlyZone,
+    NoFlyZone,
+    VIRTUAL_NOFLY_NOTE,
+    check_nofly_zones_definition,
+    formation_bounding_radius_m,
+    inflate_zones,
+    parse_nofly_zones_json,
+    plan_around_nofly_zones,
+)
 from swarmnet_master.routing import validate_fleet_size
 from swarmnet_master.safety import SafetyMonitor, SafetyTickReport
 from swarmnet_master.virtual_leader import LeaderStep, VirtualLeader, VirtualLeaderConfig
@@ -88,6 +99,8 @@ class MasterNode(Node):
         self.declare_parameter("geofence_max_altitude_m", 30.0)
         self.declare_parameter("geofence_center_lat", float("nan"))
         self.declare_parameter("geofence_center_lon", float("nan"))
+        self.declare_parameter("nofly_zones_json", "[]")
+        self.declare_parameter("nofly_safety_margin_m", DEFAULT_NOFLY_MARGIN_M)
         self.declare_parameter("mission_stale_timeout_s", 1.5)
         self.declare_parameter("geo_ref_drone_id", 1)
         self.declare_parameter("geo_ref_origin_world_enu", [0.0, 0.0, 0.0])
@@ -143,6 +156,13 @@ class MasterNode(Node):
         self._geofence_world_warning: str | None = world_ground_warning_for_circle(
             self.geofence.center_x_m, self.geofence.center_y_m, self.geofence.radius_m
         )
+        self.nofly_safety_margin_m = float(self.get_parameter("nofly_safety_margin_m").value)
+        self.nofly_zones: tuple[NoFlyZone, ...] = ()
+        self.inflated_nofly_zones: tuple[InflatedNoFlyZone, ...] = ()
+        self._pending_nofly_json: str | None = None
+        init_nf = str(self.get_parameter("nofly_zones_json").value or "").strip()
+        if init_nf and init_nf != "[]":
+            self._pending_nofly_json = init_nf
         self.mission_stale_timeout_s = float(self.get_parameter("mission_stale_timeout_s").value)
         self.lead_drone = LeadDroneController(
             LeadDroneConfig(
@@ -210,6 +230,7 @@ class MasterNode(Node):
         )
         self.create_subscription(NavSatFix, "/swarm/goal", self._on_geo_goal, 10)
         self.create_subscription(String, "/swarm/route", self._on_geo_route, 10)
+        self.create_subscription(String, "/swarm/nofly", self._on_nofly_msg, qos)
         self.create_subscription(Twist, "/swarm/lead_teleop", self._on_lead_teleop, 10)
         self.create_subscription(Empty, "/swarm/goal/cancel", self._on_cancel_msg, 10)
         self.create_service(Trigger, "/swarm/cancel", self._on_cancel_srv)
@@ -277,6 +298,15 @@ class MasterNode(Node):
                 self.lead_drone.update_geofence(center_x_m=cx, center_y_m=cy, radius_m=cand.radius_m)
             else:
                 self.get_logger().warning(f"Ignoring startup geofence_center_lat/lon: {reason}")
+        if self._pending_nofly_json is not None:
+            raw_nf = self._pending_nofly_json
+            self._pending_nofly_json = None
+            try:
+                cand_nf, cand_inf = self._validate_candidate_nofly(raw_nf, margin_m=self.nofly_safety_margin_m)
+                self.nofly_zones = cand_nf
+                self.inflated_nofly_zones = cand_inf
+            except (RuntimeError, ValueError) as exc:
+                self.get_logger().warning(f"Ignoring startup nofly_zones_json: {exc}")
         if self._last_leader_step is not None or self._last_lead_tick is not None:
             self._emit_status_now()
 
@@ -526,6 +556,72 @@ class MasterNode(Node):
             raise ValueError(reason)
         return cand_fence, warn
 
+    def _current_formation_radius_m(self) -> float:
+        preset, grid_width, spacing_m, altitude_m, _uh, _reb = self._config()
+        if self.lead_drone.lead_drone_id is not None:
+            lead_slot, follower_slots = lead_follower_slots(
+                preset,
+                self.n_drones - 1,
+                spacing_m=spacing_m,
+                altitude_m=altitude_m,
+                center_x=0.0,
+                center_y=0.0,
+            )
+            offsets = [(lead_slot.x, lead_slot.y), *((s.x, s.y) for s in follower_slots)]
+        else:
+            slots = preset_slots(
+                preset,
+                self.n_drones,
+                spacing_m=spacing_m,
+                altitude_m=altitude_m,
+                grid_width=grid_width,
+                center_x=0.0,
+                center_y=0.0,
+            )
+            offsets = [(s.x, s.y) for s in slots]
+        return formation_bounding_radius_m(offsets)
+
+    def _validate_candidate_nofly(
+        self,
+        raw_json: str,
+        *,
+        margin_m: float,
+    ) -> tuple[tuple[NoFlyZone, ...], tuple[InflatedNoFlyZone, ...]]:
+        if not isfinite(margin_m) or margin_m < 0.0:
+            raise ValueError(f"nofly_safety_margin_m must be finite and >= 0, got {margin_m!r}")
+        zones = parse_nofly_zones_json(raw_json, geo_ref=self.geo_ref)
+        r_form = self._current_formation_radius_m()
+        inflation_m = r_form + float(margin_m)
+        snap = self._last_health_snapshot or self.health_monitor.evaluate(time.monotonic(), time.time())
+        drone_pos_xy = {did: (float(p[0]), float(p[1])) for did, p in snap.healthy_positions.items()}
+        mission_active, mission_reason = self._current_mission_active()
+        ok, reason, inflated = check_nofly_zones_definition(
+            zones,
+            drone_positions_xy=drone_pos_xy,
+            slot_targets_xy=self._current_slot_targets_xy(),
+            inflation_m=inflation_m,
+            safety_margin_m=float(margin_m),
+            mission_active=mission_active,
+            mission_reason=mission_reason,
+            world_half_extent_m=WORLD_GROUND_HALF_EXTENT_M,
+        )
+        if not ok:
+            raise ValueError(reason)
+        return zones, inflated
+
+    def _on_nofly_msg(self, msg: String) -> None:
+        try:
+            zones, inflated = self._validate_candidate_nofly(msg.data, margin_m=self.nofly_safety_margin_m)
+        except (RuntimeError, ValueError, TypeError, json.JSONDecodeError) as exc:
+            self.get_logger().warning(f"NOFLY_TOPIC_REJECTED: {exc}")
+            return
+        self.nofly_zones = zones
+        self.inflated_nofly_zones = inflated
+        self.get_logger().info(
+            f"NOFLY_ZONES_UPDATED count={len(zones)} r_form={self._current_formation_radius_m():.2f}m margin={self.nofly_safety_margin_m:.2f}m"
+        )
+        self._emit_status_now()
+
     def _on_parameters_set(self, params) -> SetParametersResult:
         values = {
             "formation_preset": str(self.get_parameter("formation_preset").value),
@@ -539,6 +635,8 @@ class MasterNode(Node):
             "geofence_radius_m": float(self.get_parameter("geofence_radius_m").value),
             "geofence_center_lat": float(self.get_parameter("geofence_center_lat").value),
             "geofence_center_lon": float(self.get_parameter("geofence_center_lon").value),
+            "nofly_zones_json": str(self.get_parameter("nofly_zones_json").value),
+            "nofly_safety_margin_m": float(self.get_parameter("nofly_safety_margin_m").value),
             "mission_goal_x": float(self.get_parameter("mission_goal_x").value),
             "mission_goal_y": float(self.get_parameter("mission_goal_y").value),
             "mission_goal_seq": int(self.get_parameter("mission_goal_seq").value),
@@ -546,8 +644,10 @@ class MasterNode(Node):
         }
         formation_keys = {"formation_preset", "grid_width", "spacing_m", "altitude_m", "use_hungarian", "rebalance_on_loss"}
         geofence_keys = {"geofence_radius_m", "geofence_center_lat", "geofence_center_lon"}
+        nofly_keys = {"nofly_zones_json", "nofly_safety_margin_m"}
         formation_changed = False
         geofence_changed = False
+        nofly_changed = False
         lat_changed = False
         lon_changed = False
         lead_param_seen = False
@@ -558,6 +658,8 @@ class MasterNode(Node):
                 formation_changed = True
             if p.name in geofence_keys:
                 geofence_changed = True
+            if p.name in nofly_keys:
+                nofly_changed = True
             if p.name == "geofence_center_lat":
                 lat_changed = True
             if p.name == "geofence_center_lon":
@@ -566,6 +668,7 @@ class MasterNode(Node):
                 lead_param_seen = True
         cand_fence: GeofenceConfig | None = None
         cand_fence_warn: str | None = None
+        cand_nofly: tuple[tuple[NoFlyZone, ...], tuple[InflatedNoFlyZone, ...]] | None = None
         try:
             normalize_preset(str(values["formation_preset"]))
             gw = int(values["grid_width"])
@@ -592,15 +695,29 @@ class MasterNode(Node):
                 cand_fence, cand_fence_warn = self._validate_candidate_geofence(
                     values=values, lat_changed=lat_changed, lon_changed=lon_changed
                 )
+            if nofly_changed:
+                cand_nofly = self._validate_candidate_nofly(
+                    str(values["nofly_zones_json"]),
+                    margin_m=float(values["nofly_safety_margin_m"]),
+                )
             self.safety_monitor.update_limits(
                 min_separation_m=float(values["min_separation_m"]),
                 max_speed_mps=float(values["max_speed_mps"]),
             )
-        except (TypeError, ValueError) as exc:
+        except (TypeError, ValueError, RuntimeError, json.JSONDecodeError) as exc:
             if geofence_changed:
                 self.get_logger().warning(f"GEOFENCE_UPDATE_REJECTED: {exc}")
+            if nofly_changed:
+                self.get_logger().warning(f"NOFLY_UPDATE_REJECTED: {exc}")
             return SetParametersResult(successful=False, reason=str(exc))
 
+        if cand_nofly is not None:
+            self.nofly_zones, self.inflated_nofly_zones = cand_nofly
+            self.nofly_safety_margin_m = float(values["nofly_safety_margin_m"])
+            self.get_logger().info(
+                f"NOFLY_ZONES_UPDATED count={len(self.nofly_zones)} margin={self.nofly_safety_margin_m:.2f}m"
+            )
+            self._emit_status_now()
         if cand_fence is not None:
             self.geofence = cand_fence
             self._geofence_world_warning = cand_fence_warn
@@ -624,6 +741,21 @@ class MasterNode(Node):
             self._start_world_goal(float(values["mission_goal_x"]), float(values["mission_goal_y"]))
         if formation_changed:
             self._dirty = True
+            if self.nofly_zones:
+                new_r = formation_bounding_radius_m([
+                    (s.x, s.y)
+                    for s in preset_slots(
+                        normalize_preset(str(values["formation_preset"])),
+                        self.n_drones,
+                        spacing_m=float(values["spacing_m"]),
+                        altitude_m=float(values["altitude_m"]),
+                        grid_width=int(values["grid_width"]),
+                        center_x=0.0,
+                        center_y=0.0,
+                    )
+                ])
+                self.inflated_nofly_zones = inflate_zones(self.nofly_zones, new_r + self.nofly_safety_margin_m)
+                self._emit_status_now()
         return SetParametersResult(successful=True)
 
     def _apply_lead_selection(self, new_lead_id: int, altitude_m: float) -> None:
@@ -715,6 +847,45 @@ class MasterNode(Node):
             self.get_logger().warning(f"MISSION_REJECTED_GEOFENCE ({goal_x:.2f}, {goal_y:.2f}): {fence_reason}")
             return False
 
+        nf_detour_wps: tuple[tuple[float, float], ...] | None = None
+        if self.nofly_zones:
+            r_form = formation_bounding_radius_m(offsets)
+            start_nf = (
+                (self.lead_drone.filtered_pos[0], self.lead_drone.filtered_pos[1])
+                if self.lead_drone.lead_drone_id is not None
+                else (self.virtual_leader.center_x, self.virtual_leader.center_y)
+            )
+            nf_plan = plan_around_nofly_zones(
+                start_nf,
+                [(goal_x, goal_y)],
+                self.nofly_zones,
+                formation_radius_m=r_form,
+                safety_margin_m=self.nofly_safety_margin_m,
+                geofence=self.geofence,
+            )
+            if not nf_plan.ok:
+                if self.lead_drone.lead_drone_id is not None:
+                    self._lead_reject_reason = nf_plan.reason
+                    self._emit_status_now()
+                else:
+                    self.virtual_leader.reject_goal(nf_plan.reason)
+                    step = self.virtual_leader.step(dt_s=0.0, now_mono=now_mono, max_drone_error_m=self._last_max_drone_error_m)
+                    self._last_leader_step = step
+                    self._publish_mission_status(step, time.time())
+                self.get_logger().warning(f"MISSION_REJECTED_NOFLY ({goal_x:.2f}, {goal_y:.2f}): {nf_plan.reason}")
+                return False
+            if nf_plan.detoured and len(nf_plan.planned_waypoints_xy) > 1:
+                if self.lead_drone.lead_drone_id is not None:
+                    reason = (
+                        f"lead drone single-goal path crosses a virtual no-fly zone; clear lead or use Route Mode "
+                        f"({nf_plan.reason})"
+                    )
+                    self._lead_reject_reason = reason
+                    self._emit_status_now()
+                    self.get_logger().warning(f"LEAD_REJECTED_NOFLY ({goal_x:.2f}, {goal_y:.2f}): {reason}")
+                    return False
+                nf_detour_wps = nf_plan.planned_waypoints_xy
+
         if self.lead_drone.lead_drone_id is not None:
             lead_stale = self.health_monitor.drone_stale_reason(
                 self.lead_drone.lead_drone_id,
@@ -741,6 +912,19 @@ class MasterNode(Node):
             self._publish_mission_status(step, time.time())
             self.get_logger().warning(f"MISSION_BLOCKED_STALE {reason}")
             return False
+
+        if nf_detour_wps is not None:
+            plan = self.virtual_leader.set_route(list(nf_detour_wps), now_mono=now_mono)
+            self._mission_assign_epoch += 1
+            self._dirty = True
+            step = self.virtual_leader.step(dt_s=0.0, now_mono=now_mono, max_drone_error_m=self._last_max_drone_error_m)
+            self._last_leader_step = step
+            self._publish_mission_status(step, time.time())
+            self.get_logger().info(
+                f"MISSION_GOAL_NOFLY_DETOUR target=({goal_x:.2f}, {goal_y:.2f}) "
+                f"detour_wps={len(plan.waypoints_xy)} dist={plan.total_length_m:.2f}m"
+            )
+            return True
 
         self.virtual_leader.set_goal(goal_x, goal_y, now_mono=now_mono)
         self._mission_assign_epoch += 1
@@ -800,6 +984,28 @@ class MasterNode(Node):
             self.get_logger().warning(f"ROUTE_REJECTED_GEOFENCE: {fence_reason}")
             return False
 
+        planned_wps_xy = list(waypoints_xy)
+        if self.nofly_zones:
+            r_form = formation_bounding_radius_m(offsets)
+            nf_plan = plan_around_nofly_zones(
+                (self.virtual_leader.center_x, self.virtual_leader.center_y),
+                waypoints_xy,
+                self.nofly_zones,
+                formation_radius_m=r_form,
+                safety_margin_m=self.nofly_safety_margin_m,
+                geofence=self.geofence,
+            )
+            if not nf_plan.ok:
+                self.virtual_leader.reject_goal(nf_plan.reason)
+                step = self.virtual_leader.step(dt_s=0.0, now_mono=now_mono, max_drone_error_m=self._last_max_drone_error_m)
+                self._last_leader_step = step
+                self._publish_mission_status(step, time.time())
+                self.get_logger().warning(f"ROUTE_REJECTED_NOFLY: {nf_plan.reason}")
+                return False
+            planned_wps_xy = list(nf_plan.planned_waypoints_xy)
+            if nf_plan.detoured:
+                self.get_logger().info(f"ROUTE_NOFLY_DETOUR: {nf_plan.reason}")
+
         stale = self.health_monitor.first_stale_drone(now_mono, self.mission_stale_timeout_s)
         if stale is not None:
             reason = f"cannot start route: {stale[1]}"
@@ -810,7 +1016,7 @@ class MasterNode(Node):
             self.get_logger().warning(f"ROUTE_BLOCKED_STALE {reason}")
             return False
 
-        plan = self.virtual_leader.set_route(waypoints_xy, now_mono=now_mono)
+        plan = self.virtual_leader.set_route(planned_wps_xy, now_mono=now_mono)
         self._mission_assign_epoch += 1
         self._dirty = True
         step = self.virtual_leader.step(dt_s=0.0, now_mono=now_mono, max_drone_error_m=self._last_max_drone_error_m)
@@ -1133,6 +1339,31 @@ class MasterNode(Node):
                     dlat, dlon, dalt = self.geo_ref.world_enu_to_latlon(*pos)
                     drone_latlons[str(did)] = [dlat, dlon, round(dalt, 3)]
 
+        nofly_payload_list: list[dict] = []
+        r_form_nf = self._current_formation_radius_m()
+        inf_nf = r_form_nf + self.nofly_safety_margin_m
+        active_inf = self.inflated_nofly_zones or inflate_zones(self.nofly_zones, inf_nf)
+        for iz in active_inf:
+            entry = {
+                "id": iz.zone.zone_id,
+                "label": iz.zone.label or iz.zone.zone_id,
+                "vertices_enu": [[round(x, 3), round(y, 3)] for x, y in iz.zone.vertices_xy],
+                "inflated_enu": [[round(x, 3), round(y, 3)] for x, y in iz.inflated_xy],
+                "inflation_m": round(iz.inflation_m, 3),
+                "polygon_latlon": [],
+                "inflated_latlon": [],
+            }
+            if self.geo_ref is not None:
+                entry["polygon_latlon"] = [
+                    [round(self.geo_ref.world_enu_to_latlon(vx, vy, 0.0)[0], 8), round(self.geo_ref.world_enu_to_latlon(vx, vy, 0.0)[1], 8)]
+                    for vx, vy in iz.zone.vertices_xy
+                ]
+                entry["inflated_latlon"] = [
+                    [round(self.geo_ref.world_enu_to_latlon(vx, vy, 0.0)[0], 8), round(self.geo_ref.world_enu_to_latlon(vx, vy, 0.0)[1], 8)]
+                    for vx, vy in iz.inflated_xy
+                ]
+            nofly_payload_list.append(entry)
+
         preset_name, gw_val, spacing_val, alt_val, _uh, _reb = self._config()
         vcfg = self.virtual_leader.config
         mission_active, mission_reason = self._current_mission_active()
@@ -1174,6 +1405,12 @@ class MasterNode(Node):
             "geofence_center_enu": [round(self.geofence.center_x_m, 4), round(self.geofence.center_y_m, 4)],
             "geofence_center_latlon": geofence_center_latlon,
             "geofence_world_warning": self._geofence_world_warning,
+            "nofly_zones": nofly_payload_list,
+            "nofly_count": len(nofly_payload_list),
+            "nofly_formation_radius_m": round(r_form_nf, 3),
+            "nofly_safety_margin_m": round(self.nofly_safety_margin_m, 3),
+            "nofly_inflation_radius_m": round(inf_nf, 3),
+            "nofly_note": VIRTUAL_NOFLY_NOTE,
             "formation_preset": preset_name,
             "formation_grid_width": gw_val,
             "formation_spacing_m": spacing_val,

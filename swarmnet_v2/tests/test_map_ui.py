@@ -93,6 +93,8 @@ class _FakeBackend:
         self.goals: list[tuple[float, float]] = []
         self.cancelled = False
         self.params: list[dict] = []
+        self.nofly_zones: list[dict] = []
+        self.geofence_radius_m: float = 150.0
         self.demands: list[list[tuple[int, str]]] = []
         self.camera_hub = CameraStreamHub(self.n_drones, on_demand_changed=self.demands.append)
 
@@ -104,9 +106,11 @@ class _FakeBackend:
             "mission": {
                 "state": "IDLE",
                 "world_geo_origin": {"lat0_deg": ref.lat0_deg, "lon0_deg": ref.lon0_deg, "alt0_m": ref.alt0_m},
-                "geofence_radius_m": 150.0,
+                "geofence_radius_m": self.geofence_radius_m,
                 "geofence_center_enu": [0.0, 0.0],
                 "center_world_enu": [0.0, 0.0],
+                "nofly_zones": self.nofly_zones,
+                "nofly_safety_margin_m": 1.0,
             },
             "drones": {},
             "camera": self.camera_hub.status_snapshot(),
@@ -155,6 +159,22 @@ class _FakeBackend:
         if getattr(self, "_evidence_dir", None) is not None:
             return submit_relocate_request(self._evidence_dir, self.get_state(), lat_deg, lon_deg, alt_m)
         return 202, {"ok": True, "state": "pending", "lat": lat_deg, "lon": lon_deg, "alt": alt_m}
+
+    def set_nofly_zones(self, zones: list[dict]) -> dict:
+        ref = WorldGeoReference(47.397971, 8.546164, 47.45)
+        converted = []
+        for idx, z in enumerate(zones):
+            verts = z.get("vertices_enu") or [
+                [ref.latlon_to_world_enu(w["lat"], w["lon"], None)[0], ref.latlon_to_world_enu(w["lat"], w["lon"], None)[1]]
+                for w in (z.get("waypoints") or [])
+            ]
+            converted.append({
+                "id": z.get("id") or f"nfz-{idx + 1}",
+                "label": z.get("label") or z.get("id") or f"nfz-{idx + 1}",
+                "vertices_enu": verts,
+            })
+        self.nofly_zones = converted
+        return {"ok": True, "count": len(converted)}
 
     def acquire_camera_viewer(
         self, drone_id: int, source: str = "gz", slot: str | int | None = None
@@ -424,6 +444,10 @@ def test_map_http_handler_routes_and_zero_bind() -> None:
         assert "relocateProgressFill" in html
         assert "eta_is_approximate" in html
         assert "110" in html
+        assert "/api/nofly" in html
+        assert "modeNoflyBtn" in html
+        assert "finishDraftNoflyZone" in html
+        assert "Virtual no-fly zones only" in html
 
         code_geo, body_geo = _dispatch(handler_cls, _post_bytes("/api/geodesic", {"lat": 22.3973186, "lon": 73.5478080}))
         assert code_geo == 200
@@ -531,5 +555,56 @@ def test_6000km_route_preview_returns_under_50ms() -> None:
         assert data["geofence_ok"] is False
         assert data["path_latlon"] == []
         assert data["can_relocate"] is True
+    finally:
+        server.server_close()
+
+
+def test_http_nofly_detour_and_rejections() -> None:
+    """Verify /api/nofly validation, route detour preview around inflated zone, goal-inside, and no-path."""
+    ref = WorldGeoReference(47.397971, 8.546164, 47.45)
+
+    def _ll(ex: float, ey: float) -> dict[str, float]:
+        la, lo, _ = ref.world_enu_to_latlon(ex, ey, 0.0)
+        return {"lat": la, "lon": lo}
+
+    fake = _FakeBackend()
+    server = make_map_http_server("0.0.0.0", 0, fake)
+    handler_cls = server.RequestHandlerClass
+    try:
+        # < 3 vertices -> 400
+        code_bad, _ = _dispatch(handler_cls, _post_bytes("/api/nofly", {"zones": [{"waypoints": [_ll(10, 0), _ll(15, 0)]}]}))
+        assert code_bad == 400
+
+        # Asymmetric obstacle blocking (0,0)->(30,0)
+        box = [_ll(12.0, -12.0), _ll(20.0, -12.0), _ll(20.0, 4.0), _ll(12.0, 4.0)]
+        code_nf, body_nf = _dispatch(handler_cls, _post_bytes("/api/nofly", {"zones": [{"id": "nfz-1", "label": "Box", "waypoints": box}]}))
+        assert code_nf == 200 and json.loads(body_nf)["count"] == 1
+
+        # Preview detouring around Box
+        code_p, body_p = _dispatch(handler_cls, _post_bytes("/api/route/preview", {"waypoints": [_ll(30.0, 0.0)]}))
+        assert code_p == 200
+        prev = json.loads(body_p)
+        assert prev["geofence_ok"] is True and prev["detoured"] is True
+        assert len(prev["waypoints_enu"]) >= 2
+        assert prev["nofly_min_clearance_m"] >= 3.1
+
+        # Goal inside zone -> clean rejection + 409 on /api/route
+        code_in_p, body_in_p = _dispatch(handler_cls, _post_bytes("/api/route/preview", {"waypoints": [_ll(16.0, -2.0)]}))
+        assert code_in_p == 200
+        in_d = json.loads(body_in_p)
+        assert in_d["geofence_ok"] is False and "inside virtual no-fly zone" in in_d["geofence_reason"]
+        code_in_r, _ = _dispatch(handler_cls, _post_bytes("/api/route", {"waypoints": [_ll(16.0, -2.0)]}))
+        assert code_in_r == 409
+
+        # Wall spanning beyond geofence radius -> "no path exists" + 409
+        fake.geofence_radius_m = 40.0
+        wall = [_ll(12.0, -45.0), _ll(18.0, -45.0), _ll(18.0, 45.0), _ll(12.0, 45.0)]
+        _dispatch(handler_cls, _post_bytes("/api/nofly", {"zones": [{"id": "wall", "waypoints": wall}]}))
+        code_blk_p, body_blk_p = _dispatch(handler_cls, _post_bytes("/api/route/preview", {"waypoints": [_ll(30.0, 0.0)]}))
+        assert code_blk_p == 200
+        blk = json.loads(body_blk_p)
+        assert blk["geofence_ok"] is False and "no path exists" in blk["geofence_reason"]
+        code_blk_r, _ = _dispatch(handler_cls, _post_bytes("/api/route", {"waypoints": [_ll(30.0, 0.0)]}))
+        assert code_blk_r == 409
     finally:
         server.server_close()
