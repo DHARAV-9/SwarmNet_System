@@ -1,0 +1,108 @@
+{
+  "relocated_origin": {
+    "lat0_deg": 22.39731869192638,
+    "lon0_deg": 73.54780799522695,
+    "alt0_m": -18.683751425623917
+  },
+  "expected_target": {
+    "lat": 22.3973186,
+    "lon": 73.547808,
+    "alt": 40.0
+  },
+  "frame_roundtrip": {
+    "analytical_world_latlon_err_m": 0.0,
+    "live_navsat_vs_drone1_horiz_err_m": 0.006,
+    "drone1_gps": [
+      22.3973095,
+      73.5477885,
+      -16.175592347572845
+    ],
+    "drone1_enu": [
+      -2.003521104324341,
+      -1.013309987800479,
+      2.5078316552734377
+    ]
+  },
+  "geofence_reset_center_enu": [
+    0.0,
+    0.0
+  ],
+  "out_of_fence_rejection": {
+    "preview": {
+      "http_status": 200,
+      "reason": "waypoint 2: goal distance 165.00m exceeds geofence radius 150.00m"
+    },
+    "start": {
+      "http_status": 409,
+      "error": "waypoint 2: goal distance 165.00m exceeds geofence radius 150.00m"
+    }
+  },
+  "far_previous_home_rejection": {
+    "geodesic_dist_m": 6344306.13,
+    "preview_elapsed_ms": 1.6,
+    "preview_reason": "waypoint 1 at 6344.31 km @ 312.9 deg True from active home is outside the active +-250m Gazebo flat ground plane",
+    "can_relocate": true,
+    "goal_status_reason": "goal at 6344.31 km @ 312.9 deg True from active home is outside the active +-250m Gazebo flat ground plane"
+  },
+  "relocated_goal_flight": {
+    "target_enu": [
+      18.0,
+      0.0
+    ],
+    "min_sep_m": 1.7845,
+    "arrival_error": {
+      "centroid_error_m": 0.3163,
+      "per_drone_max_error_m": 0.274
+    }
+  },
+  "relocated_route_preview": {
+    "points": 24,
+    "total_distance_m": 57.347,
+    "eta_s": 41.7,
+    "min_corner_speed_mps": 1.165
+  },
+  "relocated_route_flight": {
+    "actual_flight_s": 64.21,
+    "corner_samples": 594,
+    "min_sep_overall_m": 1.838,
+    "min_sep_in_corners_m": 1.838,
+    "arrival_error": {
+      "centroid_error_m": 0.0714,
+      "per_drone_max_error_m": 0.2891
+    }
+  },
+  "gz_camera_retest": {
+    "configured_sources": [
+      {
+        "drone_id": 1,
+        "source": "gz",
+        "topic": "/drone_1/camera/gz/image_raw/compressed",
+        "available": true
+      }
+    ],
+    "frame_count": 7,
+    "measured_fps": 1.42,
+    "first_frame_latency_s": 3.356,
+    "resolutions": [
+      [
+        640,
+        480
+      ],
+      [
+        640,
+        480
+      ],
+      [
+        640,
+        480
+      ]
+    ],
+    "mean_pixel_std": 23.45,
+    "stream_timeouts": 0,
+    "reconnects": 0
+  },
+  "safety_violations": {
+    "min_sep_violations": 0,
+    "total_safety_violations": 0
+  }
+}

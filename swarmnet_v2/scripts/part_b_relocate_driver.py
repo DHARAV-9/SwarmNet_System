@@ -319,7 +319,15 @@ def run_post_relocate_checks(
         tick_fn=lambda: rclpy.spin_once(node, timeout_sec=0.05),
     )
     _http_json(f"{ui_url}/api/camera/stop", {"slot": 0})
-    assert cam_cap["frame_count"] >= 5, f"Too few Gz camera frames: {cam_cap}"
+    frame_times = cam_cap["http_frame_times"]
+    frame_count = len(frame_times)
+    measured_fps = (
+        (frame_count - 1) / max(1e-3, frame_times[-1] - frame_times[0])
+        if frame_count >= 2
+        else 0.0
+    )
+    ttff_s = cam_cap["time_to_first_frame_s"]
+    assert frame_count >= 5, f"Too few Gz camera frames: {cam_cap}"
     mean_std = sum(cam_cap["frame_stds"]) / len(cam_cap["frame_stds"]) if cam_cap["frame_stds"] else 0.0
     assert mean_std > 10.0, f"Gz camera frames appear blank/black (pixel_std={mean_std:.2f})"
 
@@ -367,12 +375,13 @@ def run_post_relocate_checks(
         },
         "gz_camera_retest": {
             "configured_sources": cam_cfg,
-            "frame_count": cam_cap["frame_count"],
-            "measured_fps": round(cam_cap["measured_fps"], 2),
-            "first_frame_latency_s": round(cam_cap["first_frame_latency_s"], 3),
+            "frame_count": frame_count,
+            "measured_fps": round(measured_fps, 2),
+            "first_frame_latency_s": round(ttff_s, 3) if ttff_s is not None else None,
             "resolutions": [list(r) for r in cam_cap["received_dims"][:3]],
             "mean_pixel_std": round(mean_std, 2),
-            "reconnects": cam_cap["reconnects"],
+            "stream_timeouts": cam_cap["stream_timeouts"],
+            "reconnects": cam_cap["stream_reconnects"],
         },
         "safety_violations": {
             "min_sep_violations": node.min_sep_violations,

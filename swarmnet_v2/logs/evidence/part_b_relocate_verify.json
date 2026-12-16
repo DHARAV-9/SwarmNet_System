@@ -1,0 +1,226 @@
+{
+  "initial_bringup": {
+    "world_geo_origin": {
+      "lat0_deg": 47.397970623668776,
+      "lon0_deg": 8.546163985392996,
+      "alt0_m": 47.41714924850032
+    },
+    "bringup_duration_s": 101.44
+  },
+  "pre_relocate": {
+    "initial_origin": {
+      "lat0_deg": 47.397970623668776,
+      "lon0_deg": 8.546163985392996,
+      "alt0_m": 47.41714924850032
+    },
+    "geodesic_to_target": {
+      "ok": true,
+      "home_lat": 47.397970623668776,
+      "home_lon": 8.546163985392996,
+      "lat": 22.3973186,
+      "lon": 73.547808,
+      "distance_m": 6344306.13,
+      "distance_km": 6344.306,
+      "bearing_deg": 91.9,
+      "readout": "6344.31 km @ 091.9 deg True",
+      "within_ground_plane": false,
+      "local_enu": null,
+      "flat_ground_note": "Gazebo uses a flat local ground plane (+-250m) centered at active home."
+    },
+    "far_fence_offer": {
+      "lat": 22.3973186,
+      "lon": 73.547808,
+      "alt": 47.41714924850032,
+      "distance_m": 6344306.13,
+      "distance_km": 6344.306,
+      "bearing_deg": 91.9,
+      "readout": "6344.31 km @ 091.9 deg True",
+      "relocate_allowed": true,
+      "relocate_blocked_reason": "",
+      "flat_ground_note": "Gazebo uses a flat local ground plane (+-250m) centered at active home."
+    },
+    "far_fence_error": "6344.31 km @ 091.9 deg True from active home is outside the active +-250m Gazebo flat ground plane \u2014 relocate simulation to move here",
+    "mid_mission_relocate_rejection": {
+      "http_status": 409,
+      "ok": false,
+      "error": "cannot relocate simulation while fleet mission is active (virtual leader MOVING)",
+      "relocate_allowed": false
+    }
+  },
+  "relocate_http_response": {
+    "ok": true,
+    "state": "pending",
+    "request_id": "reloc-1797403068859-2431ac",
+    "lat": 22.3973186,
+    "lon": 73.547808,
+    "alt": 40.0,
+    "distance_km": 6344.306,
+    "bearing_deg": 91.9,
+    "readout": "6344.31 km @ 091.9 deg True",
+    "estimated_restart_s": 110.0,
+    "flat_ground_note": "Gazebo uses a flat local ground plane (+-250m) centered at active home.",
+    "message": "Relocating simulation 6344.31 km @ 091.9 deg True cleanly (~110s clean restart). Gazebo uses a flat local ground plane (+-250m) centered at active home."
+  },
+  "relocation": {
+    "request_id": "reloc-1797403068859-2431ac",
+    "target": {
+      "lat": 22.3973186,
+      "lon": 73.547808,
+      "alt": 40.0
+    },
+    "distance_km": 6344.306,
+    "bearing_deg": 91.9,
+    "restart_duration_s": 107.67,
+    "world_geo_origin": {
+      "lat0_deg": 22.39731869192638,
+      "lon0_deg": 73.54780799522695,
+      "alt0_m": -18.683751425623917
+    }
+  },
+  "post_relocate": {
+    "relocated_origin": {
+      "lat0_deg": 22.39731869192638,
+      "lon0_deg": 73.54780799522695,
+      "alt0_m": -18.683751425623917
+    },
+    "expected_target": {
+      "lat": 22.3973186,
+      "lon": 73.547808,
+      "alt": 40.0
+    },
+    "frame_roundtrip": {
+      "analytical_world_latlon_err_m": 0.0,
+      "live_navsat_vs_drone1_horiz_err_m": 0.006,
+      "drone1_gps": [
+        22.3973095,
+        73.5477885,
+        -16.175592347572845
+      ],
+      "drone1_enu": [
+        -2.003521104324341,
+        -1.013309987800479,
+        2.5078316552734377
+      ]
+    },
+    "geofence_reset_center_enu": [
+      0.0,
+      0.0
+    ],
+    "out_of_fence_rejection": {
+      "preview": {
+        "http_status": 200,
+        "reason": "waypoint 2: goal distance 165.00m exceeds geofence radius 150.00m"
+      },
+      "start": {
+        "http_status": 409,
+        "error": "waypoint 2: goal distance 165.00m exceeds geofence radius 150.00m"
+      }
+    },
+    "far_previous_home_rejection": {
+      "geodesic_dist_m": 6344306.13,
+      "preview_elapsed_ms": 1.6,
+      "preview_reason": "waypoint 1 at 6344.31 km @ 312.9 deg True from active home is outside the active +-250m Gazebo flat ground plane",
+      "can_relocate": true,
+      "goal_status_reason": "goal at 6344.31 km @ 312.9 deg True from active home is outside the active +-250m Gazebo flat ground plane"
+    },
+    "relocated_goal_flight": {
+      "target_enu": [
+        18.0,
+        0.0
+      ],
+      "min_sep_m": 1.7845,
+      "arrival_error": {
+        "centroid_error_m": 0.3163,
+        "per_drone_max_error_m": 0.274
+      }
+    },
+    "relocated_route_preview": {
+      "points": 24,
+      "total_distance_m": 57.347,
+      "eta_s": 41.7,
+      "min_corner_speed_mps": 1.165
+    },
+    "relocated_route_flight": {
+      "actual_flight_s": 64.21,
+      "corner_samples": 594,
+      "min_sep_overall_m": 1.838,
+      "min_sep_in_corners_m": 1.838,
+      "arrival_error": {
+        "centroid_error_m": 0.0714,
+        "per_drone_max_error_m": 0.2891
+      }
+    },
+    "gz_camera_retest": {
+      "configured_sources": [
+        {
+          "drone_id": 1,
+          "source": "gz",
+          "topic": "/drone_1/camera/gz/image_raw/compressed",
+          "available": true
+        }
+      ],
+      "frame_count": 7,
+      "measured_fps": 1.42,
+      "first_frame_latency_s": 3.356,
+      "resolutions": [
+        [
+          640,
+          480
+        ],
+        [
+          640,
+          480
+        ],
+        [
+          640,
+          480
+        ]
+      ],
+      "mean_pixel_std": 23.45,
+      "stream_timeouts": 0,
+      "reconnects": 0
+    },
+    "safety_violations": {
+      "min_sep_violations": 0,
+      "total_safety_violations": 0
+    }
+  },
+  "host_ui_relocate_state": {
+    "manager_online": true,
+    "heartbeat_age_s": 1.05,
+    "estimated_restart_s": 107.67,
+    "state": "completed",
+    "phase": "ready",
+    "request_id": "reloc-1797403068859-2431ac",
+    "target_lat": 22.3973186,
+    "target_lon": 73.547808,
+    "target_alt": 40.0,
+    "distance_km": 6344.306,
+    "bearing_deg": 91.9,
+    "restart_duration_s": 107.67,
+    "error": null,
+    "updated_wall_s": 1797403176.5349061,
+    "flat_ground_note": "Gazebo uses a flat local ground plane (+-250m) centered at active home."
+  },
+  "metrics_summary": {
+    "n_drones": 5,
+    "duration_wall_s": 96.00042676925659,
+    "duration_sim_s": 62.804,
+    "stale_samples": 3,
+    "mean_gz_rtf": 0.6914718766335827,
+    "real_time_factor": 0.654205425054553,
+    "min_separation_m": 1.8883004922497444,
+    "truth_error": {
+      "count": 4805,
+      "rms_m": 1.5695417208080245,
+      "p95_m": 1.8652223102923746,
+      "max_m": 1.9662192402565133
+    },
+    "est_error": {
+      "count": 4802,
+      "rms_m": 1.4684978052796913,
+      "p95_m": 1.72789643011245,
+      "max_m": 1.8923567005552449
+    }
+  }
+}
