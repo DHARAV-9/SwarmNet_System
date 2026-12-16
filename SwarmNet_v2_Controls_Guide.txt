@@ -1,0 +1,191 @@
+================================================================================
+SwarmNet v2.0 — Map UI Controls, Legend & Troubleshooting
+Map URL: http://127.0.0.1:8080/   |   Source verified against swarmnet_master/map_ui_node.py
+================================================================================
+
+QUICK ANSWER ON PURPLE DOTS (NF1...NF21): Those purple circle dots and dashed pink/purple polygon are a DRAFT (unsaved) Virtual No-Fly Polygon created while 'Draw Polygon' mode is active. Because Active Zones still shows 0, the drones ignore it until you click 'Finish Zone' (without crossing edges or covering drones within 1.0 m). While Draw Polygon stays highlighted, every map click adds another NF dot instead of flying; click 'Clear' and 'Click-to-Go' to reset.
+
+1. What Are the Purple Dots (NF1...NF21) in Your Screenshot?
+------------------------------------------------------------
+* Plain explanation:
+  Purple circles labeled NF1, NF2, ... NF21 (#a855f7) with a dashed pink fill
+  represent an unsaved DRAFT Virtual No-Fly Polygon created under No-Fly Zones
+  (Virtual Only) -> 'Draw Polygon'.
+
+* Why Active Zones stays 0:
+  Draft NF vertices exist only in the browser until you press 'Finish Zone'.
+  While Draw Polygon remains highlighted, clicking the map keeps adding NF22,
+  NF23... instead of commanding the drones.
+
+* Why Finish Zone can fail:
+  1) Any drone or target slot is inside the zone + 1.0 m safety margin (NF8 /
+  the purple polygon overlaps the drones in the screenshot); 2) Edges self-
+  intersect cleanly (e.g. NF1..NF7 crossing in the middle) or area < 0.05 m^2
+  or < 3 / > 32 vertices; 3) Any vertex lies outside Gazebo's +-250 m flat
+  ground plane; 4) A mission is MOVING (press Cancel first).
+
+* After Finish Zone succeeds:
+  Purple markers disappear -> replaced by a SOLID RED polygon (no-fly core)
+  and AMBER DASHED perimeter (inflated by formation radius + 1.0 m margin,
+  e.g. 2.70 m in Circle or 3.24 m in Grid). Click-to-Go automatically re-
+  activates.
+
+* Virtual-only safety rule:
+  Virtual no-fly zones only (no physical Gazebo obstacles). They guide
+  software route planning, detours, and goal rejection.
+
+
+2. Visual Map Legend (Dots, Rings, Boxes & Lines)
+-------------------------------------------------
+* Green dot (D1..D5):
+  Healthy drone flying in OFFBOARD mode (label displays altitude z and
+  tracking err in m).
+
+* Amber dot:
+  Healthy drone connected, not yet in OFFBOARD mode.
+
+* Red dot:
+  LOST drone (telemetry stale >= 2.5 s or alive=false; survivors rebalance
+  slots).
+
+* Cyan dot + white ring (LEAD D<id>):
+  Currently selected Lead Drone in Lead-Drone or Teleop mode.
+
+* Small teal dot:
+  Current formation center position.
+
+* Light gray dot:
+  Active Home Origin (0, 0) in Gazebo / PX4 ENU coordinates.
+
+* Blue dashed circle:
+  Active cylindrical Geofence boundary (default 150.0 m radius).
+
+* Gray dashed outer square:
+  Gazebo +-250 m flat ground-plane physical limit around Active Home.
+
+* Purple dots (NF1..NF21) + pink dashed shape:
+  Unsaved DRAFT virtual no-fly polygon (Draw Polygon mode). Ignored until
+  Finish Zone.
+
+* Solid red polygon + amber dashed border:
+  ACTIVE virtual no-fly polygon + inflated boundary used by visibility-graph
+  detours.
+
+* Cyan dots (W1, W2...) + cyan dashed path:
+  Route Mode preview before pressing Start Route (turns RED if rejected).
+
+* Orange/gold dots (R1..R5) + yellow line:
+  Submitted Route Waypoints (R1..R5). Note: orange R dots remain shown after
+  ARRIVED until a new goal/route clears them.
+
+
+3. Every UI Control & How to Use It
+-----------------------------------
+* Top Header Bar:
+  Shows Mission State badge (IDLE, MOVING, ARRIVED, REJECTED_GEOFENCE,
+  RELOCATING), Formation Preset badge, and live cursor distance/bearing +
+  local ENU (east, north) readout from Active Home.
+
+* Mission Control Card:
+  Cancel: halts active route/goal and hovers. Clear Lead: exits Lead-Drone
+  mode back to Waypoint mode. Center: pans/zooms map onto fleet center.
+  Cameras: opens Camera Dock. Readouts: Center ENU, Remaining (m + ETA),
+  Travel Speed, Max Track Err, Min Separation (< 1.2 m warns), Cumulative
+  Violations.
+
+* Lead Drone Teleop (WASD / Arrows):
+  1) Select a Lead Drone first by clicking any drone dot on the map OR
+  clicking 'Set Lead & Cam' under Live Vehicles. 2) Hold W/A/S/D, Arrow keys,
+  or on-screen N/W/S/E buttons to steer at 1.2 m/s (0.4 m/s^2 accel). 3)
+  Release keys or press Space / X / Stop -> 0.5 s deadman halts lead cleanly.
+  Disabled while typing in inputs/selects.
+
+* Map Base Layer:
+  Switch OSM Streets, Satellite (Esri, default), Satellite CH (swisstopo), or
+  Offline Grid (/tiles/offline/{z}/{x}/{y}.png). Automatically falls back to
+  Offline Grid if tile fetches fail. Esri & swisstopo: verify provider terms
+  before public use.
+
+* Waypoint Route (v <= sqrt(a_lat * R)):
+  1) Ensure Lead Drone is cleared ('Clear Lead'). 2) Click 'Route Mode'. 3)
+  Click points inside blue geofence to preview cyan markers (W1..), total
+  distance, corner-limited ETA, and min corner speed. 4) Click 'Start Route'
+  to fly (auto-detours around active solid-red virtual no-fly polygons).
+  'Undo'/'Clear' edits draft points.
+
+* Formation Preset (Hungarian Kept):
+  Grid, V-Shape, Circle, Line (2.0 m spacing). Reassigns drones cleanly using
+  optimal Hungarian linear_sum_assignment.
+
+* Geofence (Runtime, Ground +-250 m):
+  Edit Center Lat, Center Lon, Radius (m) -> click 'Apply', OR toggle 'Drag
+  Center' to drag the cyan center handle on the map, OR click 'Origin' to
+  recenter on (0, 0). Coordinates outside +-250 m trigger a geodesic 'Relocate
+  Simulation Here' offer.
+
+* No-Fly Zones (Virtual Only):
+  1) Ensure fleet is IDLE/ARRIVED. 2) Click 'Draw Polygon'. 3) Click 3..32
+  simple loop vertices avoiding drones (+1.0 m margin). 4) Click 'Finish Zone'
+  (turns red/amber). Use 'Undo Vtx' to step back, 'Del' on a listed zone to
+  remove it, or 'Clear' to clear draft + active zones.
+
+* Sim Home & Relocate:
+  Displays Active Home lat/lon/alt. Because Gazebo ground is flat +-250 m
+  around Active Home, flying elsewhere on Earth requires entering New Home
+  Lat/Lon/Alt (or 'Use Fence Lat/Lon') and pressing 'Relocate Simulation Here'
+  while idle (~110 s clean PX4+Gazebo restart via sim_manager.py).
+
+* Camera Dock & Live Vehicles:
+  Click a drone marker or 'Set Lead & Cam' to pick Lead Drone AND start Slot 1
+  (S1) MJPEG video. Toggle '+ Slot 2' for up to 2 simultaneous streams (max
+  640x480 @ <= 10 fps). Select Drone 1..N and Source (Gazebo gz / Phone
+  phone), then Start / Stop / Stop All. Encodes only while browser connects.
+
+
+4. What Is NOT Working / Blocked / Limited (Verified from Code)
+---------------------------------------------------------------
+* Phone (phone) camera says UNSET:
+  When launched with sim_manager.py, no phone URL is set unless
+  SWARM_PHONE_CAMERA_URL is exported before startup (automated CI checks use
+  --phone-fixture in step4_map_ui_live.py).
+
+* Gazebo (gz) camera works ONLY on Drone 1:
+  Drones 2..5 report UNSET for gz because headless software rendering
+  (llvmpipe) limits Gazebo to 1 camera drone (640x480 @ 5 Hz, shadows off;
+  ~0.65-0.8 RTF).
+
+* swisstopo base map is blank white outside Switzerland:
+  swisstopo SWISSIMAGE only covers Switzerland. In India (22.3 N, 73.2 E) or
+  globally, select 'Satellite (Esri)', 'OSM', or 'Offline Grid'.
+
+* Draw Polygon traps map clicks until Finish / Clear:
+  Map clicks keep adding purple NF dots until 'Finish Zone' succeeds or you
+  manually switch to 'Click-to-Go', 'Route Mode', or 'Clear'.
+
+* Self-intersecting or drone-overlapping NF drafts fail:
+  Crossed edges (like NF1..NF7) break outward bevels, and covering any
+  drone/slot within 1.0 m margin causes Finish Zone rejection while keeping
+  Active Zones = 0.
+
+* Start Route blocked while Lead Drone is active:
+  Lead-Drone teleop and Virtual-Leader waypoint routes cannot both own drones
+  at once. Click 'Clear Lead' first.
+
+* Geofence Apply / Finish Zone / Relocate blocked while MOVING:
+  Runtime boundary edits and global home relocation are locked during active
+  flight (HTTP 409). Press 'Cancel' first.
+
+* Relocate button shows 'sim_manager offline' if not launched via sim_manager.py:
+  Web relocation requires the host sim_manager.py daemon (running during our
+  live launch); setup-only step4_map_ui_live.py disables web relocation.
+
+* Orange R1..R5 route dots linger after ARRIVED:
+  Minor UI quirk in map_ui_node.py (line 3064): route_waypoints_latlon renders
+  orange markers even after arrival until a new goal/route replaces them.
+
+* Unimplemented / Unverified UI features:
+  Not implemented on this branch: resizable / S-M-L / fullscreen camera panel,
+  mouse pointer-lock yaw (Q/E), Teleop 'Resume to target', DroneState
+  roll/pitch/yaw, and 2D target overlay on camera video. Live Chrome Wi-Fi-off
+  toggle and 50m/100m endurance runs remain unverified.
+
