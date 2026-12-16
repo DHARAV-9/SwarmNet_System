@@ -1764,7 +1764,7 @@ class MapUINode:
         from geometry_msgs.msg import Twist
         from mavros_msgs.msg import State as MavrosState
         from rcl_interfaces.msg import Parameter, ParameterType, ParameterValue
-        from rcl_interfaces.srv import SetParameters
+        from rcl_interfaces.srv import SetParametersAtomically
         import rclpy
         from rclpy.clock import Clock, ClockType
         from rclpy.node import Node
@@ -1780,7 +1780,7 @@ class MapUINode:
         self._Parameter = Parameter
         self._ParameterType = ParameterType
         self._ParameterValue = ParameterValue
-        self._SetParameters = SetParameters
+        self._SetParametersAtomically = SetParametersAtomically
         self._NavSatFix = NavSatFix
         self._Trigger = Trigger
 
@@ -1825,7 +1825,7 @@ class MapUINode:
         self.camera_streams_pub = self.node.create_publisher(String, CAMERA_STREAMS_TOPIC, latched)
         self.camera_streams_pub.publish(String(data=format_camera_streams_payload([])))
         self.cancel_client = self.node.create_client(Trigger, "/swarm/cancel")
-        self.param_client = self.node.create_client(SetParameters, "/master/set_parameters")
+        self.param_client = self.node.create_client(SetParametersAtomically, "/master/set_parameters_atomically")
         self.node.create_timer(0.05, self._drain_commands, clock=Clock(clock_type=ClockType.STEADY_TIME))
 
         self.server = make_map_http_server(self.bind_host, self.port, self)
@@ -1992,7 +1992,7 @@ class MapUINode:
                 fut.add_done_callback(_on_cancel)
             elif kind == "params":
                 if not self.param_client.service_is_ready():
-                    holder["error"] = "/master/set_parameters unavailable"
+                    holder["error"] = "/master/set_parameters_atomically unavailable"
                     done.set()
                     continue
                 plist = []
@@ -2011,17 +2011,16 @@ class MapUINode:
                     else:
                         p.value = self._ParameterValue(type=self._ParameterType.PARAMETER_STRING, string_value=str(v))
                     plist.append(p)
-                fut = self.param_client.call_async(self._SetParameters.Request(parameters=plist))
+                fut = self.param_client.call_async(self._SetParametersAtomically.Request(parameters=plist))
 
                 def _on_params(f, d=done, h=holder) -> None:
                     exc = f.exception()
                     if exc is not None:
                         h["error"] = str(exc)
                     else:
-                        resp = f.result()
-                        bad = [r.reason for r in resp.results if not r.successful]
-                        if bad:
-                            h["error"] = "; ".join(bad)
+                        res = f.result().result
+                        if not res.successful:
+                            h["error"] = res.reason
                         else:
                             h["result"] = {"ok": True}
                     d.set()
