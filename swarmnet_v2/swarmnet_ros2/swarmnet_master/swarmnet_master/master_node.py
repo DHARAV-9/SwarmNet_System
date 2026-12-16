@@ -38,12 +38,20 @@ from swarmnet_master.geo import WorldGeoReference
 from swarmnet_master.health_monitor import HealthMonitor, HealthSnapshot
 from swarmnet_master.lead_drone import (
     DroneCommandPose,
+    LEAD_STATE_GOAL,
     LEAD_STATE_STALE,
+    LEAD_STATE_TELEOP,
     LeadDroneConfig,
     LeadDroneController,
     LeadTickOutput,
 )
-from swarmnet_master.mission_guard import GeofenceConfig, check_geofence
+from swarmnet_master.mission_guard import (
+    WORLD_GROUND_HALF_EXTENT_M,
+    GeofenceConfig,
+    check_geofence,
+    check_geofence_change,
+    world_ground_warning_for_circle,
+)
 from swarmnet_master.routing import validate_fleet_size
 from swarmnet_master.safety import SafetyMonitor, SafetyTickReport
 from swarmnet_master.virtual_leader import LeaderStep, VirtualLeader, VirtualLeaderConfig
@@ -74,6 +82,8 @@ class MasterNode(Node):
         self.declare_parameter("geofence_radius_m", 150.0)
         self.declare_parameter("geofence_min_altitude_m", 1.0)
         self.declare_parameter("geofence_max_altitude_m", 30.0)
+        self.declare_parameter("geofence_center_lat", float("nan"))
+        self.declare_parameter("geofence_center_lon", float("nan"))
         self.declare_parameter("mission_stale_timeout_s", 1.5)
         self.declare_parameter("geo_ref_drone_id", 1)
         self.declare_parameter("geo_ref_origin_world_enu", [0.0, 0.0, 0.0])
@@ -117,6 +127,16 @@ class MasterNode(Node):
             min_altitude_m=float(self.get_parameter("geofence_min_altitude_m").value),
             max_altitude_m=float(self.get_parameter("geofence_max_altitude_m").value),
         )
+        init_fence_lat = float(self.get_parameter("geofence_center_lat").value)
+        init_fence_lon = float(self.get_parameter("geofence_center_lon").value)
+        self._pending_geofence_latlon: tuple[float, float] | None = (
+            (init_fence_lat, init_fence_lon)
+            if isfinite(init_fence_lat) and isfinite(init_fence_lon)
+            else None
+        )
+        self._geofence_world_warning: str | None = world_ground_warning_for_circle(
+            self.geofence.center_x_m, self.geofence.center_y_m, self.geofence.radius_m
+        )
         self.mission_stale_timeout_s = float(self.get_parameter("mission_stale_timeout_s").value)
         self.lead_drone = LeadDroneController(
             LeadDroneConfig(
@@ -125,6 +145,8 @@ class MasterNode(Node):
                 goal_tolerance_m=float(self.get_parameter("goal_tolerance_m").value),
                 deadman_timeout_s=float(self.get_parameter("lead_deadman_timeout_s").value),
                 geofence_radius_m=self.geofence.radius_m,
+                geofence_center_x_m=self.geofence.center_x_m,
+                geofence_center_y_m=self.geofence.center_y_m,
                 filter_alpha_pos=float(self.get_parameter("lead_filter_alpha_pos").value),
                 filter_alpha_vel=float(self.get_parameter("lead_filter_alpha_vel").value),
                 cmd_leash_m=float(self.get_parameter("lead_cmd_leash_m").value),
@@ -224,8 +246,32 @@ class MasterNode(Node):
             f"GEO_ORIGIN_READY lat0={self.geo_ref.lat0_deg:.8f} lon0={self.geo_ref.lon0_deg:.8f} "
             f"alt0={self.geo_ref.alt0_m:.3f}"
         )
-        if self._last_leader_step is not None:
-            self._publish_mission_status(self._last_leader_step, time.time())
+        if self._pending_geofence_latlon is not None:
+            plat, plon = self._pending_geofence_latlon
+            self._pending_geofence_latlon = None
+            cx, cy, _ = self.geo_ref.latlon_to_world_enu(plat, plon, None)
+            cand = GeofenceConfig(
+                radius_m=self.geofence.radius_m,
+                min_altitude_m=self.geofence.min_altitude_m,
+                max_altitude_m=self.geofence.max_altitude_m,
+                center_x_m=cx,
+                center_y_m=cy,
+            )
+            snap = self._last_health_snapshot or self.health_monitor.evaluate(time.monotonic(), time.time())
+            ok, reason, warn = check_geofence_change(
+                cand,
+                {did: (p[0], p[1]) for did, p in snap.healthy_positions.items()},
+                self._current_slot_targets_xy(),
+                mission_active=False,
+            )
+            if ok:
+                self.geofence = cand
+                self._geofence_world_warning = warn
+                self.lead_drone.update_geofence(center_x_m=cx, center_y_m=cy, radius_m=cand.radius_m)
+            else:
+                self.get_logger().warning(f"Ignoring startup geofence_center_lat/lon: {reason}")
+        if self._last_leader_step is not None or self._last_lead_tick is not None:
+            self._emit_status_now()
 
     def _on_geo_goal(self, msg: NavSatFix) -> None:
         if self.geo_ref is None:
@@ -324,6 +370,83 @@ class MasterNode(Node):
         rebalance_on_loss = bool(self.get_parameter("rebalance_on_loss").value)
         return preset, grid_width, spacing_m, altitude_m, use_hungarian, rebalance_on_loss
 
+    def _current_mission_active(self) -> tuple[bool, str]:
+        if self.lead_drone.lead_drone_id is not None:
+            if self.lead_drone.state in (LEAD_STATE_GOAL, LEAD_STATE_TELEOP) or self.lead_drone.goal_xy is not None:
+                return True, f"lead drone {self.lead_drone.lead_drone_id} {self.lead_drone.state}"
+            return False, ""
+        if self.virtual_leader.active:
+            return True, f"virtual leader {self.virtual_leader.state}"
+        return False, ""
+
+    def _current_slot_targets_xy(self) -> dict[int, tuple[float, float]]:
+        if self._targets:
+            return {t.drone_id: (float(t.x), float(t.y)) for t in self._targets}
+        preset, grid_width, spacing_m, altitude_m, _use_h, _reb = self._config()
+        cx, cy = (
+            (self.lead_drone.filtered_pos[0], self.lead_drone.filtered_pos[1])
+            if self.lead_drone.lead_drone_id is not None
+            else (self.virtual_leader.center_x, self.virtual_leader.center_y)
+        )
+        slots = preset_slots(
+            preset,
+            self.n_drones,
+            spacing_m=spacing_m,
+            altitude_m=altitude_m,
+            grid_width=grid_width,
+            center_x=cx,
+            center_y=cy,
+        )
+        return {idx + 1: (float(s.x), float(s.y)) for idx, s in enumerate(slots)}
+
+    def _validate_candidate_geofence(
+        self,
+        *,
+        values: dict[str, object],
+        lat_changed: bool,
+        lon_changed: bool,
+    ) -> tuple[GeofenceConfig, str | None]:
+        cand_r = float(values["geofence_radius_m"])
+        if lat_changed or lon_changed:
+            clat = float(values["geofence_center_lat"])
+            clon = float(values["geofence_center_lon"])
+            if not isfinite(clat) and not isfinite(clon):
+                cand_cx, cand_cy = 0.0, 0.0
+            elif not (isfinite(clat) and isfinite(clon)):
+                raise ValueError(
+                    "Both geofence_center_lat and geofence_center_lon must be finite (or both NaN to reset origin)"
+                )
+            else:
+                if not (-90.0 <= clat <= 90.0 and -180.0 <= clon <= 180.0):
+                    raise ValueError(f"geofence center lat/lon out of bounds: ({clat!r}, {clon!r})")
+                if self.geo_ref is None:
+                    raise ValueError("Cannot set geofence center lat/lon before PX4 HomePosition is received")
+                cand_cx, cand_cy, _ = self.geo_ref.latlon_to_world_enu(clat, clon, None)
+        else:
+            cand_cx = self.geofence.center_x_m
+            cand_cy = self.geofence.center_y_m
+
+        cand_fence = GeofenceConfig(
+            radius_m=cand_r,
+            min_altitude_m=self.geofence.min_altitude_m,
+            max_altitude_m=self.geofence.max_altitude_m,
+            center_x_m=cand_cx,
+            center_y_m=cand_cy,
+        )
+        snap = self._last_health_snapshot or self.health_monitor.evaluate(time.monotonic(), time.time())
+        drone_pos_xy = {did: (float(p[0]), float(p[1])) for did, p in snap.healthy_positions.items()}
+        mission_active, mission_reason = self._current_mission_active()
+        ok, reason, warn = check_geofence_change(
+            cand_fence,
+            drone_pos_xy,
+            self._current_slot_targets_xy(),
+            mission_active=mission_active,
+            mission_reason=mission_reason,
+        )
+        if not ok:
+            raise ValueError(reason)
+        return cand_fence, warn
+
     def _on_parameters_set(self, params) -> SetParametersResult:
         values = {
             "formation_preset": str(self.get_parameter("formation_preset").value),
@@ -334,21 +457,36 @@ class MasterNode(Node):
             "rebalance_on_loss": bool(self.get_parameter("rebalance_on_loss").value),
             "min_separation_m": float(self.get_parameter("min_separation_m").value),
             "max_speed_mps": float(self.get_parameter("max_speed_mps").value),
+            "geofence_radius_m": float(self.get_parameter("geofence_radius_m").value),
+            "geofence_center_lat": float(self.get_parameter("geofence_center_lat").value),
+            "geofence_center_lon": float(self.get_parameter("geofence_center_lon").value),
             "mission_goal_x": float(self.get_parameter("mission_goal_x").value),
             "mission_goal_y": float(self.get_parameter("mission_goal_y").value),
             "mission_goal_seq": int(self.get_parameter("mission_goal_seq").value),
             "lead_drone_id": int(self.get_parameter("lead_drone_id").value),
         }
         formation_keys = {"formation_preset", "grid_width", "spacing_m", "altitude_m", "use_hungarian", "rebalance_on_loss"}
+        geofence_keys = {"geofence_radius_m", "geofence_center_lat", "geofence_center_lon"}
         formation_changed = False
+        geofence_changed = False
+        lat_changed = False
+        lon_changed = False
         lead_param_seen = False
         for p in params:
             if p.name in values:
                 values[p.name] = p.value
             if p.name in formation_keys:
                 formation_changed = True
+            if p.name in geofence_keys:
+                geofence_changed = True
+            if p.name == "geofence_center_lat":
+                lat_changed = True
+            if p.name == "geofence_center_lon":
+                lon_changed = True
             if p.name == "lead_drone_id":
                 lead_param_seen = True
+        cand_fence: GeofenceConfig | None = None
+        cand_fence_warn: str | None = None
         try:
             normalize_preset(str(values["formation_preset"]))
             gw = int(values["grid_width"])
@@ -371,13 +509,35 @@ class MasterNode(Node):
                 )
                 if stale_reason is not None or new_lead_id not in snap.healthy_positions:
                     raise ValueError(f"Cannot select lead drone {new_lead_id}: {stale_reason or 'no healthy pose'}")
+            if geofence_changed:
+                cand_fence, cand_fence_warn = self._validate_candidate_geofence(
+                    values=values, lat_changed=lat_changed, lon_changed=lon_changed
+                )
             self.safety_monitor.update_limits(
                 min_separation_m=float(values["min_separation_m"]),
                 max_speed_mps=float(values["max_speed_mps"]),
             )
         except (TypeError, ValueError) as exc:
+            if geofence_changed:
+                self.get_logger().warning(f"GEOFENCE_UPDATE_REJECTED: {exc}")
             return SetParametersResult(successful=False, reason=str(exc))
 
+        if cand_fence is not None:
+            self.geofence = cand_fence
+            self._geofence_world_warning = cand_fence_warn
+            self._pending_geofence_latlon = None
+            self.lead_drone.update_geofence(
+                center_x_m=cand_fence.center_x_m,
+                center_y_m=cand_fence.center_y_m,
+                radius_m=cand_fence.radius_m,
+            )
+            self.get_logger().info(
+                f"GEOFENCE_UPDATED center=({cand_fence.center_x_m:.2f}, {cand_fence.center_y_m:.2f})m "
+                f"radius={cand_fence.radius_m:.2f}m"
+            )
+            if cand_fence_warn:
+                self.get_logger().warning(f"GEOFENCE_WORLD_WARNING: {cand_fence_warn}")
+            self._emit_status_now()
         if lead_param_seen:
             self._apply_lead_selection(new_lead_id, float(values["altitude_m"]))
         if gseq != self._last_goal_seq:
@@ -764,7 +924,9 @@ class MasterNode(Node):
 
         center_latlon = None
         goal_latlon = None
+        geofence_center_latlon = None
         world_origin_dict = None
+        world_ground_bounds_latlon = None
         drone_latlons: dict[str, list[float]] = {}
         if self.geo_ref is not None:
             world_origin_dict = {
@@ -774,6 +936,17 @@ class MasterNode(Node):
             }
             clat, clon, _ = self.geo_ref.world_enu_to_latlon(center_xy[0], center_xy[1], 0.0)
             center_latlon = [clat, clon]
+            fclat, fclon, _ = self.geo_ref.world_enu_to_latlon(
+                self.geofence.center_x_m, self.geofence.center_y_m, 0.0
+            )
+            geofence_center_latlon = [fclat, fclon]
+            sw_lat, sw_lon, _ = self.geo_ref.world_enu_to_latlon(
+                -WORLD_GROUND_HALF_EXTENT_M, -WORLD_GROUND_HALF_EXTENT_M, 0.0
+            )
+            ne_lat, ne_lon, _ = self.geo_ref.world_enu_to_latlon(
+                WORLD_GROUND_HALF_EXTENT_M, WORLD_GROUND_HALF_EXTENT_M, 0.0
+            )
+            world_ground_bounds_latlon = [[sw_lat, sw_lon], [ne_lat, ne_lon]]
             if goal_xy is not None:
                 glat, glon, _ = self.geo_ref.world_enu_to_latlon(goal_xy[0], goal_xy[1], 0.0)
                 goal_latlon = [glat, glon]
@@ -797,8 +970,13 @@ class MasterNode(Node):
             "center_latlon": center_latlon,
             "goal_latlon": goal_latlon,
             "world_geo_origin": world_origin_dict,
+            "world_ground_half_extent_m": WORLD_GROUND_HALF_EXTENT_M,
+            "world_ground_bounds_latlon": world_ground_bounds_latlon,
             "drone_latlons": drone_latlons,
             "geofence_radius_m": self.geofence.radius_m,
+            "geofence_center_enu": [round(self.geofence.center_x_m, 4), round(self.geofence.center_y_m, 4)],
+            "geofence_center_latlon": geofence_center_latlon,
+            "geofence_world_warning": self._geofence_world_warning,
             "stale_timeout_s": self.mission_stale_timeout_s,
             "speed_mps": round(speed_mps, 4),
             "dist_remaining_m": round(dist_rem, 4),

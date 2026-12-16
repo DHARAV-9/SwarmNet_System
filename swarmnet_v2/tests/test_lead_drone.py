@@ -361,3 +361,34 @@ def test_health_monitor_drone_stale_reason() -> None:
     assert reason is not None
     assert "1" in reason
     assert mon.drone_stale_reason(2, now_mono=10.5, stale_timeout_s=1.5) is None
+
+
+def test_lead_drone_clamps_around_dynamic_geofence_center() -> None:
+    """Teleop and click-to-go must clamp around moved geofence (center_x_m, center_y_m)."""
+    ctrl = LeadDroneController(
+        LeadDroneConfig(max_speed_mps=1.5, max_accel_mps2=0.75, deadman_timeout_s=0.5, geofence_radius_m=50.0)
+    )
+    ctrl.select_lead(2, measured_pos=(15.0, -10.0, 2.5), altitude_m=2.5)
+    ctrl.update_geofence(center_x_m=15.0, center_y_m=-10.0, radius_m=10.0)
+    positions = {1: (13.0, -10.0, 2.5), 2: (15.0, -10.0, 2.5), 3: (17.0, -10.0, 2.5)}
+    zeros = {did: (0.0, 0.0, 0.0) for did in positions}
+
+    # Radius 10.0 m minus 2.0 m follower radius = 8.0 m around (15.0, -10.0)
+    t = 1.0
+    for _ in range(100):
+        t += 0.1
+        ctrl.set_teleop(1.5, 0.0, now_mono=t)
+        out = ctrl.step(
+            dt_s=0.1,
+            now_mono=t,
+            preset="line",
+            spacing_m=2.0,
+            altitude_m=2.5,
+            active_ids=(1, 2, 3),
+            live_positions=positions,
+            live_velocities=zeros,
+        )
+        positions[2] = (out.commanded_xy[0], out.commanded_xy[1], 2.5)
+        positions[1] = (out.commanded_xy[0] - 2.0, out.commanded_xy[1], 2.5)
+        positions[3] = (out.commanded_xy[0] + 2.0, out.commanded_xy[1], 2.5)
+    assert hypot(out.commanded_xy[0] - 15.0, out.commanded_xy[1] + 10.0) <= 8.0 + 1e-6

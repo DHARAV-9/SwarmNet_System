@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from math import hypot, isfinite, sqrt
 
 from swarmnet_master.assignment import assign_hungarian
@@ -29,6 +29,8 @@ class LeadDroneConfig:
     goal_tolerance_m: float = 0.30
     deadman_timeout_s: float = 0.50
     geofence_radius_m: float = 150.0
+    geofence_center_x_m: float = 0.0
+    geofence_center_y_m: float = 0.0
     filter_alpha_pos: float = 0.70
     filter_alpha_vel: float = 0.65
     ff_deadband_mps: float = 0.03
@@ -51,6 +53,8 @@ class LeadDroneConfig:
             raise ValueError("deadman_timeout_s must be finite and positive")
         if not isfinite(self.geofence_radius_m) or self.geofence_radius_m <= 0.0:
             raise ValueError("geofence_radius_m must be finite and positive")
+        if not (isfinite(self.geofence_center_x_m) and isfinite(self.geofence_center_y_m)):
+            raise ValueError("geofence_center_x_m and geofence_center_y_m must be finite")
         if not (0.0 < self.filter_alpha_pos <= 1.0 and 0.0 < self.filter_alpha_vel <= 1.0):
             raise ValueError("filter alphas must be in (0, 1]")
         if self.cmd_leash_m is not None and (not isfinite(self.cmd_leash_m) or self.cmd_leash_m <= 0.0):
@@ -128,6 +132,15 @@ class LeadDroneController:
         self._assignment_sig: tuple | None = None
         self._lifted_followers: dict[int, tuple[float, float, float]] = {}
         self._role_epoch: int = 0
+
+    def update_geofence(self, *, center_x_m: float, center_y_m: float, radius_m: float) -> None:
+        """Update the runtime cylindrical geofence used for lead teleop and click-to-go clamping."""
+        self.config = replace(
+            self.config,
+            geofence_center_x_m=float(center_x_m),
+            geofence_center_y_m=float(center_y_m),
+            geofence_radius_m=float(radius_m),
+        )
 
     def clear_lead(self) -> None:
         """Disable lead-drone mode cleanly."""
@@ -360,17 +373,22 @@ class LeadDroneController:
                 next_x = self.filtered_pos[0] + lx * leash_scale
                 next_y = self.filtered_pos[1] + ly * leash_scale
         safe_fence_r = max(1.0, cfg.geofence_radius_m - max_follower_radius_m)
-        next_r = hypot(next_x, next_y)
-        if next_r > safe_fence_r:
-            # Clamp smoothly onto geofence boundary and halt outward velocity component
+        fence_dx = next_x - cfg.geofence_center_x_m
+        fence_dy = next_y - cfg.geofence_center_y_m
+        next_r = hypot(fence_dx, fence_dy)
+        if next_r > safe_fence_r and next_r > 1e-9:
+            # Clamp smoothly onto geofence boundary around dynamic center and halt outward velocity
             scale = safe_fence_r / next_r
-            self.cmd_x = next_x * scale
-            self.cmd_y = next_y * scale
+            self.cmd_x = cfg.geofence_center_x_m + fence_dx * scale
+            self.cmd_y = cfg.geofence_center_y_m + fence_dy * scale
             self.cmd_vx = 0.0
             self.cmd_vy = 0.0
             if self.state == LEAD_STATE_TELEOP:
                 self.teleop_target_vxy = (0.0, 0.0)
-                self.reason = f"lead drone {self.lead_drone_id} held at geofence boundary ({safe_fence_r:.1f}m)"
+                self.reason = (
+                    f"lead drone {self.lead_drone_id} held at geofence boundary "
+                    f"({safe_fence_r:.1f}m around ({cfg.geofence_center_x_m:.1f}, {cfg.geofence_center_y_m:.1f}))"
+                )
         else:
             self.cmd_x = next_x
             self.cmd_y = next_y

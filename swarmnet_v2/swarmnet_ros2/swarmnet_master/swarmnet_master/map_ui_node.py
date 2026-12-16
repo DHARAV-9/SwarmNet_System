@@ -33,6 +33,17 @@ from swarmnet_master.geo import WorldGeoReference
 DEFAULT_PORT = 8080
 DEFAULT_HOST = "0.0.0.0"
 PRESET_NAMES = {0: "grid", 1: "v", 2: "circle", 3: "line"}
+DOUBLE_PARAM_NAMES = frozenset({
+    "spacing_m",
+    "altitude_m",
+    "min_separation_m",
+    "max_speed_mps",
+    "geofence_radius_m",
+    "geofence_center_lat",
+    "geofence_center_lon",
+    "mission_goal_x",
+    "mission_goal_y",
+})
 
 
 @dataclass
@@ -323,7 +334,12 @@ class MapUIState:
             "center_latlon": None,
             "goal_latlon": None,
             "world_geo_origin": None,
+            "world_ground_half_extent_m": 250.0,
+            "world_ground_bounds_latlon": None,
             "geofence_radius_m": 150.0,
+            "geofence_center_enu": [0.0, 0.0],
+            "geofence_center_latlon": None,
+            "geofence_world_warning": None,
             "speed_mps": 0.0,
             "dist_remaining_m": 0.0,
             "max_drone_error_m": None,
@@ -444,6 +460,52 @@ def validate_teleop_payload(payload: dict[str, Any]) -> tuple[float, float]:
     return vx, vy
 
 
+def validate_params_payload(payload: dict[str, Any]) -> dict[str, Any]:
+    """Validate runtime parameter updates from POST /api/params before forwarding to master."""
+    if not payload:
+        raise ValueError("params payload must not be empty")
+    cleaned = dict(payload)
+    if "formation_preset" in cleaned:
+        preset = str(cleaned["formation_preset"]).strip().lower()
+        if preset not in ("grid", "v", "circle", "line"):
+            raise ValueError(f"Unsupported formation_preset: {preset!r}")
+        cleaned["formation_preset"] = preset
+    if "geofence_radius_m" in cleaned:
+        raw_r = cleaned["geofence_radius_m"]
+        if isinstance(raw_r, bool):
+            raise ValueError("geofence_radius_m must be numeric")
+        r = float(raw_r)
+        if not isfinite(r) or r <= 0.0:
+            raise ValueError(f"geofence_radius_m must be finite and positive, got {raw_r!r}")
+        cleaned["geofence_radius_m"] = r
+    has_lat = "geofence_center_lat" in cleaned
+    has_lon = "geofence_center_lon" in cleaned
+    if has_lat or has_lon:
+        if has_lat != has_lon:
+            raise ValueError("Both geofence_center_lat and geofence_center_lon must be provided together")
+        raw_lat = cleaned["geofence_center_lat"]
+        raw_lon = cleaned["geofence_center_lon"]
+        if raw_lat is None and raw_lon is None:
+            cleaned["geofence_center_lat"] = float("nan")
+            cleaned["geofence_center_lon"] = float("nan")
+        elif raw_lat is None or raw_lon is None or isinstance(raw_lat, bool) or isinstance(raw_lon, bool):
+            raise ValueError("geofence_center_lat and geofence_center_lon must both be numeric or both null")
+        else:
+            lat = float(raw_lat)
+            lon = float(raw_lon)
+            if not isfinite(lat) and not isfinite(lon):
+                cleaned["geofence_center_lat"] = float("nan")
+                cleaned["geofence_center_lon"] = float("nan")
+            else:
+                if not (isfinite(lat) and -90.0 <= lat <= 90.0):
+                    raise ValueError(f"geofence_center_lat out of bounds [-90, 90]: {raw_lat!r}")
+                if not (isfinite(lon) and -180.0 <= lon <= 180.0):
+                    raise ValueError(f"geofence_center_lon out of bounds [-180, 180]: {raw_lon!r}")
+                cleaned["geofence_center_lat"] = lat
+                cleaned["geofence_center_lon"] = lon
+    return cleaned
+
+
 class MapHTTPHandler(BaseHTTPRequestHandler):
     """HTTP server handler serving Leaflet HTML and mission control JSON APIs."""
 
@@ -555,7 +617,8 @@ class MapHTTPHandler(BaseHTTPRequestHandler):
                 self._send_json(HTTPStatus.OK, self.backend.cancel_mission())
                 return
             if self.path == "/api/params":
-                self._send_json(HTTPStatus.OK, self.backend.set_params(payload))
+                cleaned_params = validate_params_payload(payload)
+                self._send_json(HTTPStatus.OK, self.backend.set_params(cleaned_params))
                 return
             if self.path == "/api/camera/stop":
                 slot_val = payload.get("slot") if "slot" in payload else None
@@ -746,6 +809,48 @@ LEAFLET_HTML = r"""<!DOCTYPE html>
   }
   .kv { display: flex; justify-content: space-between; font-size: 0.8rem; margin: 3px 0; }
   .kv span { color: var(--muted); }
+  .field-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+    margin-top: 6px;
+  }
+  .field-label {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    font-size: 0.72rem;
+    color: var(--muted);
+  }
+  .field-label input {
+    width: 100%;
+    background: #0f172a;
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 5px 7px;
+    font-size: 0.76rem;
+    font-family: ui-monospace, "SF Mono", Menlo, monospace;
+  }
+  .warn-banner {
+    margin-top: 6px;
+    padding: 6px 8px;
+    border-radius: 7px;
+    border: 1px solid rgba(245, 158, 11, 0.65);
+    background: rgba(245, 158, 11, 0.14);
+    color: #fde68a;
+    font-size: 0.72rem;
+    display: none;
+  }
+  .fence-drag-icon {
+    width: 16px;
+    height: 16px;
+    border-radius: 999px;
+    background: #22d3ee;
+    border: 2px solid #0f172a;
+    box-shadow: 0 0 0 3px rgba(34, 211, 238, 0.35);
+    cursor: grab;
+  }
   .btn-row { display: flex; flex-wrap: wrap; gap: 6px; }
   button {
     cursor: pointer;
@@ -898,6 +1003,31 @@ LEAFLET_HTML = r"""<!DOCTYPE html>
     </div>
 
     <div class="card">
+      <h2>Geofence (Runtime, Ground &plusmn;250m)</h2>
+      <div class="kv"><span>Center ENU</span><b id="fenceCenterEnu" class="mono">(0.00, 0.00) m</b></div>
+      <div class="kv"><span>Active Radius</span><b id="fenceRadiusLabel" class="mono">150.0 m</b></div>
+      <div class="field-grid">
+        <label class="field-label">Center Lat
+          <input id="fenceLatInput" type="number" step="0.000001" placeholder="47.397971" oninput="markFenceInputsDirty()">
+        </label>
+        <label class="field-label">Center Lon
+          <input id="fenceLonInput" type="number" step="0.000001" placeholder="8.546164" oninput="markFenceInputsDirty()">
+        </label>
+      </div>
+      <div class="field-grid">
+        <label class="field-label" style="grid-column: span 2;">Radius (m)
+          <input id="fenceRadiusInput" type="number" min="1" step="5" value="150" oninput="markFenceInputsDirty()">
+        </label>
+      </div>
+      <div id="fenceWarnBanner" class="warn-banner mono"></div>
+      <div class="btn-row" style="margin-top:8px;">
+        <button id="applyFenceBtn" onclick="applyGeofenceInputs()">Apply</button>
+        <button id="dragFenceBtn" onclick="toggleDragFence()">Drag Center</button>
+        <button id="resetFenceBtn" onclick="resetGeofenceOrigin()">Origin</button>
+      </div>
+    </div>
+
+    <div class="card">
       <h2>Live Vehicles</h2>
       <div id="droneList"></div>
     </div>
@@ -911,6 +1041,12 @@ LEAFLET_HTML = r"""<!DOCTYPE html>
 let map = null;
 let mapCentered = false;
 let geofenceCircle = null;
+let gazeboBoundsRect = null;
+let fenceDragMarker = null;
+let dragFenceMode = false;
+let draggingFence = false;
+let fenceInputsDirty = false;
+let lastAuthoritativeFence = null;
 let homeMarker = null;
 let centerMarker = null;
 let goalMarker = null;
@@ -1258,6 +1394,115 @@ function centerOnFleet() {
   map.setView(window._lastCenterLatLon, Math.max(map.getZoom(), 18));
 }
 
+function markFenceInputsDirty() {
+  fenceInputsDirty = true;
+}
+
+function ensureFenceDragMarker(lat, lon) {
+  if (!map) return;
+  if (!dragFenceMode) {
+    if (fenceDragMarker) {
+      map.removeLayer(fenceDragMarker);
+      fenceDragMarker = null;
+    }
+    return;
+  }
+  if (!fenceDragMarker) {
+    const icon = L.divIcon({ className: "fence-drag-icon", iconSize: [16, 16], iconAnchor: [8, 8] });
+    fenceDragMarker = L.marker([lat, lon], { draggable: true, icon })
+      .bindTooltip("Drag geofence center", { className: "swarm-label" })
+      .addTo(map);
+    fenceDragMarker.on("click", (ev) => L.DomEvent.stopPropagation(ev));
+    fenceDragMarker.on("dragstart", () => {
+      draggingFence = true;
+    });
+    fenceDragMarker.on("drag", (ev) => {
+      const ll = ev.target.getLatLng();
+      document.getElementById("fenceLatInput").value = ll.lat.toFixed(7);
+      document.getElementById("fenceLonInput").value = ll.lng.toFixed(7);
+      if (geofenceCircle) {
+        const rad = Number(document.getElementById("fenceRadiusInput").value) || (lastAuthoritativeFence ? lastAuthoritativeFence.radius_m : 150.0);
+        geofenceCircle.setLatLng([ll.lat, ll.lng]);
+        geofenceCircle.setRadius(rad);
+      }
+    });
+    fenceDragMarker.on("dragend", async (ev) => {
+      draggingFence = false;
+      const ll = ev.target.getLatLng();
+      const rad = Number(document.getElementById("fenceRadiusInput").value) || (lastAuthoritativeFence ? lastAuthoritativeFence.radius_m : 150.0);
+      await submitGeofenceParams({
+        geofence_center_lat: ll.lat,
+        geofence_center_lon: ll.lng,
+        geofence_radius_m: rad,
+      });
+    });
+  } else if (!draggingFence) {
+    fenceDragMarker.setLatLng([lat, lon]);
+  }
+}
+
+function toggleDragFence() {
+  dragFenceMode = !dragFenceMode;
+  document.getElementById("dragFenceBtn").classList.toggle("active", dragFenceMode);
+  if (lastAuthoritativeFence) {
+    ensureFenceDragMarker(lastAuthoritativeFence.lat, lastAuthoritativeFence.lon);
+  }
+  showToast(dragFenceMode ? "Drag the cyan handle to move geofence center" : "Geofence drag handle hidden", false);
+}
+
+async function submitGeofenceParams(payload) {
+  try {
+    const res = await fetch("/api/params", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    const data = await res.json();
+    if (!res.ok || !data.ok) {
+      fenceInputsDirty = false;
+      if (lastAuthoritativeFence) {
+        if (geofenceCircle) {
+          geofenceCircle.setLatLng([lastAuthoritativeFence.lat, lastAuthoritativeFence.lon]);
+          geofenceCircle.setRadius(lastAuthoritativeFence.radius_m);
+        }
+        ensureFenceDragMarker(lastAuthoritativeFence.lat, lastAuthoritativeFence.lon);
+      }
+      showToast(data.error || "Geofence update rejected", true);
+    } else {
+      fenceInputsDirty = false;
+      showToast("Geofence updated", false);
+    }
+    refreshState();
+  } catch (err) {
+    fenceInputsDirty = false;
+    showToast("Geofence update failed: " + err, true);
+  }
+}
+
+async function applyGeofenceInputs() {
+  const lat = Number(document.getElementById("fenceLatInput").value);
+  const lon = Number(document.getElementById("fenceLonInput").value);
+  const radius = Number(document.getElementById("fenceRadiusInput").value);
+  if (!Number.isFinite(lat) || !Number.isFinite(lon) || !Number.isFinite(radius) || radius <= 0) {
+    showToast("Enter finite geofence lat, lon, and positive radius", true);
+    return;
+  }
+  await submitGeofenceParams({
+    geofence_center_lat: lat,
+    geofence_center_lon: lon,
+    geofence_radius_m: radius,
+  });
+}
+
+async function resetGeofenceOrigin() {
+  const radius = Number(document.getElementById("fenceRadiusInput").value) || 150.0;
+  await submitGeofenceParams({
+    geofence_center_lat: null,
+    geofence_center_lon: null,
+    geofence_radius_m: radius > 0 ? radius : 150.0,
+  });
+}
+
 function updateUI(st) {
   const m = st.mission || {};
   const mstate = m.state || "IDLE";
@@ -1329,17 +1574,50 @@ function updateUI(st) {
     }
   }
 
+  const fenceEnu = m.geofence_center_enu || [0, 0];
+  const fenceR = m.geofence_radius_m || 150.0;
+  document.getElementById("fenceCenterEnu").textContent = `(${fenceEnu[0].toFixed(2)}, ${fenceEnu[1].toFixed(2)}) m`;
+  document.getElementById("fenceRadiusLabel").textContent = `${fenceR.toFixed(1)} m`;
+  const warnBanner = document.getElementById("fenceWarnBanner");
+  if (m.geofence_world_warning) {
+    warnBanner.textContent = m.geofence_world_warning;
+    warnBanner.style.display = "block";
+  } else {
+    warnBanner.style.display = "none";
+  }
+
   const origin = m.world_geo_origin;
   if (origin) {
+    const fenceLL = m.geofence_center_latlon || [origin.lat0_deg, origin.lon0_deg];
+    lastAuthoritativeFence = { lat: fenceLL[0], lon: fenceLL[1], radius_m: fenceR };
+    const latEl = document.getElementById("fenceLatInput");
+    const lonEl = document.getElementById("fenceLonInput");
+    const radEl = document.getElementById("fenceRadiusInput");
+    const focused = document.activeElement;
+    const editingFence = focused === latEl || focused === lonEl || focused === radEl || fenceInputsDirty || draggingFence;
+    if (!editingFence) {
+      latEl.value = fenceLL[0].toFixed(7);
+      lonEl.value = fenceLL[1].toFixed(7);
+      radEl.value = fenceR.toFixed(1);
+    }
+
     initMapIfReady(origin.lat0_deg, origin.lon0_deg);
     if (map) {
       if (!mapCentered) {
         map.setView([origin.lat0_deg, origin.lon0_deg], 18);
         mapCentered = true;
       }
-      const fenceR = m.geofence_radius_m || 150.0;
+      if (m.world_ground_bounds_latlon && !gazeboBoundsRect) {
+        gazeboBoundsRect = L.rectangle(m.world_ground_bounds_latlon, {
+          color: "#64748b",
+          weight: 1.5,
+          dashArray: "4,6",
+          fill: false,
+          interactive: false,
+        }).bindTooltip("Gazebo ground plane (±250 m)", { className: "swarm-label" }).addTo(map);
+      }
       if (!geofenceCircle) {
-        geofenceCircle = L.circle([origin.lat0_deg, origin.lon0_deg], {
+        geofenceCircle = L.circle(fenceLL, {
           radius: fenceR,
           color: "#38bdf8",
           weight: 2,
@@ -1352,9 +1630,11 @@ function updateUI(st) {
           fillColor: "#cbd5e1",
           fillOpacity: 0.9,
         }).bindTooltip("Home Origin (0,0)", { className: "swarm-label" }).addTo(map);
-      } else {
+      } else if (!draggingFence) {
+        geofenceCircle.setLatLng(fenceLL);
         geofenceCircle.setRadius(fenceR);
       }
+      ensureFenceDragMarker(fenceLL[0], fenceLL[1]);
       if (m.center_latlon) {
         window._lastCenterLatLon = m.center_latlon;
         if (!centerMarker) {
@@ -1658,11 +1938,8 @@ class MapUINode:
         return self._enqueue_and_wait("cancel", None)
 
     def set_params(self, params: dict[str, Any]) -> dict[str, Any]:
-        if "formation_preset" in params:
-            preset = str(params["formation_preset"]).strip().lower()
-            if preset not in ("grid", "v", "circle", "line"):
-                raise ValueError(f"Unsupported formation_preset: {preset!r}")
-        return self._enqueue_and_wait("params", params)
+        cleaned = validate_params_payload(params)
+        return self._enqueue_and_wait("params", cleaned)
 
     def _drain_commands(self) -> None:
         latest_demand: list[tuple[int, str]] | None = None
@@ -1720,8 +1997,12 @@ class MapUINode:
                     continue
                 plist = []
                 for k, v in payload.items():
-                    p = self._Parameter(name=str(k))
-                    if isinstance(v, bool):
+                    name = str(k)
+                    p = self._Parameter(name=name)
+                    if name in DOUBLE_PARAM_NAMES:
+                        fval = float("nan") if v is None else float(v)
+                        p.value = self._ParameterValue(type=self._ParameterType.PARAMETER_DOUBLE, double_value=fval)
+                    elif isinstance(v, bool):
                         p.value = self._ParameterValue(type=self._ParameterType.PARAMETER_BOOL, bool_value=v)
                     elif isinstance(v, int):
                         p.value = self._ParameterValue(type=self._ParameterType.PARAMETER_INTEGER, integer_value=v)

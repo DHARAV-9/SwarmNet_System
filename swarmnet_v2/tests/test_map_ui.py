@@ -15,6 +15,8 @@ MASTER_ROOT = Path(__file__).resolve().parent.parent / "swarmnet_ros2" / "swarmn
 if str(MASTER_ROOT) not in sys.path:
     sys.path.insert(0, str(MASTER_ROOT))
 
+from math import isnan
+
 from swarmnet_master.geo import WorldGeoReference  # noqa: E402
 from swarmnet_master.map_ui_node import (  # noqa: E402
     CameraStreamHub,
@@ -22,6 +24,7 @@ from swarmnet_master.map_ui_node import (  # noqa: E402
     make_map_http_server,
     validate_goal_payload,
     validate_lead_payload,
+    validate_params_payload,
     validate_teleop_payload,
 )
 
@@ -114,6 +117,8 @@ class _FakeBackend:
     def set_params(self, params: dict) -> dict:
         if params.get("formation_preset") == "bad":
             raise ValueError("Unsupported formation_preset")
+        if params.get("geofence_radius_m") == 1.5:
+            raise RuntimeError("cannot change geofence during an active mission")
         self.params.append(params)
         return {"ok": True}
 
@@ -205,6 +210,10 @@ def test_map_http_handler_routes_and_zero_bind() -> None:
         assert "camSrcSel1" in html
         assert "keydown" in html
         assert "blur" in html
+        assert "fenceLatInput" in html
+        assert "applyGeofenceInputs" in html
+        assert "toggleDragFence" in html
+        assert "resetGeofenceOrigin" in html
         assert "150" in html
 
         code, body_state = _dispatch(handler_cls, b"GET /api/state HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n")
@@ -243,6 +252,25 @@ def test_map_http_handler_routes_and_zero_bind() -> None:
 
         code, _ = _dispatch(handler_cls, _post_bytes("/api/params", {"formation_preset": "bad"}))
         assert code == 400
+
+        code, body_fence = _dispatch(
+            handler_cls,
+            _post_bytes("/api/params", {"geofence_center_lat": 47.3981, "geofence_center_lon": 8.5462, "geofence_radius_m": 80}),
+        )
+        assert code == 200
+        assert json.loads(body_fence)["ok"] is True
+
+        # Reset center with null lat/lon translates cleanly to NaN for ROS2
+        cleaned_reset = validate_params_payload({"geofence_center_lat": None, "geofence_center_lon": None, "geofence_radius_m": 150})
+        assert isnan(cleaned_reset["geofence_center_lat"]) and isnan(cleaned_reset["geofence_center_lon"])
+        assert cleaned_reset["geofence_radius_m"] == 150.0
+
+        # Invalid numeric geofence radius -> 400; ROS2 runtime rejection -> 409 Conflict
+        code, _ = _dispatch(handler_cls, _post_bytes("/api/params", {"geofence_radius_m": -10}))
+        assert code == 400
+        code, err_conflict = _dispatch(handler_cls, _post_bytes("/api/params", {"geofence_radius_m": 1.5}))
+        assert code == 409
+        assert "active mission" in json.loads(err_conflict)["error"]
 
         code, _ = _dispatch(handler_cls, b"GET /api/camera/stream?id=9 HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n")
         assert code == 400
