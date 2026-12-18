@@ -255,9 +255,11 @@ def main() -> int:
         assert c_g3 == 200 and r_g3.get("ok"), f"1.5m approach route rejected early: {c_g3} {r_g3}"
 
         paused_st = node.wait_until(
-            lambda s: s.get("state") == "PAUSED_CORRIDOR" and bool((s.get("corridor") or {}).get("prompt_pending")),
+            lambda s: s.get("state") == "PAUSED_CORRIDOR"
+            and bool((s.get("corridor") or {}).get("prompt_pending"))
+            and abs(float(s.get("speed_mps", 1.0))) < 1e-4,
             timeout_s=25.0,
-            desc="PAUSED_CORRIDOR stop-and-ask before 1.5m gap",
+            desc="PAUSED_CORRIDOR stop-and-ask full stop before 1.5m gap",
         )
         min_sep_15 = node.sync_min_sep_3d(max_skew_s=0.04)
         front_x = max(float(node.drone_msgs[d].x) for d in range(1, args.n_drones + 1))

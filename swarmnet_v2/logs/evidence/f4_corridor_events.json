@@ -1,0 +1,97 @@
+{
+  "min_single_file_m": 2.5,
+  "gap_3_0m": {
+    "gap_width_m": 3.0,
+    "goal_xy": [
+      28.0,
+      0.0
+    ],
+    "saw_column": true,
+    "saw_squeeze_slowdown": true,
+    "saw_restore_grid": true,
+    "arrival_err_m": 0.2086,
+    "sync_min_sep_m": 1.4484,
+    "max_speed_in_squeeze_mps": 0.675,
+    "in_gap_samples": 915,
+    "in_gap_lateral_rms_m": 0.0145,
+    "in_gap_lateral_max_m": 0.0396,
+    "max_formation_err_during_squeeze_m": 1.7993,
+    "controller_squeeze_metrics": {
+      "sample_count": 1850,
+      "lateral_rms_m": 0.4484,
+      "lateral_max_m": 2.9949,
+      "min_separation_m": 1.4432
+    },
+    "transitions": [
+      {
+        "seq": 1,
+        "from": "normal",
+        "to": "column",
+        "width_m": 3.0,
+        "mono_s": 105480.585
+      },
+      {
+        "seq": 2,
+        "from": "column",
+        "to": "normal",
+        "width_m": null,
+        "mono_s": 105517.584
+      }
+    ]
+  },
+  "gap_2_6m": {
+    "gap_width_m": 2.6,
+    "goal_xy": [
+      0.0,
+      0.0
+    ],
+    "saw_column": true,
+    "saw_squeeze_slowdown": true,
+    "saw_restore_grid": true,
+    "arrival_err_m": 0.202,
+    "sync_min_sep_m": 1.5306,
+    "max_speed_in_squeeze_mps": 0.675,
+    "in_gap_samples": 910,
+    "in_gap_lateral_rms_m": 0.0168,
+    "in_gap_lateral_max_m": 0.0461,
+    "max_formation_err_during_squeeze_m": 1.8396,
+    "controller_squeeze_metrics": {
+      "sample_count": 1855,
+      "lateral_rms_m": 0.4523,
+      "lateral_max_m": 2.9159,
+      "min_separation_m": 1.5495
+    },
+    "transitions": [
+      {
+        "seq": 1,
+        "from": "normal",
+        "to": "column",
+        "width_m": 2.6,
+        "mono_s": 105523.584
+      },
+      {
+        "seq": 2,
+        "from": "column",
+        "to": "normal",
+        "width_m": null,
+        "mono_s": 105560.684
+      }
+    ]
+  },
+  "gap_1_5m_stop_and_ask": {
+    "state": "PAUSED_CORRIDOR",
+    "prompt_pending": true,
+    "prompt_reason": "Corridor width 1.50m < min single-file 2.50m (4.50m ahead) \u2014 stopped to ask",
+    "stopped_center_enu": [
+      5.0625,
+      0.0
+    ],
+    "stopped_front_drone_x_m": 8.238,
+    "wall_entry_x_m": 10.0,
+    "sync_min_sep_m": null,
+    "operator_action": "cancel"
+  },
+  "virtual_hits_total": 0,
+  "min_sep_violations": 0,
+  "total_safety_violations": 0
+}
