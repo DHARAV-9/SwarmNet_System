@@ -1,0 +1,81 @@
+{
+  "phase1_setup": {
+    "collector_start_wall_s": 1797570908.180379,
+    "initial_virtual_hits": {
+      "virtual_only_note": "Virtual hit only \u2014 nothing physical happens in Gazebo.",
+      "drone_radius_m": 0.35,
+      "collision_distance_m": 0.7,
+      "hit_seq": 0,
+      "total_hits": 0,
+      "crashed_drones": {},
+      "recent_hits": []
+    },
+    "demo_hit_response": {
+      "ok": true,
+      "action": "demo_hit",
+      "drone_id": 2,
+      "target_type": "building",
+      "target_label": "Demo Building"
+    },
+    "demo_d2_crashed_info": {
+      "drone_id": 2,
+      "crashed": true,
+      "target_type": "building",
+      "target_label": "Demo Building",
+      "message": "D2 HIT building (Demo Building)",
+      "position_xy": [
+        0.0042,
+        -0.9776
+      ],
+      "wall_time_s": 1797570907.9728394,
+      "hit_seq": 1,
+      "demo": true,
+      "latlon": [
+        47.39796202,
+        8.54616365
+      ]
+    },
+    "note": "Virtual hit only \u2014 nothing physical happens in Gazebo."
+  },
+  "reset_crashed_count": 0,
+  "settings_roundtrip": {
+    "updated": {
+      "drone_radius_m": 0.45,
+      "collision_distance_m": 0.85
+    },
+    "restored": {
+      "drone_radius_m": 0.35,
+      "collision_distance_m": 0.7
+    }
+  },
+  "real_threshold_hit": {
+    "hit_seq": 2,
+    "drone_id": 2,
+    "target_type": "nofly",
+    "target_label": "Virtual Wall",
+    "other_drone_id": null,
+    "measured_m": 0.3002,
+    "limit_m": 0.35,
+    "position_xy": [
+      5.1998,
+      -1.01
+    ],
+    "wall_time_s": 1797570961.8678496,
+    "message": "D2 HIT no-fly (Virtual Wall)",
+    "demo": false,
+    "latlon": [
+      47.39796173,
+      8.54623248
+    ]
+  },
+  "post_hit_airborne_health": {
+    "1": true,
+    "2": true,
+    "3": true,
+    "4": true,
+    "5": true
+  },
+  "min_sep_violations": 0,
+  "total_safety_violations": 3,
+  "total_window_wall_s": 66.098
+}

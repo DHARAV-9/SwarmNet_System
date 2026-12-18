@@ -1,0 +1,105 @@
+{
+  "events": {
+    "phase1_setup": {
+      "collector_start_wall_s": 1797570908.180379,
+      "initial_virtual_hits": {
+        "virtual_only_note": "Virtual hit only \u2014 nothing physical happens in Gazebo.",
+        "drone_radius_m": 0.35,
+        "collision_distance_m": 0.7,
+        "hit_seq": 0,
+        "total_hits": 0,
+        "crashed_drones": {},
+        "recent_hits": []
+      },
+      "demo_hit_response": {
+        "ok": true,
+        "action": "demo_hit",
+        "drone_id": 2,
+        "target_type": "building",
+        "target_label": "Demo Building"
+      },
+      "demo_d2_crashed_info": {
+        "drone_id": 2,
+        "crashed": true,
+        "target_type": "building",
+        "target_label": "Demo Building",
+        "message": "D2 HIT building (Demo Building)",
+        "position_xy": [
+          0.0042,
+          -0.9776
+        ],
+        "wall_time_s": 1797570907.9728394,
+        "hit_seq": 1,
+        "demo": true,
+        "latlon": [
+          47.39796202,
+          8.54616365
+        ]
+      },
+      "note": "Virtual hit only \u2014 nothing physical happens in Gazebo."
+    },
+    "reset_crashed_count": 0,
+    "settings_roundtrip": {
+      "updated": {
+        "drone_radius_m": 0.45,
+        "collision_distance_m": 0.85
+      },
+      "restored": {
+        "drone_radius_m": 0.35,
+        "collision_distance_m": 0.7
+      }
+    },
+    "real_threshold_hit": {
+      "hit_seq": 2,
+      "drone_id": 2,
+      "target_type": "nofly",
+      "target_label": "Virtual Wall",
+      "other_drone_id": null,
+      "measured_m": 0.3002,
+      "limit_m": 0.35,
+      "position_xy": [
+        5.1998,
+        -1.01
+      ],
+      "wall_time_s": 1797570961.8678496,
+      "message": "D2 HIT no-fly (Virtual Wall)",
+      "demo": false,
+      "latlon": [
+        47.39796173,
+        8.54623248
+      ]
+    },
+    "post_hit_airborne_health": {
+      "1": true,
+      "2": true,
+      "3": true,
+      "4": true,
+      "5": true
+    },
+    "min_sep_violations": 0,
+    "total_safety_violations": 3,
+    "total_window_wall_s": 66.098
+  },
+  "metrics_summary": {
+    "n_drones": 5,
+    "duration_wall_s": 68.10044288635254,
+    "duration_sim_s": 67.92,
+    "stale_samples": 0,
+    "post_warmup_stale_samples": 0,
+    "mean_gz_rtf": 0.9753515999587258,
+    "real_time_factor": 0.9973503419551373,
+    "min_separation_m": 1.4182455388572761,
+    "truth_error": {
+      "count": 3405,
+      "rms_m": 0.43555316921917514,
+      "p95_m": 0.5380545254311239,
+      "max_m": 5.393693893207797
+    },
+    "est_error": {
+      "count": 3405,
+      "rms_m": 0.41637428211749095,
+      "p95_m": 0.4441377879644048,
+      "max_m": 5.370665844467928
+    }
+  }
+}
