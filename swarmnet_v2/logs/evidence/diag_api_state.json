@@ -1,0 +1,348 @@
+{
+  "wall_time_s": 1797567375.0968935,
+  "n_drones": 5,
+  "formation_preset": "grid",
+  "mission": {
+    "wall_time_s": 1797567374.7758129,
+    "mission_active": false,
+    "relocate_allowed": true,
+    "relocate_blocked_reason": "",
+    "flat_ground_note": "Gazebo uses a flat local ground plane (+-250m) centered at active home.",
+    "control_mode": "waypoint",
+    "lead_drone_id": null,
+    "lead_drone_state": null,
+    "lead_commanded_enu": null,
+    "lead_filtered_pos": null,
+    "lead_filtered_vel": null,
+    "state": "IDLE",
+    "reason": "idle at origin",
+    "center_world_enu": [
+      0.0,
+      0.0
+    ],
+    "goal_world_enu": null,
+    "center_latlon": [
+      47.397970767190614,
+      8.546163708754442
+    ],
+    "goal_latlon": null,
+    "world_geo_origin": {
+      "lat0_deg": 47.397970767190614,
+      "lon0_deg": 8.546163708754442,
+      "alt0_m": 47.450903245173855
+    },
+    "world_ground_half_extent_m": 250.0,
+    "world_ground_bounds_latlon": [
+      [
+        47.39572210150438,
+        8.542852151719293
+      ],
+      [
+        47.40021933632303,
+        8.549475547582299
+      ]
+    ],
+    "drone_latlons": {
+      "1": [
+        47.39796174808939,
+        8.546136842212112,
+        49.957
+      ],
+      "2": [
+        47.39796189495065,
+        8.546163660211766,
+        49.952
+      ],
+      "3": [
+        47.39796177713357,
+        8.546189811436303,
+        49.959
+      ],
+      "4": [
+        47.39797996501073,
+        8.546150412122426,
+        49.959
+      ],
+      "5": [
+        47.39797971985513,
+        8.546177266295087,
+        49.959
+      ]
+    },
+    "geofence_radius_m": 150.0,
+    "geofence_center_enu": [
+      0.0,
+      0.0
+    ],
+    "geofence_center_latlon": [
+      47.397970767190614,
+      8.546163708754442
+    ],
+    "geofence_world_warning": null,
+    "nofly_zones": [],
+    "nofly_count": 0,
+    "nofly_formation_radius_m": 2.236,
+    "nofly_safety_margin_m": 1.0,
+    "nofly_inflation_radius_m": 3.236,
+    "nofly_note": "Virtual no-fly zones only (no physical Gazebo obstacles).",
+    "formation_preset": "grid",
+    "formation_grid_width": 3,
+    "formation_spacing_m": 2.0,
+    "formation_altitude_m": 2.5,
+    "leader_max_speed_mps": 1.5,
+    "leader_max_accel_mps2": 0.75,
+    "leader_max_lateral_accel_mps2": 0.5,
+    "leader_corner_fillet_m": 3.0,
+    "route_waypoints_latlon": [],
+    "route_path_latlon": [],
+    "route_waypoint_index": 0,
+    "route_total_waypoints": 0,
+    "route_eta_remaining_s": 0.0,
+    "route_corner_speed_limit_mps": null,
+    "stale_timeout_s": 1.5,
+    "speed_mps": 0.0,
+    "dist_remaining_m": 0.0,
+    "speed_scale": 1.0,
+    "max_drone_error_m": 0.0305,
+    "error_pause_elapsed_s": 0.0
+  },
+  "health": {
+    "wall_time_s": 1797567374.7758129,
+    "stale_timeout_s": 2.5,
+    "healthy_ids": [
+      1,
+      2,
+      3,
+      4,
+      5
+    ],
+    "lost_ids": [],
+    "active_for_assignment_ids": [
+      1,
+      2,
+      3,
+      4,
+      5
+    ],
+    "states": {
+      "1": "HEALTHY",
+      "2": "HEALTHY",
+      "3": "HEALTHY",
+      "4": "HEALTHY",
+      "5": "HEALTHY"
+    },
+    "recent_events": []
+  },
+  "safety": {
+    "wall_time_s": 1797567374.7758129,
+    "limits": {
+      "min_separation_m": 1.2,
+      "max_speed_mps": 3.0
+    },
+    "tick": {
+      "min_separation_m": 1.9742,
+      "closest_pair": [
+        2,
+        3
+      ],
+      "max_speed_mps": 0.0208,
+      "fastest_drone_id": 2,
+      "violations": []
+    },
+    "cumulative": {
+      "total_violations": 0,
+      "separation_violation_count": 0,
+      "velocity_violation_count": 0,
+      "min_ever_separation_m": 1.9232,
+      "max_ever_speed_mps": 1.3472
+    },
+    "recent_violations": []
+  },
+  "drones": {
+    "1": {
+      "drone_id": 1,
+      "state": {
+        "x": -2.0315,
+        "y": -0.9998,
+        "z": 2.501,
+        "vx": 0.013,
+        "vy": 0.004,
+        "vz": -0.0058,
+        "alive": true,
+        "comms_healthy": true
+      },
+      "mavros": {
+        "connected": true,
+        "armed": true,
+        "mode": "OFFBOARD"
+      },
+      "latlon": [
+        47.39796177452021,
+        8.546136797912181,
+        49.95
+      ],
+      "target_enu": [
+        -2.0,
+        -1.0,
+        2.5,
+        0.0
+      ],
+      "error_m": 0.0315,
+      "health_status": "HEALTHY"
+    },
+    "2": {
+      "drone_id": 2,
+      "state": {
+        "x": 0.0125,
+        "y": -0.9845,
+        "z": 2.4953,
+        "vx": 0.0136,
+        "vy": -0.0068,
+        "vz": 0.0013,
+        "alive": true,
+        "comms_healthy": true
+      },
+      "mavros": {
+        "connected": true,
+        "armed": true,
+        "mode": "OFFBOARD"
+      },
+      "latlon": [
+        47.3979619121387,
+        8.546163874339246,
+        49.95
+      ],
+      "target_enu": [
+        0.0,
+        -1.0,
+        2.5,
+        0.0
+      ],
+      "error_m": 0.0205,
+      "health_status": "HEALTHY"
+    },
+    "3": {
+      "drone_id": 3,
+      "state": {
+        "x": 1.9756,
+        "y": -1.0013,
+        "z": 2.5086,
+        "vx": 0.0177,
+        "vy": -0.0021,
+        "vz": -0.0075,
+        "alive": true,
+        "comms_healthy": true
+      },
+      "mavros": {
+        "connected": true,
+        "armed": true,
+        "mode": "OFFBOARD"
+      },
+      "latlon": [
+        47.39796176102869,
+        8.546189879101425,
+        49.96
+      ],
+      "target_enu": [
+        2.0,
+        -1.0,
+        2.5,
+        0.0
+      ],
+      "error_m": 0.0259,
+      "health_status": "HEALTHY"
+    },
+    "4": {
+      "drone_id": 4,
+      "state": {
+        "x": -1.0086,
+        "y": 1.0258,
+        "z": 2.5027,
+        "vx": -0.0016,
+        "vy": -0.0128,
+        "vz": -0.0047,
+        "alive": true,
+        "comms_healthy": true
+      },
+      "mavros": {
+        "connected": true,
+        "armed": true,
+        "mode": "OFFBOARD"
+      },
+      "latlon": [
+        47.39797999371317,
+        8.546150348043216,
+        49.95
+      ],
+      "target_enu": [
+        -1.0,
+        1.0,
+        2.5,
+        0.0
+      ],
+      "error_m": 0.0273,
+      "health_status": "HEALTHY"
+    },
+    "5": {
+      "drone_id": 5,
+      "state": {
+        "x": 1.0268,
+        "y": 0.9984,
+        "z": 2.5019,
+        "vx": -0.0102,
+        "vy": 0.0026,
+        "vz": -0.0056,
+        "alive": true,
+        "comms_healthy": true
+      },
+      "mavros": {
+        "connected": true,
+        "armed": true,
+        "mode": "OFFBOARD"
+      },
+      "latlon": [
+        47.39797974726477,
+        8.54617731055716,
+        49.95
+      ],
+      "target_enu": [
+        1.0,
+        1.0,
+        2.5,
+        0.0
+      ],
+      "error_m": 0.0269,
+      "health_status": "HEALTHY"
+    }
+  },
+  "camera": {
+    "active_drone_id": null,
+    "active_streams": 0,
+    "max_streams": 2,
+    "active_slots": [],
+    "streamed_frames": 0,
+    "max_width": 640,
+    "max_height": 480,
+    "max_fps": 10.0,
+    "configured_sources": [],
+    "sources_known": true,
+    "sources": {}
+  },
+  "relocate": {
+    "manager_online": false,
+    "heartbeat_age_s": null,
+    "estimated_restart_s": 110.0,
+    "state": "completed",
+    "phase": "ready",
+    "request_id": "reloc-1797407730439-0bca9a",
+    "target_lat": 22.284063,
+    "target_lon": 73.205241,
+    "target_alt": 47.416603818909955,
+    "distance_km": 6327.004,
+    "bearing_deg": 92.3,
+    "restart_duration_s": 109.46,
+    "error": null,
+    "updated_wall_s": 1797407840.0052521,
+    "flat_ground_note": "Gazebo uses a flat local ground plane (+-250m) centered at active home."
+  }
+}

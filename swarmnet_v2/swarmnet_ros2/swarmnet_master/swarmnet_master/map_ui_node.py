@@ -428,10 +428,20 @@ class MapUIState:
         self.targets: dict[int, list[float]] = {}
         self.drone_states: dict[int, dict[str, Any]] = {}
         self.mavros_states: dict[int, dict[str, Any]] = {}
+        self.last_valid_xyz: dict[int, tuple[float, float, float]] = {}
+        self.last_valid_wall_s: dict[int, float] = {}
+        self._last_origin_key: str | None = None
 
     def update_mission_status(self, payload: dict[str, Any]) -> None:
         with self._lock:
             self.mission_status = payload
+            origin = payload.get("world_geo_origin")
+            if isinstance(origin, dict) and origin.get("lat0_deg") is not None and origin.get("lon0_deg") is not None:
+                key = f"{float(origin['lat0_deg']):.6f},{float(origin['lon0_deg']):.6f}"
+                if self._last_origin_key is not None and self._last_origin_key != key:
+                    self.last_valid_xyz.clear()
+                    self.last_valid_wall_s.clear()
+                self._last_origin_key = key
 
     def update_health(self, payload: dict[str, Any]) -> None:
         with self._lock:
@@ -447,14 +457,29 @@ class MapUIState:
             self.targets = targets
 
     def update_drone_state(self, drone_id: int, state: dict[str, Any]) -> None:
+        now_wall = time.time()
+        clean_state = dict(state)
+        clean_state.setdefault("received_wall_s", round(now_wall, 3))
         with self._lock:
-            self.drone_states[drone_id] = state
+            self.drone_states[drone_id] = clean_state
+            if (
+                clean_state.get("x") is not None
+                and clean_state.get("y") is not None
+                and clean_state.get("z") is not None
+            ):
+                self.last_valid_xyz[drone_id] = (
+                    float(clean_state["x"]),
+                    float(clean_state["y"]),
+                    float(clean_state["z"]),
+                )
+                self.last_valid_wall_s[drone_id] = float(clean_state["received_wall_s"])
 
     def update_mavros_state(self, drone_id: int, state: dict[str, Any]) -> None:
         with self._lock:
             self.mavros_states[drone_id] = state
 
     def snapshot(self) -> dict[str, Any]:
+        now_wall = time.time()
         with self._lock:
             ms = dict(self.mission_status)
             origin = ms.get("world_geo_origin")
@@ -469,10 +494,28 @@ class MapUIState:
                 ds = dict(self.drone_states.get(did, {}))
                 mv = dict(self.mavros_states.get(did, {}))
                 tgt = self.targets.get(did)
+                rx_wall = ds.get("received_wall_s")
+                age_s = round(max(0.0, now_wall - float(rx_wall)), 3) if isinstance(rx_wall, (int, float)) else None
+                last_valid_wall = self.last_valid_wall_s.get(did)
+                last_valid_age_s = (
+                    round(max(0.0, now_wall - float(last_valid_wall)), 3)
+                    if isinstance(last_valid_wall, (int, float))
+                    else None
+                )
+                pos_xyz: tuple[float, float, float] | None = None
+                pos_last_known = False
+                if ds.get("x") is not None and ds.get("y") is not None:
+                    pos_xyz = (float(ds["x"]), float(ds["y"]), float(ds.get("z") or 0.0))
+                elif did in self.last_valid_xyz:
+                    pos_xyz = self.last_valid_xyz[did]
+                    pos_last_known = True
+                elif tgt is not None:
+                    pos_xyz = (float(tgt[0]), float(tgt[1]), float(tgt[2]))
+                    pos_last_known = True
+
                 latlon = None
-                if geo_ref is not None and ds.get("x") is not None and ds.get("y") is not None:
-                    z = float(ds.get("z") or 0.0)
-                    lat, lon, alt = geo_ref.world_enu_to_latlon(float(ds["x"]), float(ds["y"]), z)
+                if geo_ref is not None and pos_xyz is not None:
+                    lat, lon, alt = geo_ref.world_enu_to_latlon(pos_xyz[0], pos_xyz[1], pos_xyz[2])
                     latlon = [lat, lon, round(alt, 2)]
                 err = None
                 if tgt and ds.get("x") is not None and ds.get("y") is not None and ds.get("z") is not None:
@@ -480,6 +523,16 @@ class MapUIState:
                         math.dist((float(ds["x"]), float(ds["y"]), float(ds["z"])), (tgt[0], tgt[1], tgt[2])),
                         4,
                     )
+                hstat = str(health_states.get(str(did), "UNKNOWN"))
+                is_stale = (
+                    not ds
+                    or ds.get("alive") is False
+                    or ds.get("comms_healthy") is False
+                    or hstat == "LOST"
+                    or ds.get("x") is None
+                    or ds.get("y") is None
+                    or (age_s is not None and age_s > 2.5)
+                )
                 drones[str(did)] = {
                     "drone_id": did,
                     "state": ds,
@@ -487,7 +540,11 @@ class MapUIState:
                     "latlon": latlon,
                     "target_enu": tgt,
                     "error_m": err,
-                    "health_status": health_states.get(str(did), "UNKNOWN"),
+                    "health_status": hstat,
+                    "age_s": age_s,
+                    "last_valid_age_s": last_valid_age_s,
+                    "stale": is_stale,
+                    "position_is_last_known": pos_last_known,
                 }
 
             return {
@@ -1546,6 +1603,65 @@ LEAFLET_HTML = r"""<!DOCTYPE html>
     font-size: 11px;
     padding: 2px 5px;
   }
+  .drone-div-icon {
+    background: transparent;
+    border: none;
+  }
+  .drone-pin-wrap {
+    position: relative;
+    width: 22px;
+    height: 22px;
+    overflow: visible;
+    cursor: pointer;
+  }
+  .drone-pin {
+    width: 22px;
+    height: 22px;
+    border-radius: 999px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font: 800 10px/1 ui-monospace, "SF Mono", Menlo, monospace;
+    color: #ffffff;
+    border: 2px solid #0f172a;
+    box-shadow: 0 1px 5px rgba(0, 0, 0, 0.78);
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85);
+    user-select: none;
+    white-space: nowrap;
+  }
+  .drone-pin.lead {
+    border: 2.5px solid #ffffff;
+    box-shadow: 0 0 0 2px #38bdf8, 0 2px 8px rgba(0, 0, 0, 0.85);
+  }
+  .drone-pin.stale {
+    background: #334155 !important;
+    border: 2px dashed #ef4444;
+    color: #fecaca;
+    opacity: 0.95;
+  }
+  .drone-stale-tag {
+    position: absolute;
+    left: 50%;
+    top: 23px;
+    transform: translateX(-50%);
+    background: rgba(127, 29, 29, 0.96);
+    border: 1px solid #ef4444;
+    color: #fecaca;
+    border-radius: 4px;
+    padding: 1px 4px;
+    font: 700 8px/1.1 ui-monospace, "SF Mono", Menlo, monospace;
+    white-space: nowrap;
+    pointer-events: none;
+  }
+  .drone-color-swatch {
+    display: inline-block;
+    width: 9px;
+    height: 9px;
+    border-radius: 999px;
+    margin-right: 5px;
+    border: 1px solid rgba(255, 255, 255, 0.45);
+    vertical-align: middle;
+  }
 </style>
 </head>
 <body>
@@ -1644,6 +1760,7 @@ LEAFLET_HTML = r"""<!DOCTYPE html>
         <button class="danger" style="flex:1;" onclick="cancelMission()">Cancel</button>
         <button onclick="setLeadDrone(0)">Clear Lead</button>
         <button onclick="centerOnFleet()">Center</button>
+        <button id="fitAllDronesBtn" onclick="fitAllDrones()">Fit All Drones</button>
         <button onclick="openCameraDock()">Cameras</button>
       </div>
     </div>
@@ -1839,9 +1956,32 @@ let teleopTimer = null;
 let lastTeleopSent = [0, 0];
 const TELEOP_SPEED_MPS = 1.2;
 const TELEOP_KEEPALIVE_MS = 150;
+const DRONE_COLORS = [
+  "#06b6d4", // D1 Cyan
+  "#22c55e", // D2 Green
+  "#f59e0b", // D3 Amber
+  "#ec4899", // D4 Pink
+  "#a855f7", // D5 Purple
+  "#3b82f6", // D6 Blue
+  "#84cc16", // D7 Lime
+  "#f97316", // D8 Orange
+  "#14b8a6", // D9 Teal
+  "#eab308", // D10 Gold
+];
+const MIN_MARKER_SEP_PX = 32.0;
 const droneMarkers = {};
+const droneTrueDots = {};
+const droneLeaderLines = {};
+const droneIconKeys = {};
 const droneTrails = {};
 const droneTrailCoords = {};
+let latestDronesSnapshot = {};
+let latestLeadIdSnapshot = null;
+
+function droneColor(did) {
+  const idx = Math.max(1, Number(did) || 1) - 1;
+  return DRONE_COLORS[idx % DRONE_COLORS.length];
+}
 
 function showToast(msg, isErr = false) {
   const el = document.getElementById("toast");
@@ -1974,6 +2114,10 @@ function initMapIfReady(lat, lon) {
   } else {
     setBaseLayer("esri");
   }
+
+  map.on("zoomend", () => {
+    relayoutDroneMarkers();
+  });
 
   map.on("mousemove", (ev) => {
     const el = document.getElementById("cursorReadout");
@@ -2558,6 +2702,32 @@ function centerOnFleet() {
   map.setView(window._lastCenterLatLon, Math.max(map.getZoom(), 18));
 }
 
+function fitAllDrones() {
+  if (!map) return;
+  const pts = [];
+  for (const did of Object.keys(latestDronesSnapshot || {}).sort((a, b) => Number(a) - Number(b))) {
+    const d = latestDronesSnapshot[did];
+    if (d && Array.isArray(d.latlon) && Number.isFinite(d.latlon[0]) && Number.isFinite(d.latlon[1])) {
+      pts.push([d.latlon[0], d.latlon[1]]);
+    }
+  }
+  if (pts.length === 0) {
+    if (window._lastCenterLatLon) {
+      map.setView(window._lastCenterLatLon, 18);
+    } else {
+      showToast("No drone positions available yet", true);
+    }
+    return;
+  }
+  if (pts.length === 1) {
+    map.setView(pts[0], 19);
+  } else {
+    map.fitBounds(L.latLngBounds(pts), { padding: [80, 80], maxZoom: 20 });
+  }
+  relayoutDroneMarkers();
+  showToast(`Fitted map to ${pts.length} drone(s)`, false);
+}
+
 function markFenceInputsDirty() {
   fenceInputsDirty = true;
 }
@@ -2991,6 +3161,19 @@ function updateUI(st) {
         delete droneTrails[k];
         delete droneTrailCoords[k];
       });
+      Object.keys(droneMarkers).forEach((k) => {
+        if (map) map.removeLayer(droneMarkers[k]);
+        delete droneMarkers[k];
+        delete droneIconKeys[k];
+      });
+      Object.keys(droneTrueDots).forEach((k) => {
+        if (map) map.removeLayer(droneTrueDots[k]);
+        delete droneTrueDots[k];
+      });
+      Object.keys(droneLeaderLines).forEach((k) => {
+        if (map) map.removeLayer(droneLeaderLines[k]);
+        delete droneLeaderLines[k];
+      });
       if (goalMarker && map) { map.removeLayer(goalMarker); goalMarker = null; }
       if (routeLine && map) { map.removeLayer(routeLine); routeLine = null; }
     } else if (lastHomeOriginKey === null) {
@@ -3134,20 +3317,198 @@ function updateUI(st) {
     }
   }
 
+  function computeDeoverlappedPoints(entries) {
+    const n = entries.length;
+    if (n === 0) return {};
+    const origPts = entries.map((e) => {
+      const lp = map.latLngToLayerPoint(e.latlon);
+      return { x: lp.x, y: lp.y };
+    });
+    const curPts = origPts.map((p) => ({ x: p.x, y: p.y }));
+    // Deterministic radial micro-seed only when two drones project onto virtually identical pixels
+    for (let i = 0; i < n; i++) {
+      for (let j = i + 1; j < n; j++) {
+        if (Math.hypot(curPts[j].x - curPts[i].x, curPts[j].y - curPts[i].y) < 0.75) {
+          const ang = (2 * Math.PI * j) / Math.max(1, n);
+          curPts[j].x += Math.cos(ang) * 2.0;
+          curPts[j].y += Math.sin(ang) * 2.0;
+        }
+      }
+    }
+    const minSepFor = (a, b) => ((a.isStale || b.isStale) ? 38.0 : MIN_MARKER_SEP_PX);
+    // Phase 1: repulsion + light tether back to true point so formation geometry stays oriented
+    for (let iter = 0; iter < 45; iter++) {
+      for (let i = 0; i < n; i++) {
+        for (let j = i + 1; j < n; j++) {
+          const need = minSepFor(entries[i], entries[j]);
+          let dx = curPts[j].x - curPts[i].x;
+          let dy = curPts[j].y - curPts[i].y;
+          let d = Math.hypot(dx, dy);
+          if (d < 1e-4) {
+            const ang = (2 * Math.PI * (i + 1)) / Math.max(1, n);
+            dx = Math.cos(ang);
+            dy = Math.sin(ang);
+            d = 1.0;
+          }
+          if (d < need) {
+            const push = ((need - d) * 0.52) / d;
+            curPts[i].x -= dx * push;
+            curPts[i].y -= dy * push;
+            curPts[j].x += dx * push;
+            curPts[j].y += dy * push;
+          }
+        }
+      }
+      for (let i = 0; i < n; i++) {
+        curPts[i].x += (origPts[i].x - curPts[i].x) * 0.10;
+        curPts[i].y += (origPts[i].y - curPts[i].y) * 0.10;
+      }
+    }
+    // Phase 2: strict minimum separation pass with no spring-back
+    for (let iter = 0; iter < 40; iter++) {
+      let moved = false;
+      for (let i = 0; i < n; i++) {
+        for (let j = i + 1; j < n; j++) {
+          const need = minSepFor(entries[i], entries[j]);
+          let dx = curPts[j].x - curPts[i].x;
+          let dy = curPts[j].y - curPts[i].y;
+          let d = Math.hypot(dx, dy);
+          if (d < 1e-4) {
+            const ang = (2 * Math.PI * (j + 1)) / Math.max(1, n);
+            dx = Math.cos(ang);
+            dy = Math.sin(ang);
+            d = 1.0;
+          }
+          if (d < need) {
+            const push = ((need - d) * 0.55) / d;
+            curPts[i].x -= dx * push;
+            curPts[i].y -= dy * push;
+            curPts[j].x += dx * push;
+            curPts[j].y += dy * push;
+            moved = true;
+          }
+        }
+      }
+      if (!moved) break;
+    }
+    const out = {};
+    for (let i = 0; i < n; i++) {
+      const dispLL = map.layerPointToLatLng(L.point(curPts[i].x, curPts[i].y));
+      const offsetPx = Math.hypot(curPts[i].x - origPts[i].x, curPts[i].y - origPts[i].y);
+      out[entries[i].did] = { dispLL, offsetPx };
+    }
+    return out;
+  }
+
+  window.relayoutDroneMarkers = function relayoutDroneMarkers() {
+    if (!map) return;
+    const dronesObj = latestDronesSnapshot || {};
+    const orderedIds = Object.keys(dronesObj).sort((a, b) => Number(a) - Number(b));
+    const entries = [];
+    for (const did of orderedIds) {
+      const d = dronesObj[did];
+      if (!d || !Array.isArray(d.latlon)) continue;
+      const ds = d.state || {};
+      const isStale = Boolean(d.stale || d.health_status === "LOST" || ds.alive === false || ds.comms_healthy === false);
+      entries.push({ did, latlon: [d.latlon[0], d.latlon[1]], isStale, d });
+    }
+    const placed = computeDeoverlappedPoints(entries);
+    for (const entry of entries) {
+      const { did, latlon, isStale, d } = entry;
+      const ds = d.state || {};
+      const mv = d.mavros || {};
+      const isLead = Number(did) === Number(latestLeadIdSnapshot);
+      const baseColor = droneColor(did);
+      const lineColor = isStale ? "#ef4444" : baseColor;
+      const posInfo = placed[did] || { dispLL: L.latLng(latlon[0], latlon[1]), offsetPx: 0.0 };
+
+      if (!droneTrueDots[did]) {
+        droneTrueDots[did] = L.circleMarker(latlon, {
+          radius: 3.5,
+          color: isStale ? "#ef4444" : (isLead ? "#ffffff" : "#0f172a"),
+          weight: 1.5,
+          fillColor: isStale ? "#64748b" : baseColor,
+          fillOpacity: 0.95,
+          interactive: false,
+        }).addTo(map);
+      } else {
+        droneTrueDots[did].setLatLng(latlon).setStyle({
+          color: isStale ? "#ef4444" : (isLead ? "#ffffff" : "#0f172a"),
+          fillColor: isStale ? "#64748b" : baseColor,
+        });
+      }
+
+      if (posInfo.offsetPx > 3.5) {
+        const seg = [latlon, [posInfo.dispLL.lat, posInfo.dispLL.lng]];
+        if (!droneLeaderLines[did]) {
+          droneLeaderLines[did] = L.polyline(seg, {
+            color: lineColor,
+            weight: 1.6,
+            opacity: 0.85,
+            dashArray: "3,3",
+            interactive: false,
+          }).addTo(map);
+        } else {
+          droneLeaderLines[did].setLatLngs(seg).setStyle({ color: lineColor, opacity: 0.85 });
+        }
+      } else if (droneLeaderLines[did]) {
+        droneLeaderLines[did].setLatLngs([]);
+      }
+
+      const iconKey = `${baseColor}|${isLead}|${isStale}`;
+      const label = isStale
+        ? `D${did} STALE / NOT REPORTING${d.last_valid_age_s != null ? ` (last seen ${Number(d.last_valid_age_s).toFixed(1)}s ago)` : ""}`
+        : `${isLead ? "LEAD " : ""}D${did} ${mv.mode || ""} z=${ds.z != null ? ds.z.toFixed(2) : "-"}m err=${d.error_m != null ? d.error_m.toFixed(2) : "-"}m`;
+      const makeIcon = () => L.divIcon({
+        className: "drone-div-icon",
+        iconSize: [22, 22],
+        iconAnchor: [11, 11],
+        html: `<div class="drone-pin-wrap">`
+          + `<div class="drone-pin${isLead ? " lead" : ""}${isStale ? " stale" : ""}" style="background:${isStale ? "#334155" : baseColor};">D${did}</div>`
+          + (isStale ? `<div class="drone-stale-tag">STALE</div>` : "")
+          + `</div>`,
+      });
+      const zOff = isLead ? 600 : (isStale ? 400 : 200 + Number(did));
+      if (!droneMarkers[did]) {
+        droneMarkers[did] = L.marker(posInfo.dispLL, {
+          icon: makeIcon(),
+          zIndexOffset: zOff,
+        }).bindTooltip(label, { direction: "top", offset: [0, -12], className: "swarm-label" }).addTo(map);
+        droneMarkers[did].on("click", (ev) => {
+          L.DomEvent.stopPropagation(ev);
+          onDroneClicked(Number(did));
+        });
+        droneIconKeys[did] = iconKey;
+      } else {
+        droneMarkers[did].setLatLng(posInfo.dispLL);
+        droneMarkers[did].setZIndexOffset(zOff);
+        if (droneIconKeys[did] !== iconKey) {
+          droneMarkers[did].setIcon(makeIcon());
+          droneIconKeys[did] = iconKey;
+        }
+        droneMarkers[did].setTooltipContent(label);
+      }
+    }
+  };
+
   let html = "";
   const drones = st.drones || {};
+  latestDronesSnapshot = drones;
+  latestLeadIdSnapshot = leadId;
   for (const did of Object.keys(drones).sort((a, b) => Number(a) - Number(b))) {
     const d = drones[did];
     const ds = d.state || {};
     const mv = d.mavros || {};
-    const isLost = d.health_status === "LOST" || ds.alive === false;
-    const color = isLost ? "#ef4444" : (mv.mode === "OFFBOARD" ? "#22c55e" : "#f59e0b");
+    const isLead = Number(did) === Number(leadId);
+    const isStale = Boolean(d.stale || d.health_status === "LOST" || ds.alive === false || ds.comms_healthy === false);
+    const baseColor = droneColor(did);
+    const statusColor = isStale ? "#ef4444" : (mv.mode === "OFFBOARD" ? "#22c55e" : "#f59e0b");
     if (map && d.latlon) {
       const ll = [d.latlon[0], d.latlon[1]];
       if (!droneTrails[did]) {
         droneTrailCoords[did] = [ll];
-        droneTrails[did] = L.polyline(droneTrailCoords[did], { color, weight: 2, opacity: 0.45 }).addTo(map);
-      } else {
+        droneTrails[did] = L.polyline(droneTrailCoords[did], { color: baseColor, weight: 2, opacity: 0.45 }).addTo(map);
+      } else if (!isStale) {
         const pts = droneTrailCoords[did];
         const prev = pts[pts.length - 1];
         if (!prev || Math.hypot(prev[0] - ll[0], prev[1] - ll[1]) > 1e-6) {
@@ -3156,41 +3517,20 @@ function updateUI(st) {
           droneTrails[did].setLatLngs(pts);
         }
       }
-      const isLead = Number(did) === Number(leadId);
-      const markerColor = isLost ? "#ef4444" : (isLead ? "#38bdf8" : color);
-      const label = `${isLead ? "LEAD " : ""}D${did} ${mv.mode || ""} z=${ds.z != null ? ds.z.toFixed(2) : "-"}m err=${d.error_m != null ? d.error_m.toFixed(2) : "-"}m`;
-      if (!droneMarkers[did]) {
-        droneMarkers[did] = L.circleMarker(ll, {
-          radius: isLead ? 9 : 7,
-          color: isLead ? "#ffffff" : "#0f172a",
-          weight: isLead ? 3 : 2,
-          fillColor: markerColor,
-          fillOpacity: 1.0,
-        }).bindTooltip(label, { permanent: true, direction: "right", offset: [8, 0], className: "swarm-label" }).addTo(map);
-        droneMarkers[did].on("click", (ev) => {
-          L.DomEvent.stopPropagation(ev);
-          onDroneClicked(Number(did));
-        });
-      } else {
-        droneMarkers[did].setLatLng(ll).setStyle({
-          radius: isLead ? 9 : 7,
-          color: isLead ? "#ffffff" : "#0f172a",
-          weight: isLead ? 3 : 2,
-          fillColor: markerColor,
-        });
-        droneMarkers[did].setTooltipContent(label);
-      }
     }
-    html += `<div class="drone-item ${isLost ? "lost" : ""}" data-drone="${did}">
+    const statusText = isStale
+      ? `STALE / NOT REPORTING${d.last_valid_age_s != null ? ` (${Number(d.last_valid_age_s).toFixed(1)}s)` : ""}`
+      : (mv.mode || d.health_status);
+    html += `<div class="drone-item ${isStale ? "lost" : ""}" data-drone="${did}">
       <div style="display:flex;justify-content:space-between;align-items:center;font-weight:700;">
-        <span>Drone ${did} ${isLead ? '<span class="badge info">LEAD</span>' : ""}</span>
-        <span style="color:${color}">${isLost ? "LOST" : (mv.mode || d.health_status)}</span>
+        <span><span class="drone-color-swatch" style="background:${baseColor};"></span>Drone ${did} ${isLead ? '<span class="badge info">LEAD</span>' : ""}</span>
+        <span style="color:${statusColor}">${statusText}</span>
       </div>
       <div class="mono" style="color:var(--muted);margin-top:2px;">
-        ENU: ${ds.x != null ? `(${ds.x.toFixed(2)}, ${ds.y.toFixed(2)}, ${ds.z.toFixed(2)})` : "-"} | err=${d.error_m != null ? d.error_m.toFixed(3) + "m" : "-"}
+        ENU: ${ds.x != null ? `(${ds.x.toFixed(2)}, ${ds.y.toFixed(2)}, ${ds.z.toFixed(2)})` : "- (stale)"} | err=${d.error_m != null ? d.error_m.toFixed(3) + "m" : "-"}
       </div>
       <div class="mono" style="color:var(--muted);">
-        GPS: ${d.latlon ? `${d.latlon[0].toFixed(6)}, ${d.latlon[1].toFixed(6)}` : "waiting..."}
+        GPS: ${d.latlon ? `${d.latlon[0].toFixed(6)}, ${d.latlon[1].toFixed(6)}${d.position_is_last_known ? " (last known)" : ""}` : "waiting..."}
       </div>
       <div class="btn-row" style="margin-top:4px;">
         <button style="padding:3px 8px;font-size:0.72rem;" onclick="onDroneClicked(${did})">Set Lead &amp; Cam</button>
@@ -3198,13 +3538,14 @@ function updateUI(st) {
     </div>`;
   }
   document.getElementById("droneList").innerHTML = html;
+  relayoutDroneMarkers();
 }
 
 async function refreshState() {
   try {
     const res = await fetch("/api/state", { cache: "no-store" });
     if (res.ok) updateUI(await res.json());
-  } catch (_err) {
+  } catch (err) {
     if (clientRelocateStartedMs) {
       const elapsedS = (Date.now() - clientRelocateStartedMs) / 1000.0;
       setRelocationControlsLocked(
@@ -3213,6 +3554,8 @@ async function refreshState() {
         elapsedS,
         relocateEstRestartS
       );
+    } else if (err && !(err instanceof TypeError)) {
+      console.error("SwarmNet UI refresh error:", err);
     }
   }
 }
@@ -3340,6 +3683,8 @@ class MapUINode:
                 "vz": clean(msg.vz),
                 "alive": bool(msg.alive),
                 "comms_healthy": bool(msg.comms_healthy),
+                "timestamp": round(float(msg.timestamp), 3) if isfinite(msg.timestamp) else None,
+                "received_wall_s": round(time.time(), 3),
             },
         )
 

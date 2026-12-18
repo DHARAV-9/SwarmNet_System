@@ -608,3 +608,69 @@ def test_http_nofly_detour_and_rejections() -> None:
         assert code_blk_r == 409
     finally:
         server.server_close()
+
+
+def test_map_ui_state_retains_last_known_latlon_on_stale_and_clears_on_relocate() -> None:
+    """Killed/stale drones remain marked stale with last-known coordinates until world origin relocates."""
+    ref_zrh = WorldGeoReference(47.397971, 8.546164, 47.45)
+    store = MapUIState(2)
+    store.update_mission_status({
+        "state": "IDLE",
+        "world_geo_origin": {"lat0_deg": ref_zrh.lat0_deg, "lon0_deg": ref_zrh.lon0_deg, "alt0_m": ref_zrh.alt0_m},
+    })
+    store.update_drone_state(1, {"x": 2.0, "y": -1.0, "z": 2.5, "alive": True, "comms_healthy": True, "timestamp": 100.0})
+    store.update_drone_state(2, {"x": -2.0, "y": 1.0, "z": 2.5, "alive": True, "comms_healthy": True, "timestamp": 100.0})
+    snap_ok = store.snapshot()
+    assert snap_ok["drones"]["1"]["stale"] is False
+    assert snap_ok["drones"]["1"]["state"]["timestamp"] == 100.0
+    assert snap_ok["drones"]["2"]["stale"] is False
+
+    # Drone 2 dies: telemetry becomes NaN -> None, alive=False, LOST
+    store.update_drone_state(2, {"x": None, "y": None, "z": None, "alive": False, "comms_healthy": False, "timestamp": 103.0})
+    store.update_health({"states": {"1": "HEALTHY", "2": "LOST"}})
+    snap_kill = store.snapshot()
+    assert snap_kill["drones"]["1"]["stale"] is False
+    d2 = snap_kill["drones"]["2"]
+    assert d2["stale"] is True
+    assert d2["position_is_last_known"] is True
+    assert d2["latlon"][0] == pytest.approx(ref_zrh.world_enu_to_latlon(-2.0, 1.0, 2.5)[0], abs=1e-7)
+    assert d2["last_valid_age_s"] is not None
+
+    # Origin change resets cached local positions
+    ref_ind = WorldGeoReference(22.307971, 73.206164, -11.3)
+    store.update_mission_status({
+        "state": "IDLE",
+        "world_geo_origin": {"lat0_deg": ref_ind.lat0_deg, "lon0_deg": ref_ind.lon0_deg, "alt0_m": ref_ind.alt0_m},
+    })
+    assert store.last_valid_xyz == {}
+
+
+def test_map_ui_html_marker_deoverlap_stale_and_fit_controls() -> None:
+    """Served HTML declares isLead before droneList use and includes distinct colors, de-overlap, stale, and Fit All."""
+    server = make_map_http_server("0.0.0.0", 0, _FakeBackend())
+    handler_cls = server.RequestHandlerClass
+    try:
+        code, body_html = _dispatch(handler_cls, b"GET / HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n")
+        assert code == 200
+        html = body_html.decode("utf-8")
+        for token in (
+            "fitAllDronesBtn",
+            "Fit All Drones",
+            "fitAllDrones()",
+            "DRONE_COLORS",
+            "computeDeoverlappedPoints",
+            "droneLeaderLines",
+            "droneTrueDots",
+            "relayoutDroneMarkers",
+            "STALE / NOT REPORTING",
+            "drone-pin",
+            "drone-stale-tag",
+        ):
+            assert token in html
+        # Regression check: const isLead must precede if (map && d.latlon) in updateUI loop
+        idx_loop = html.index("for (const did of Object.keys(drones)")
+        idx_islead = html.index("const isLead =", idx_loop)
+        idx_mapblock = html.index("if (map && d.latlon)", idx_loop)
+        assert idx_islead < idx_mapblock
+    finally:
+        server.server_close()

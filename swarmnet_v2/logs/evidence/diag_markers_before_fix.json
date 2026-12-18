@@ -1,0 +1,38 @@
+{
+  "diagnostic": "Why only D1 is visible on Leaflet map (measured BEFORE any code edits)",
+  "q1_api_state_and_timestamps": {
+    "api_state_lists_all_5": true,
+    "all_5_alive_and_comms_healthy": true,
+    "drones_summary": {
+      "1": {"alive": true, "comms_healthy": true, "health": "HEALTHY", "enu_xy": [-2.0315, -0.9998], "api_timestamp": null, "ros_topic_age_s": 0.0},
+      "2": {"alive": true, "comms_healthy": true, "health": "HEALTHY", "enu_xy": [0.0125, -0.9845], "api_timestamp": null, "ros_topic_age_s": 0.103},
+      "3": {"alive": true, "comms_healthy": true, "health": "HEALTHY", "enu_xy": [1.9756, -1.0013], "api_timestamp": null, "ros_topic_age_s": 0.093},
+      "4": {"alive": true, "comms_healthy": true, "health": "HEALTHY", "enu_xy": [-1.0086, 1.0258], "api_timestamp": null, "ros_topic_age_s": 0.113},
+      "5": {"alive": true, "comms_healthy": true, "health": "HEALTHY", "enu_xy": [1.0268, 0.9984], "api_timestamp": null, "ros_topic_age_s": 0.101}
+    },
+    "timestamp_finding": "ROS2 /swarm/drone_1..5/state messages have fresh timestamps (age <= 0.113 s), but MapUINode._on_drone drops msg.timestamp so state.timestamp in /api/state is null. Also MapUIState overwrites finite x/y/z with None when telemetry becomes NaN on drone kill."
+  },
+  "q2_frontend_filtering_and_console": {
+    "filtered_by_lead_fence_or_viewport": false,
+    "uncaught_console_errors": 0,
+    "swallowed_runtime_error": "ReferenceError: isLead is not defined at updateUI (http://127.0.0.1:8080/:1921:30) caught silently by refreshState() catch (_err)",
+    "rendered_droneMarkers_keys": ["1"],
+    "live_vehicles_sidebar_populated": false
+  },
+  "q3_zoom18_pixel_overlap": {
+    "zoom": 18,
+    "viewport_size_px": [1142, 762],
+    "container_points_px": {
+      "1": [712, 437],
+      "2": [717, 437],
+      "3": [722, 438],
+      "4": [714, 433],
+      "5": [720, 433]
+    },
+    "adjacent_center_distances_px": [4.47, 5.0, 5.0, 5.0, 5.1, 5.39, 6.0],
+    "circle_marker_size_px": [14, 14],
+    "tooltip_size_px": [204.05, 22.5],
+    "would_overlap_if_all_5_rendered": true
+  },
+  "root_cause": "Primary bug: `const isLead = ...` was declared inside `if (map && d.latlon) { ... }` at map_ui_node.py:3159 and referenced outside that block at line 3186, throwing ReferenceError on drone 1 (`did='1'`) that refreshState() silently caught, halting rendering before D2-D5 or LIVE VEHICLES were drawn. Secondary issues: (a) 2 m spacing at zoom 18 is only 4.5-6.0 px apart vs 14 px markers and 204 px permanent tooltips, causing heavy overlap once fixed; (b) MapUINode._on_drone drops timestamps and MapUIState clears latlon when stale x/y/z become NaN."
+}
