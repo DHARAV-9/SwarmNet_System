@@ -1,0 +1,26 @@
+{
+  "step": "Leaflet D1-D5 visibility, distinct colors/labels, Fit All Drones, de-overlap leader lines, and STALE marker verification",
+  "diagnostic_evidence": "swarmnet_v2/logs/evidence/diag_markers_before_fix.json",
+  "api_state_healthy": "swarmnet_v2/logs/evidence/fix_markers_api_state.json",
+  "api_state_stale": "swarmnet_v2/logs/evidence/fix_markers_stale_state.json",
+  "screenshots": {
+    "zoom_16": "swarmnet_v2/logs/evidence/fix_markers_zoom16.png",
+    "zoom_18_landing": "swarmnet_v2/logs/evidence/fix_markers_zoom18.png",
+    "zoom_20_fit_all": "swarmnet_v2/logs/evidence/fix_markers_zoom20.png",
+    "post_kill_drone3_stale": "swarmnet_v2/logs/evidence/fix_markers_stale_drone3.png"
+  },
+  "console_errors": 0,
+  "page_errors": 0,
+  "zoom_checks": {
+    "zoom_18": {"count": 5, "overlaps": 0, "min_center_dist_px": 31.1, "leader_active_count": 5},
+    "zoom_16": {"count": 5, "overlaps": 0, "min_center_dist_px": 31.8, "leader_active_count": 5},
+    "zoom_20_via_fitAllDronesBtn": {"count": 5, "overlaps": 0, "min_center_dist_px": 31.6, "leader_active_count": 5}
+  },
+  "killed_drone3_check": {
+    "killed_px4_instance": 2,
+    "api_state_drone3": {"alive": false, "stale": true, "position_is_last_known": true, "health_status": "LOST"},
+    "browser_dom_drone3": {"pin_class": "drone-pin stale", "badge_text": "STALE", "sidebar_status_prefix": "STALE / NOT REPORTING"},
+    "overlaps_after_kill": 0,
+    "min_center_dist_px_after_kill": 31.8
+  }
+}
