@@ -101,6 +101,7 @@ class MasterNode(Node):
         self.declare_parameter("geofence_center_lon", float("nan"))
         self.declare_parameter("nofly_zones_json", "[]")
         self.declare_parameter("nofly_safety_margin_m", DEFAULT_NOFLY_MARGIN_M)
+        self.declare_parameter("arrival_action_json", "")
         self.declare_parameter("mission_stale_timeout_s", 1.5)
         self.declare_parameter("geo_ref_drone_id", 1)
         self.declare_parameter("geo_ref_origin_world_enu", [0.0, 0.0, 0.0])
@@ -199,6 +200,11 @@ class MasterNode(Node):
         self._last_max_drone_error_m: float | None = None
         self._last_health_snapshot: HealthSnapshot | None = None
         self._lead_reject_reason: str | None = None
+        self._arrival_home_xy: tuple[float, float] = (0.0, 0.0)
+        self._arrival_prompt_pending: bool = False
+        self._arrival_seq: int = 0
+        self._arrival_chained_count: int = 0
+        self._arrival_return_in_progress: bool = False
         self._dirty = True
         self._recent_events: list[dict] = []
         self.fault_injector = FaultInjector()
@@ -231,6 +237,7 @@ class MasterNode(Node):
         self.create_subscription(NavSatFix, "/swarm/goal", self._on_geo_goal, 10)
         self.create_subscription(String, "/swarm/route", self._on_geo_route, 10)
         self.create_subscription(String, "/swarm/nofly", self._on_nofly_msg, qos)
+        self.create_subscription(String, "/swarm/arrival_action", self._on_arrival_action_msg, 10)
         self.create_subscription(Twist, "/swarm/lead_teleop", self._on_lead_teleop, 10)
         self.create_subscription(Empty, "/swarm/goal/cancel", self._on_cancel_msg, 10)
         self.create_service(Trigger, "/swarm/cancel", self._on_cancel_srv)
@@ -396,6 +403,8 @@ class MasterNode(Node):
             self._emit_status_now()
             self.get_logger().info(f"LEAD_DRONE_CANCEL state={self.lead_drone.state} reason={reason}")
             return self.lead_drone.state
+        self._arrival_prompt_pending = False
+        self._arrival_return_in_progress = False
         self.virtual_leader.cancel(reason)
         step = self.virtual_leader.step(dt_s=0.0, now_mono=time.monotonic(), max_drone_error_m=self._last_max_drone_error_m)
         self._last_leader_step = step
@@ -622,6 +631,87 @@ class MasterNode(Node):
         )
         self._emit_status_now()
 
+    def _parse_and_validate_arrival_action(self, raw_json: str) -> str:
+        txt = str(raw_json or "").strip()
+        if not txt:
+            raise ValueError("arrival_action_json must not be empty")
+        data = json.loads(txt)
+        if not isinstance(data, dict):
+            raise ValueError("arrival action payload must be a JSON object")
+        action = str(data.get("action") or "").strip().lower()
+        if action not in ("add_waypoint", "return_home", "finish"):
+            raise ValueError(f"Unsupported arrival action {action!r}; expected add_waypoint, return_home, or finish")
+        if self.lead_drone.lead_drone_id is not None:
+            raise ValueError("Arrival actions apply only in waypoint mode (Clear Lead first)")
+        if self.virtual_leader.active:
+            raise ValueError(f"Cannot run arrival action '{action}' while virtual leader is {self.virtual_leader.state}")
+        if action == "return_home":
+            hx, hy = self._arrival_home_xy
+            preset, grid_width, spacing_m, altitude_m, _uh, _reb = self._config()
+            slots = preset_slots(
+                preset,
+                self.n_drones,
+                spacing_m=spacing_m,
+                altitude_m=altitude_m,
+                grid_width=grid_width,
+                center_x=0.0,
+                center_y=0.0,
+            )
+            offsets = [(s.x, s.y) for s in slots]
+            ok_fence, reason_fence = check_geofence((hx, hy), offsets, altitude_m, self.geofence)
+            if not ok_fence:
+                raise ValueError(f"Return home blocked by geofence: {reason_fence}")
+            if self.nofly_zones:
+                r_form = formation_bounding_radius_m(offsets)
+                nf_plan = plan_around_nofly_zones(
+                    (self.virtual_leader.center_x, self.virtual_leader.center_y),
+                    [(hx, hy)],
+                    self.nofly_zones,
+                    formation_radius_m=r_form,
+                    safety_margin_m=self.nofly_safety_margin_m,
+                    geofence=self.geofence,
+                )
+                if not nf_plan.ok:
+                    raise ValueError(f"Return home blocked by virtual no-fly zone: {nf_plan.reason}")
+            stale = self.health_monitor.first_stale_drone(time.monotonic(), self.mission_stale_timeout_s)
+            if stale is not None:
+                raise ValueError(f"Cannot return home: {stale[1]}")
+        return action
+
+    def _execute_arrival_action(self, action: str) -> None:
+        now_mono = time.monotonic()
+        now_wall = time.time()
+        if action == "add_waypoint":
+            self._arrival_prompt_pending = False
+            self.virtual_leader.prepare_chain("holding at arrived point — add chained waypoint(s) to continue")
+            step = self.virtual_leader.step(dt_s=0.0, now_mono=now_mono, max_drone_error_m=self._last_max_drone_error_m)
+            self._last_leader_step = step
+            self._publish_mission_status(step, now_wall)
+            self.get_logger().info(f"ARRIVAL_ACTION action=add_waypoint center=({self.virtual_leader.center_x:.2f}, {self.virtual_leader.center_y:.2f})")
+            return
+        if action == "return_home":
+            hx, hy = self._arrival_home_xy
+            self.get_logger().info(f"ARRIVAL_ACTION action=return_home target=({hx:.2f}, {hy:.2f})")
+            self._start_world_goal(hx, hy, is_return_home=True)
+            return
+        if action == "finish":
+            self._arrival_prompt_pending = False
+            self._arrival_return_in_progress = False
+            self._arrival_chained_count = 0
+            self.virtual_leader.finish("mission finished; holding position")
+            self._arrival_home_xy = self.virtual_leader.center_xy
+            step = self.virtual_leader.step(dt_s=0.0, now_mono=now_mono, max_drone_error_m=self._last_max_drone_error_m)
+            self._last_leader_step = step
+            self._publish_mission_status(step, now_wall)
+            self.get_logger().info(f"ARRIVAL_ACTION action=finish center=({self.virtual_leader.center_x:.2f}, {self.virtual_leader.center_y:.2f})")
+
+    def _on_arrival_action_msg(self, msg: String) -> None:
+        try:
+            action = self._parse_and_validate_arrival_action(msg.data)
+            self._execute_arrival_action(action)
+        except (ValueError, TypeError, RuntimeError, json.JSONDecodeError) as exc:
+            self.get_logger().warning(f"ARRIVAL_ACTION_REJECTED: {exc}")
+
     def _on_parameters_set(self, params) -> SetParametersResult:
         values = {
             "formation_preset": str(self.get_parameter("formation_preset").value),
@@ -637,6 +727,7 @@ class MasterNode(Node):
             "geofence_center_lon": float(self.get_parameter("geofence_center_lon").value),
             "nofly_zones_json": str(self.get_parameter("nofly_zones_json").value),
             "nofly_safety_margin_m": float(self.get_parameter("nofly_safety_margin_m").value),
+            "arrival_action_json": str(self.get_parameter("arrival_action_json").value),
             "mission_goal_x": float(self.get_parameter("mission_goal_x").value),
             "mission_goal_y": float(self.get_parameter("mission_goal_y").value),
             "mission_goal_seq": int(self.get_parameter("mission_goal_seq").value),
@@ -648,6 +739,7 @@ class MasterNode(Node):
         formation_changed = False
         geofence_changed = False
         nofly_changed = False
+        arrival_action_seen = False
         lat_changed = False
         lon_changed = False
         lead_param_seen = False
@@ -660,6 +752,8 @@ class MasterNode(Node):
                 geofence_changed = True
             if p.name in nofly_keys:
                 nofly_changed = True
+            if p.name == "arrival_action_json":
+                arrival_action_seen = True
             if p.name == "geofence_center_lat":
                 lat_changed = True
             if p.name == "geofence_center_lon":
@@ -669,6 +763,7 @@ class MasterNode(Node):
         cand_fence: GeofenceConfig | None = None
         cand_fence_warn: str | None = None
         cand_nofly: tuple[tuple[NoFlyZone, ...], tuple[InflatedNoFlyZone, ...]] | None = None
+        cand_arrival_action: str | None = None
         try:
             normalize_preset(str(values["formation_preset"]))
             gw = int(values["grid_width"])
@@ -700,6 +795,8 @@ class MasterNode(Node):
                     str(values["nofly_zones_json"]),
                     margin_m=float(values["nofly_safety_margin_m"]),
                 )
+            if arrival_action_seen:
+                cand_arrival_action = self._parse_and_validate_arrival_action(str(values["arrival_action_json"]))
             self.safety_monitor.update_limits(
                 min_separation_m=float(values["min_separation_m"]),
                 max_speed_mps=float(values["max_speed_mps"]),
@@ -736,6 +833,8 @@ class MasterNode(Node):
             self._emit_status_now()
         if lead_param_seen:
             self._apply_lead_selection(new_lead_id, float(values["altitude_m"]))
+        if cand_arrival_action is not None:
+            self._execute_arrival_action(cand_arrival_action)
         if gseq != self._last_goal_seq:
             self._last_goal_seq = gseq
             self._start_world_goal(float(values["mission_goal_x"]), float(values["mission_goal_y"]))
@@ -790,12 +889,26 @@ class MasterNode(Node):
         )
         self._on_tick()
 
+    def _record_mission_launch(self, *, is_return_home: bool) -> None:
+        if is_return_home:
+            self._arrival_return_in_progress = True
+            self._arrival_prompt_pending = False
+            return
+        if self.virtual_leader.state == "ARRIVED":
+            self._arrival_chained_count += 1
+        else:
+            self._arrival_home_xy = (self.virtual_leader.center_x, self.virtual_leader.center_y)
+            self._arrival_chained_count = 0
+        self._arrival_return_in_progress = False
+        self._arrival_prompt_pending = False
+
     def _start_world_goal(
         self,
         goal_x: float,
         goal_y: float,
         *,
         goal_latlon: tuple[float, float] | None = None,
+        is_return_home: bool = False,
     ) -> bool:
         now_mono = time.monotonic()
         preset, grid_width, spacing_m, altitude_m, _use_h, _reb = self._config()
@@ -914,10 +1027,15 @@ class MasterNode(Node):
             return False
 
         if nf_detour_wps is not None:
+            self._record_mission_launch(is_return_home=is_return_home)
             plan = self.virtual_leader.set_route(list(nf_detour_wps), now_mono=now_mono)
             self._mission_assign_epoch += 1
             self._dirty = True
             step = self.virtual_leader.step(dt_s=0.0, now_mono=now_mono, max_drone_error_m=self._last_max_drone_error_m)
+            if step.state == "ARRIVED":
+                self._arrival_prompt_pending = True
+                self._arrival_seq += 1
+                self._arrival_return_in_progress = False
             self._last_leader_step = step
             self._publish_mission_status(step, time.time())
             self.get_logger().info(
@@ -926,10 +1044,15 @@ class MasterNode(Node):
             )
             return True
 
+        self._record_mission_launch(is_return_home=is_return_home)
         self.virtual_leader.set_goal(goal_x, goal_y, now_mono=now_mono)
         self._mission_assign_epoch += 1
         self._dirty = True
         step = self.virtual_leader.step(dt_s=0.0, now_mono=now_mono, max_drone_error_m=self._last_max_drone_error_m)
+        if step.state == "ARRIVED":
+            self._arrival_prompt_pending = True
+            self._arrival_seq += 1
+            self._arrival_return_in_progress = False
         self._last_leader_step = step
         self._publish_mission_status(step, time.time())
         self.get_logger().info(f"MISSION_GOAL_WORLD target=({goal_x:.2f}, {goal_y:.2f})")
@@ -1016,10 +1139,14 @@ class MasterNode(Node):
             self.get_logger().warning(f"ROUTE_BLOCKED_STALE {reason}")
             return False
 
+        self._record_mission_launch(is_return_home=False)
         plan = self.virtual_leader.set_route(planned_wps_xy, now_mono=now_mono)
         self._mission_assign_epoch += 1
         self._dirty = True
         step = self.virtual_leader.step(dt_s=0.0, now_mono=now_mono, max_drone_error_m=self._last_max_drone_error_m)
+        if step.state == "ARRIVED":
+            self._arrival_prompt_pending = True
+            self._arrival_seq += 1
         self._last_leader_step = step
         self._publish_mission_status(step, time.time())
         self.get_logger().info(
@@ -1137,6 +1264,13 @@ class MasterNode(Node):
         leader_step = self.virtual_leader.step(dt_s=dt_s, now_mono=now_mono, max_drone_error_m=max_err)
         self._last_leader_step = leader_step
         if leader_step.changed_state:
+            if leader_step.state == "ARRIVED":
+                self._arrival_prompt_pending = True
+                self._arrival_seq += 1
+                self._arrival_return_in_progress = False
+            elif leader_step.state in ("CANCELLED", "PAUSED_STALE", "HALTED_ERROR_TIMEOUT"):
+                self._arrival_prompt_pending = False
+                self._arrival_return_in_progress = False
             self.get_logger().info(
                 f"MISSION_STATE state={leader_step.state} center=({leader_step.center_xy[0]:.2f}, {leader_step.center_xy[1]:.2f}) "
                 f"reason={leader_step.reason}"
@@ -1377,9 +1511,21 @@ class MasterNode(Node):
             mission_reason=mission_reason,
             max_drone_speed_mps=max_speed,
         )
+        mission_home_latlon = None
+        if self.geo_ref is not None:
+            mhlat, mhlon, _ = self.geo_ref.world_enu_to_latlon(self._arrival_home_xy[0], self._arrival_home_xy[1], 0.0)
+            mission_home_latlon = [mhlat, mhlon]
         payload = {
             "wall_time_s": now_wall,
             "mission_active": bool(mission_active),
+            "arrival_prompt_pending": bool(self._arrival_prompt_pending and not in_lead_mode and active_state == "ARRIVED"),
+            "arrival_seq": int(self._arrival_seq),
+            "arrival_chained_count": int(self._arrival_chained_count),
+            "arrival_at_home": bool(
+                math.hypot(center_xy[0] - self._arrival_home_xy[0], center_xy[1] - self._arrival_home_xy[1]) <= 0.6
+            ),
+            "mission_home_enu": [round(self._arrival_home_xy[0], 4), round(self._arrival_home_xy[1], 4)],
+            "mission_home_latlon": mission_home_latlon,
             "relocate_allowed": bool(relocate_ok),
             "relocate_blocked_reason": "" if relocate_ok else relocate_reason,
             "flat_ground_note": (

@@ -548,6 +548,32 @@ class VirtualLeader:
         self.state = STATE_PAUSED_STALE
         self.reason = reason
 
+    def prepare_chain(self, reason: str = "holding for next waypoint") -> None:
+        """Hold arrived center position and clear completed route geometry before adding waypoints."""
+        if self.active:
+            raise RuntimeError(f"cannot prepare waypoint chain while virtual leader is {self.state}")
+        self.goal_xy = None
+        self._route_plan = None
+        self._route_s = 0.0
+        self._route_stopped_corners.clear()
+        self.speed_mps = 0.0
+        self._pause_started_at = None
+        self.state = STATE_ARRIVED
+        self.reason = reason
+
+    def finish(self, reason: str = "mission finished; holding position") -> None:
+        """Complete an arrived/stopped mission cleanly into IDLE while holding current position."""
+        if self.active:
+            raise RuntimeError(f"cannot finish mission while virtual leader is {self.state}")
+        self.goal_xy = None
+        self._route_plan = None
+        self._route_s = 0.0
+        self._route_stopped_corners.clear()
+        self.speed_mps = 0.0
+        self._pause_started_at = None
+        self.state = STATE_IDLE
+        self.reason = reason
+
     def step(
         self,
         *,
