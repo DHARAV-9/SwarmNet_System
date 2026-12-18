@@ -1,0 +1,110 @@
+{
+  "events": {
+    "load_response": {
+      "ok": true,
+      "source": "fixture",
+      "fallback_reason": "Overpass unavailable (TimeoutError: The read operation timed out); using bundled cached fixture for active home.",
+      "attribution": "Building footprints \u00a9 OpenStreetMap contributors (ODbL)",
+      "cache_path": "/ros2_ws/install/swarmnet_master/lib/python3.10/site-packages/swarmnet_master/fixtures/osm_zurich_buildings_fixture.json",
+      "count": 8,
+      "unknown_height_count": 3
+    },
+    "policy_default_off": {
+      "source": "fixture",
+      "fallback_reason": "Overpass unavailable (TimeoutError: The read operation timed out); using bundled cached fixture for active home.",
+      "attribution": "Building footprints \u00a9 OpenStreetMap contributors (ODbL)",
+      "total_buildings": 8,
+      "known_height_count": 5,
+      "unknown_height_count": 3,
+      "active_blocking_count": 7,
+      "fly_over_count": 0,
+      "fly_under_count": 1,
+      "flight_mode_summary": "Fly-over OFF \u2014 7/8 buildings block (3 unknown height always block, 1 fly-under)"
+    },
+    "rejected_inside_building": "goal inside virtual no-fly zone 'Irchel Lab Annex'",
+    "detour_preview": {
+      "path_enu": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          10.046,
+          -5.803
+        ],
+        [
+          11.814,
+          -6.628
+        ],
+        [
+          13.699,
+          -7.133
+        ],
+        [
+          15.643,
+          -7.303
+        ],
+        [
+          22.386,
+          -7.303
+        ],
+        [
+          23.816,
+          -7.177
+        ],
+        [
+          25.202,
+          -6.803
+        ],
+        [
+          26.501,
+          -6.192
+        ],
+        [
+          27.674,
+          -5.363
+        ],
+        [
+          34.0,
+          0.0
+        ]
+      ],
+      "total_distance_m": 38.25,
+      "min_clearance_m": 3.316
+    },
+    "detour_arrival_err_m": 0.1768,
+    "policy_fly_over_on_5_5m": {
+      "total_buildings": 8,
+      "unknown_height_count": 3,
+      "active_blocking_count": 6,
+      "fly_over_count": 1,
+      "fly_under_count": 1,
+      "flight_mode_summary": "Fly-over ON (alt 5.5m) \u2014 1 over, 1 under, 6 blocked (3 unknown height always block)"
+    },
+    "virtual_hits_during_detour": 0,
+    "min_sep_violations": 0,
+    "total_safety_violations": 0
+  },
+  "metrics_summary": {
+    "n_drones": 5,
+    "duration_wall_s": 65.29994463920593,
+    "duration_sim_s": 65.27600000000001,
+    "stale_samples": 0,
+    "post_warmup_stale_samples": 0,
+    "mean_gz_rtf": 0.9856595268508476,
+    "real_time_factor": 0.9996333130244104,
+    "min_separation_m": 1.90716854538196,
+    "truth_error": {
+      "count": 3270,
+      "rms_m": 1.0741685337906182,
+      "p95_m": 1.457307206736029,
+      "max_m": 3.0668165066457274
+    },
+    "est_error": {
+      "count": 3270,
+      "rms_m": 1.036896207409201,
+      "p95_m": 1.3889899014081692,
+      "max_m": 3.0153778040321715
+    }
+  }
+}
