@@ -66,7 +66,15 @@ from swarmnet_master.nofly_planner import (
     plan_around_nofly_zones,
 )
 from swarmnet_master.routing import validate_fleet_size
-from swarmnet_master.safety import SafetyMonitor, SafetyTickReport
+from swarmnet_master.safety import (
+    DEFAULT_HIT_COLLISION_DIST_M,
+    DEFAULT_HIT_DRONE_RADIUS_M,
+    HitObstacle,
+    SafetyMonitor,
+    SafetyTickReport,
+    VIRTUAL_HIT_NOTE,
+    VirtualHitDetector,
+)
 from swarmnet_master.virtual_leader import LeaderStep, VirtualLeader, VirtualLeaderConfig
 
 
@@ -101,6 +109,9 @@ class MasterNode(Node):
         self.declare_parameter("geofence_center_lon", float("nan"))
         self.declare_parameter("nofly_zones_json", "[]")
         self.declare_parameter("nofly_safety_margin_m", DEFAULT_NOFLY_MARGIN_M)
+        self.declare_parameter("hit_drone_radius_m", DEFAULT_HIT_DRONE_RADIUS_M)
+        self.declare_parameter("hit_collision_distance_m", DEFAULT_HIT_COLLISION_DIST_M)
+        self.declare_parameter("virtual_hit_action_json", "")
         self.declare_parameter("arrival_action_json", "")
         self.declare_parameter("mission_stale_timeout_s", 1.5)
         self.declare_parameter("geo_ref_drone_id", 1)
@@ -129,6 +140,10 @@ class MasterNode(Node):
         self.safety_monitor = SafetyMonitor(
             min_separation_m=float(self.get_parameter("min_separation_m").value),
             max_speed_mps=float(self.get_parameter("max_speed_mps").value),
+        )
+        self.hit_detector = VirtualHitDetector(
+            drone_radius_m=float(self.get_parameter("hit_drone_radius_m").value),
+            collision_distance_m=float(self.get_parameter("hit_collision_distance_m").value),
         )
         self.virtual_leader = VirtualLeader(
             VirtualLeaderConfig(
@@ -238,6 +253,7 @@ class MasterNode(Node):
         self.create_subscription(String, "/swarm/route", self._on_geo_route, 10)
         self.create_subscription(String, "/swarm/nofly", self._on_nofly_msg, qos)
         self.create_subscription(String, "/swarm/arrival_action", self._on_arrival_action_msg, 10)
+        self.create_subscription(String, "/swarm/virtual_hit_action", self._on_virtual_hit_action_msg, 10)
         self.create_subscription(Twist, "/swarm/lead_teleop", self._on_lead_teleop, 10)
         self.create_subscription(Empty, "/swarm/goal/cancel", self._on_cancel_msg, 10)
         self.create_service(Trigger, "/swarm/cancel", self._on_cancel_srv)
@@ -712,6 +728,58 @@ class MasterNode(Node):
         except (ValueError, TypeError, RuntimeError, json.JSONDecodeError) as exc:
             self.get_logger().warning(f"ARRIVAL_ACTION_REJECTED: {exc}")
 
+    def _parse_virtual_hit_action(self, raw_json: str) -> dict:
+        txt = str(raw_json or "").strip()
+        if not txt:
+            raise ValueError("virtual_hit_action_json must not be empty")
+        data = json.loads(txt)
+        if not isinstance(data, dict):
+            raise ValueError("virtual_hit_action payload must be a JSON object")
+        action = str(data.get("action") or "").strip().lower()
+        if action not in ("demo_hit", "clear_hits"):
+            raise ValueError(f"Unsupported virtual hit action {action!r}; expected demo_hit or clear_hits")
+        did = int(data.get("drone_id", 2 if self.n_drones >= 2 else 1))
+        if not (1 <= did <= self.n_drones):
+            raise ValueError(f"drone_id must be in [1, {self.n_drones}], got {did}")
+        return {
+            "action": action,
+            "drone_id": did,
+            "target_type": str(data.get("target_type") or "building"),
+            "target_label": str(data.get("target_label") or "Demo Building"),
+        }
+
+    def _execute_virtual_hit_action(self, parsed: dict) -> None:
+        now_wall = time.time()
+        action = parsed["action"]
+        if action == "clear_hits":
+            self.hit_detector.clear_hits()
+            self.get_logger().info("VIRTUAL_HITS_CLEARED (virtual only — nothing physical happens in Gazebo)")
+        elif action == "demo_hit":
+            did = int(parsed["drone_id"])
+            snap = self._last_health_snapshot
+            pos = (snap.healthy_positions.get(did) if snap is not None else None) or (
+                self.virtual_leader.center_x,
+                self.virtual_leader.center_y,
+                2.5,
+            )
+            ev = self.hit_detector.trigger_demo_hit(
+                drone_id=did,
+                target_type=parsed["target_type"],
+                target_label=parsed["target_label"],
+                position_xy=(pos[0], pos[1]),
+                wall_time_s=now_wall,
+            )
+            self.get_logger().warning(f"VIRTUAL_HIT_DEMO seq={ev.hit_seq} {ev.message} ({VIRTUAL_HIT_NOTE})")
+        self._publish_safety(self._last_safety_report, now_wall)
+        self._emit_status_now()
+
+    def _on_virtual_hit_action_msg(self, msg: String) -> None:
+        try:
+            parsed = self._parse_virtual_hit_action(msg.data)
+            self._execute_virtual_hit_action(parsed)
+        except (ValueError, TypeError, json.JSONDecodeError) as exc:
+            self.get_logger().warning(f"VIRTUAL_HIT_ACTION_REJECTED: {exc}")
+
     def _on_parameters_set(self, params) -> SetParametersResult:
         values = {
             "formation_preset": str(self.get_parameter("formation_preset").value),
@@ -722,6 +790,9 @@ class MasterNode(Node):
             "rebalance_on_loss": bool(self.get_parameter("rebalance_on_loss").value),
             "min_separation_m": float(self.get_parameter("min_separation_m").value),
             "max_speed_mps": float(self.get_parameter("max_speed_mps").value),
+            "hit_drone_radius_m": float(self.get_parameter("hit_drone_radius_m").value),
+            "hit_collision_distance_m": float(self.get_parameter("hit_collision_distance_m").value),
+            "virtual_hit_action_json": str(self.get_parameter("virtual_hit_action_json").value),
             "geofence_radius_m": float(self.get_parameter("geofence_radius_m").value),
             "geofence_center_lat": float(self.get_parameter("geofence_center_lat").value),
             "geofence_center_lon": float(self.get_parameter("geofence_center_lon").value),
@@ -740,6 +811,8 @@ class MasterNode(Node):
         geofence_changed = False
         nofly_changed = False
         arrival_action_seen = False
+        hit_action_seen = False
+        hit_limits_seen = False
         lat_changed = False
         lon_changed = False
         lead_param_seen = False
@@ -754,6 +827,10 @@ class MasterNode(Node):
                 nofly_changed = True
             if p.name == "arrival_action_json":
                 arrival_action_seen = True
+            if p.name == "virtual_hit_action_json":
+                hit_action_seen = True
+            if p.name in ("hit_drone_radius_m", "hit_collision_distance_m"):
+                hit_limits_seen = True
             if p.name == "geofence_center_lat":
                 lat_changed = True
             if p.name == "geofence_center_lon":
@@ -764,6 +841,7 @@ class MasterNode(Node):
         cand_fence_warn: str | None = None
         cand_nofly: tuple[tuple[NoFlyZone, ...], tuple[InflatedNoFlyZone, ...]] | None = None
         cand_arrival_action: str | None = None
+        cand_hit_action: dict | None = None
         try:
             normalize_preset(str(values["formation_preset"]))
             gw = int(values["grid_width"])
@@ -797,9 +875,15 @@ class MasterNode(Node):
                 )
             if arrival_action_seen:
                 cand_arrival_action = self._parse_and_validate_arrival_action(str(values["arrival_action_json"]))
+            if hit_action_seen:
+                cand_hit_action = self._parse_virtual_hit_action(str(values["virtual_hit_action_json"]))
             self.safety_monitor.update_limits(
                 min_separation_m=float(values["min_separation_m"]),
                 max_speed_mps=float(values["max_speed_mps"]),
+            )
+            self.hit_detector.update_limits(
+                drone_radius_m=float(values["hit_drone_radius_m"]),
+                collision_distance_m=float(values["hit_collision_distance_m"]),
             )
         except (TypeError, ValueError, RuntimeError, json.JSONDecodeError) as exc:
             if geofence_changed:
@@ -835,6 +919,11 @@ class MasterNode(Node):
             self._apply_lead_selection(new_lead_id, float(values["altitude_m"]))
         if cand_arrival_action is not None:
             self._execute_arrival_action(cand_arrival_action)
+        if cand_hit_action is not None:
+            self._execute_virtual_hit_action(cand_hit_action)
+        elif hit_limits_seen:
+            self._publish_safety(self._last_safety_report, time.time())
+            self._emit_status_now()
         if gseq != self._last_goal_seq:
             self._last_goal_seq = gseq
             self._start_world_goal(float(values["mission_goal_x"]), float(values["mission_goal_y"]))
@@ -1215,8 +1304,27 @@ class MasterNode(Node):
                 f"SAFETY_VIOLATION kind={v.kind} drones={list(v.drone_ids)} "
                 f"measured={v.measured:.3f} limit={v.limit:.3f} total={self.safety_monitor.total_violations}"
             )
-        if safety_report.violations:
+        hit_obstacles = [
+            HitObstacle(
+                zone_id=z.zone_id,
+                label=z.label or z.zone_id,
+                vertices_xy=z.vertices_xy,
+                category=(
+                    "building"
+                    if "building" in (z.zone_id + " " + (z.label or "")).lower()
+                    or "osm" in z.zone_id.lower()
+                    else "nofly"
+                ),
+            )
+            for z in self.nofly_zones
+        ]
+        new_hits = self.hit_detector.check(snapshot.healthy_positions, hit_obstacles, now_wall)
+        for ev in new_hits:
+            self.get_logger().warning(f"VIRTUAL_HIT seq={ev.hit_seq} {ev.message} ({VIRTUAL_HIT_NOTE})")
+        if safety_report.violations or new_hits:
             self._publish_safety(safety_report, now_wall)
+        if new_hits:
+            self._emit_status_now()
 
         max_err = self._max_tracking_error_m(snapshot.healthy_positions)
         self._last_max_drone_error_m = max_err
@@ -1577,11 +1685,37 @@ class MasterNode(Node):
             "speed_scale": round(speed_scale, 4),
             "max_drone_error_m": round(self._last_max_drone_error_m, 4) if self._last_max_drone_error_m is not None else None,
             "error_pause_elapsed_s": round(pause_elapsed, 3),
+            "virtual_hits": self._enrich_virtual_hits_latlon(self.hit_detector.to_payload()),
         }
         self.mission_status_publisher.publish(String(data=json.dumps(payload)))
 
+    def _enrich_virtual_hits_latlon(self, hits_payload: dict) -> dict:
+        if self.geo_ref is None:
+            return hits_payload
+        out = dict(hits_payload)
+        crashed_out: dict[str, dict] = {}
+        for k, item in (hits_payload.get("crashed_drones") or {}).items():
+            c = dict(item)
+            pxy = c.get("position_xy")
+            if isinstance(pxy, list) and len(pxy) == 2:
+                la, lo, _ = self.geo_ref.world_enu_to_latlon(float(pxy[0]), float(pxy[1]), 0.0)
+                c["latlon"] = [round(la, 8), round(lo, 8)]
+            crashed_out[k] = c
+        recent_out: list[dict] = []
+        for item in (hits_payload.get("recent_hits") or []):
+            r = dict(item)
+            pxy = r.get("position_xy")
+            if isinstance(pxy, list) and len(pxy) == 2:
+                la, lo, _ = self.geo_ref.world_enu_to_latlon(float(pxy[0]), float(pxy[1]), 0.0)
+                r["latlon"] = [round(la, 8), round(lo, 8)]
+            recent_out.append(r)
+        out["crashed_drones"] = crashed_out
+        out["recent_hits"] = recent_out
+        return out
+
     def _publish_safety(self, report: SafetyTickReport, now_wall: float) -> None:
         payload = self.safety_monitor.to_payload(report, now_wall)
+        payload["virtual_hits"] = self._enrich_virtual_hits_latlon(self.hit_detector.to_payload())
         self.safety_publisher.publish(String(data=json.dumps(payload)))
 
     def _publish_health(self, snapshot: HealthSnapshot, now_wall: float) -> None:

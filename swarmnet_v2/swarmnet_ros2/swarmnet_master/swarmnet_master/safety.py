@@ -6,15 +6,21 @@ threshold violation. It is NOT an ORCA or collision-free control guarantee.
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 import math
 from math import isfinite
+
+from swarmnet_master.nofly_planner import point_in_polygon, point_to_polygon_signed_distance_m
 
 Vector3 = tuple[float, float, float]
 
 VIOLATION_MIN_SEPARATION = "MIN_SEPARATION"
 VIOLATION_VELOCITY_LIMIT = "VELOCITY_LIMIT"
+
+DEFAULT_HIT_DRONE_RADIUS_M = 0.35
+DEFAULT_HIT_COLLISION_DIST_M = 0.70
+VIRTUAL_HIT_NOTE = "Virtual hit only — nothing physical happens in Gazebo."
 
 
 @dataclass(frozen=True)
@@ -200,4 +206,262 @@ class SafetyMonitor:
                 else None,
             },
             "recent_violations": [v.to_dict() for v in self.recent_violations[-20:]],
+        }
+
+
+@dataclass(frozen=True)
+class HitObstacle:
+    """2D polygon obstacle checked by VirtualHitDetector."""
+
+    zone_id: str
+    label: str
+    vertices_xy: tuple[tuple[float, float], ...]
+    category: str = "nofly"  # 'building' or 'nofly'
+    height_m: float | None = None
+    min_height_m: float | None = None
+    allow_fly_over: bool = False
+
+
+@dataclass(frozen=True)
+class VirtualHitEvent:
+    """Single virtual hit event against a building, no-fly polygon, or another drone."""
+
+    hit_seq: int
+    drone_id: int
+    target_type: str  # 'building', 'nofly', 'drone_drone'
+    target_label: str
+    other_drone_id: int | None
+    measured_m: float
+    limit_m: float
+    position_xy: tuple[float, float]
+    wall_time_s: float
+    message: str
+    demo: bool = False
+
+    def to_dict(self) -> dict:
+        return {
+            "hit_seq": self.hit_seq,
+            "drone_id": self.drone_id,
+            "target_type": self.target_type,
+            "target_label": self.target_label,
+            "other_drone_id": self.other_drone_id,
+            "measured_m": round(self.measured_m, 4),
+            "limit_m": round(self.limit_m, 4),
+            "position_xy": [round(self.position_xy[0], 4), round(self.position_xy[1], 4)],
+            "wall_time_s": self.wall_time_s,
+            "message": self.message,
+            "demo": self.demo,
+        }
+
+
+@dataclass
+class VirtualHitDetector:
+    """Virtual hit detector & crashed-state ledger (visualization only; no physical Gazebo impact)."""
+
+    drone_radius_m: float = DEFAULT_HIT_DRONE_RADIUS_M
+    collision_distance_m: float = DEFAULT_HIT_COLLISION_DIST_M
+    max_history: int = 50
+    hit_seq: int = field(default=0, init=False)
+    total_hits: int = field(default=0, init=False)
+    crashed_drones: dict[int, dict] = field(default_factory=dict, init=False)
+    recent_hits: list[VirtualHitEvent] = field(default_factory=list, init=False)
+    _active_keys: set[tuple[int, str, str]] = field(default_factory=set, init=False)
+
+    def __post_init__(self) -> None:
+        self._validate_limits(self.drone_radius_m, self.collision_distance_m)
+
+    @staticmethod
+    def _validate_limits(drone_radius_m: float, collision_distance_m: float) -> None:
+        if not isfinite(drone_radius_m) or drone_radius_m <= 0.0:
+            raise ValueError("drone_radius_m must be finite and positive")
+        if not isfinite(collision_distance_m) or collision_distance_m <= 0.0:
+            raise ValueError("collision_distance_m must be finite and positive")
+
+    def update_limits(
+        self,
+        *,
+        drone_radius_m: float | None = None,
+        collision_distance_m: float | None = None,
+    ) -> None:
+        new_r = self.drone_radius_m if drone_radius_m is None else float(drone_radius_m)
+        new_c = self.collision_distance_m if collision_distance_m is None else float(collision_distance_m)
+        self._validate_limits(new_r, new_c)
+        self.drone_radius_m = new_r
+        self.collision_distance_m = new_c
+
+    def _record_hit(
+        self,
+        *,
+        drone_id: int,
+        target_type: str,
+        target_label: str,
+        other_drone_id: int | None,
+        measured_m: float,
+        limit_m: float,
+        position_xy: tuple[float, float],
+        wall_time_s: float,
+        message: str,
+        demo: bool = False,
+    ) -> VirtualHitEvent:
+        self.hit_seq += 1
+        self.total_hits += 1
+        ev = VirtualHitEvent(
+            hit_seq=self.hit_seq,
+            drone_id=int(drone_id),
+            target_type=str(target_type),
+            target_label=str(target_label),
+            other_drone_id=other_drone_id,
+            measured_m=float(measured_m),
+            limit_m=float(limit_m),
+            position_xy=(float(position_xy[0]), float(position_xy[1])),
+            wall_time_s=float(wall_time_s),
+            message=message,
+            demo=bool(demo),
+        )
+        self.crashed_drones[int(drone_id)] = {
+            "drone_id": int(drone_id),
+            "crashed": True,
+            "target_type": ev.target_type,
+            "target_label": ev.target_label,
+            "message": ev.message,
+            "position_xy": [round(ev.position_xy[0], 4), round(ev.position_xy[1], 4)],
+            "wall_time_s": ev.wall_time_s,
+            "hit_seq": ev.hit_seq,
+            "demo": ev.demo,
+        }
+        self.recent_hits.append(ev)
+        if len(self.recent_hits) > self.max_history:
+            del self.recent_hits[: len(self.recent_hits) - self.max_history]
+        return ev
+
+    @staticmethod
+    def _altitude_blocks(obs: HitObstacle, alt_m: float) -> bool:
+        if obs.category != "building":
+            return True
+        if obs.min_height_m is not None and alt_m <= obs.min_height_m - 1.0:
+            return False
+        if obs.allow_fly_over and obs.height_m is not None and alt_m >= obs.height_m + 1.0:
+            return False
+        return True
+
+    def check(
+        self,
+        positions: Mapping[int, Vector3],
+        obstacles: Sequence[HitObstacle],
+        wall_time_s: float,
+    ) -> tuple[VirtualHitEvent, ...]:
+        """Evaluate live drone radii against buildings/no-fly zones and pairwise collision distance."""
+        valid_ids = [
+            did
+            for did in sorted(positions)
+            if len(positions[did]) == 3 and all(map(isfinite, positions[did]))
+        ]
+        now_active: set[tuple[int, str, str]] = set()
+        new_events: list[VirtualHitEvent] = []
+
+        # 1. Pairwise drone-drone collision check
+        for idx in range(len(valid_ids)):
+            di = valid_ids[idx]
+            pi = positions[di]
+            for jdx in range(idx + 1, len(valid_ids)):
+                dj = valid_ids[jdx]
+                pj = positions[dj]
+                dist_m = math.dist(pi, pj)
+                if dist_m < self.collision_distance_m:
+                    for a, pa, b in ((di, pi, dj), (dj, pj, di)):
+                        key = (a, "drone_drone", f"D{b}")
+                        now_active.add(key)
+                        if key not in self._active_keys:
+                            new_events.append(
+                                self._record_hit(
+                                    drone_id=a,
+                                    target_type="drone_drone",
+                                    target_label=f"D{b}",
+                                    other_drone_id=b,
+                                    measured_m=dist_m,
+                                    limit_m=self.collision_distance_m,
+                                    position_xy=(pa[0], pa[1]),
+                                    wall_time_s=wall_time_s,
+                                    message=f"D{a} HIT D{b} ({dist_m:.2f}m < {self.collision_distance_m:.2f}m)",
+                                )
+                            )
+
+        # 2. Drone radius vs building / virtual no-fly polygon
+        for did in valid_ids:
+            px, py, pz = positions[did]
+            p2 = (px, py)
+            for obs in obstacles:
+                if len(obs.vertices_xy) < 3 or not self._altitude_blocks(obs, pz):
+                    continue
+                inside = point_in_polygon(p2, obs.vertices_xy)
+                signed_d = -0.01 if inside else point_to_polygon_signed_distance_m(p2, obs.vertices_xy)
+                if inside or signed_d < self.drone_radius_m:
+                    lbl = obs.label or obs.zone_id
+                    cat = "building" if obs.category == "building" else "nofly"
+                    key = (did, cat, lbl)
+                    now_active.add(key)
+                    if key not in self._active_keys:
+                        cat_txt = "building" if cat == "building" else "no-fly"
+                        new_events.append(
+                            self._record_hit(
+                                drone_id=did,
+                                target_type=cat,
+                                target_label=lbl,
+                                other_drone_id=None,
+                                measured_m=max(0.0, signed_d),
+                                limit_m=self.drone_radius_m,
+                                position_xy=p2,
+                                wall_time_s=wall_time_s,
+                                message=f"D{did} HIT {cat_txt} ({lbl})",
+                            )
+                        )
+
+        self._active_keys = now_active
+        return tuple(new_events)
+
+    def trigger_demo_hit(
+        self,
+        *,
+        drone_id: int = 2,
+        target_type: str = "building",
+        target_label: str = "Demo Building",
+        position_xy: tuple[float, float] = (0.0, 0.0),
+        wall_time_s: float | None = None,
+    ) -> VirtualHitEvent:
+        """Record a synthetic virtual-only hit for UI demonstration (nothing physical happens)."""
+        t_wall = float(wall_time_s) if wall_time_s is not None else 0.0
+        ttype = str(target_type or "building").strip().lower()
+        if ttype not in ("building", "nofly", "drone_drone"):
+            ttype = "building"
+        lbl = str(target_label or "Demo Building").strip() or "Demo Building"
+        cat_txt = "building" if ttype == "building" else ("no-fly" if ttype == "nofly" else lbl)
+        msg = f"D{drone_id} HIT {cat_txt}" + (f" ({lbl})" if ttype != "drone_drone" else "")
+        return self._record_hit(
+            drone_id=drone_id,
+            target_type=ttype,
+            target_label=lbl,
+            other_drone_id=None,
+            measured_m=0.0,
+            limit_m=self.drone_radius_m,
+            position_xy=position_xy,
+            wall_time_s=t_wall,
+            message=msg,
+            demo=True,
+        )
+
+    def clear_hits(self) -> None:
+        """Reset latched virtual crashed states and active hit edge latches."""
+        self.crashed_drones.clear()
+        self.recent_hits.clear()
+        self._active_keys.clear()
+
+    def to_payload(self) -> dict:
+        return {
+            "virtual_only_note": VIRTUAL_HIT_NOTE,
+            "drone_radius_m": self.drone_radius_m,
+            "collision_distance_m": self.collision_distance_m,
+            "hit_seq": self.hit_seq,
+            "total_hits": self.total_hits,
+            "crashed_drones": {str(k): dict(v) for k, v in sorted(self.crashed_drones.items())},
+            "recent_hits": [h.to_dict() for h in reversed(self.recent_hits[-20:])],
         }

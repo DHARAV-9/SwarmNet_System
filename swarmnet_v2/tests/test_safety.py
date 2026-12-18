@@ -11,9 +11,14 @@ import pytest
 sys.path.insert(0, str(Path(__file__).parents[1] / "swarmnet_ros2" / "swarmnet_master"))
 
 from swarmnet_master.safety import (
+    DEFAULT_HIT_COLLISION_DIST_M,
+    DEFAULT_HIT_DRONE_RADIUS_M,
     VIOLATION_MIN_SEPARATION,
     VIOLATION_VELOCITY_LIMIT,
+    VIRTUAL_HIT_NOTE,
+    HitObstacle,
     SafetyMonitor,
+    VirtualHitDetector,
 )
 
 
@@ -73,3 +78,84 @@ def test_limit_updates_and_invalid_limits_rejected():
         mon.update_limits(min_separation_m=0.0)
     with pytest.raises(ValueError, match="max_speed_mps"):
         mon.update_limits(max_speed_mps=math.nan)
+
+
+def test_virtual_hit_detector_defaults_and_limits():
+    det = VirtualHitDetector()
+    assert det.drone_radius_m == pytest.approx(DEFAULT_HIT_DRONE_RADIUS_M)
+    assert det.collision_distance_m == pytest.approx(DEFAULT_HIT_COLLISION_DIST_M)
+    det.update_limits(drone_radius_m=0.45, collision_distance_m=0.90)
+    assert det.drone_radius_m == pytest.approx(0.45)
+    assert det.collision_distance_m == pytest.approx(0.90)
+    payload = det.to_payload()
+    assert payload["virtual_only_note"] == VIRTUAL_HIT_NOTE
+    with pytest.raises(ValueError, match="drone_radius_m"):
+        det.update_limits(drone_radius_m=0.0)
+    with pytest.raises(ValueError, match="collision_distance_m"):
+        det.update_limits(collision_distance_m=math.nan)
+
+
+def test_virtual_hit_detector_drone_drone_and_edge_latch():
+    det = VirtualHitDetector(drone_radius_m=0.35, collision_distance_m=0.70)
+    positions = {1: (0.0, 0.0, 2.5), 2: (0.55, 0.0, 2.5)}
+    evs1 = det.check(positions, obstacles=(), wall_time_s=100.0)
+    assert [e.drone_id for e in evs1] == [1, 2]
+    assert all(e.target_type == "drone_drone" for e in evs1)
+    assert "D1 HIT D2" in evs1[0].message
+    assert "D2 HIT D1" in evs1[1].message
+
+    # Repeated ticks while overlapping do not spam duplicate hit events
+    assert det.check(positions, obstacles=(), wall_time_s=100.2) == ()
+
+    # Separating resets edge latch while crashed marker ledger remains until cleared
+    assert det.check({1: (0.0, 0.0, 2.5), 2: (2.0, 0.0, 2.5)}, obstacles=(), wall_time_s=101.0) == ()
+    assert set(det.crashed_drones.keys()) == {1, 2}
+
+
+def test_virtual_hit_detector_building_nofly_and_altitude():
+    det = VirtualHitDetector(drone_radius_m=0.35, collision_distance_m=0.70)
+    square_bldg = ((-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0))
+    square_nfz = ((9.0, -1.0), (11.0, -1.0), (11.0, 1.0), (9.0, 1.0))
+
+    # 1. Drone at x=1.25 is 0.25m from building edge (< 0.35m) -> hits building even above 5m if fly_over=False
+    obs_blocked = (
+        HitObstacle("b1", "Block-1", square_bldg, category="building", height_m=5.0, allow_fly_over=False),
+        HitObstacle("nf1", "Zone-A", square_nfz, category="nofly"),
+    )
+    evs = det.check(
+        {2: (1.25, 0.0, 8.0), 3: (8.80, 0.0, 2.5)},
+        obstacles=obs_blocked,
+        wall_time_s=200.0,
+    )
+    msgs = [e.message for e in evs]
+    assert "D2 HIT building (Block-1)" in msgs
+    assert "D3 HIT no-fly (Zone-A)" in msgs
+
+    # 2. Fly-over allowed and above known building height + 1m -> no hit
+    det.clear_hits()
+    obs_over = (
+        HitObstacle("b1", "Low-Roof", square_bldg, category="building", height_m=5.0, allow_fly_over=True),
+    )
+    assert det.check({2: (0.0, 0.0, 6.2)}, obstacles=obs_over, wall_time_s=205.0) == ()
+
+    # Unknown height always blocks even when allow_fly_over=True
+    obs_unknown = (
+        HitObstacle("b2", "Unknown-H", square_bldg, category="building", height_m=None, allow_fly_over=True),
+    )
+    evs_unk = det.check({2: (0.0, 0.0, 25.0)}, obstacles=obs_unknown, wall_time_s=206.0)
+    assert len(evs_unk) == 1
+    assert "D2 HIT building (Unknown-H)" in evs_unk[0].message
+
+
+def test_virtual_hit_detector_demo_and_clear():
+    det = VirtualHitDetector()
+    ev = det.trigger_demo_hit(drone_id=2, target_type="building", target_label="Demo Building", position_xy=(4.0, 5.0), wall_time_s=300.0)
+    assert ev.demo is True
+    assert ev.message == "D2 HIT building (Demo Building)"
+    payload = det.to_payload()
+    assert payload["total_hits"] == 1
+    assert payload["crashed_drones"]["2"]["crashed"] is True
+    det.clear_hits()
+    cleared = det.to_payload()
+    assert cleared["crashed_drones"] == {}
+    assert cleared["recent_hits"] == []

@@ -94,6 +94,8 @@ DOUBLE_PARAM_NAMES = frozenset({
     "nofly_safety_margin_m",
     "mission_goal_x",
     "mission_goal_y",
+    "hit_drone_radius_m",
+    "hit_collision_distance_m",
 })
 
 
@@ -372,6 +374,13 @@ class MapBackendProtocol(Protocol):
     def set_params(self, params: dict[str, Any]) -> dict[str, Any]: ...
     def set_nofly_zones(self, zones: list[dict[str, Any]]) -> dict[str, Any]: ...
     def trigger_arrival_action(self, action: str) -> dict[str, Any]: ...
+    def trigger_demo_hit(
+        self,
+        drone_id: int | None = None,
+        target_type: str = "building",
+        target_label: str = "Demo Building",
+    ) -> dict[str, Any]: ...
+    def clear_virtual_hits(self) -> dict[str, Any]: ...
     def acquire_camera_viewer(
         self, drone_id: int, source: str = "gz", slot: str | int | None = None
     ) -> int: ...
@@ -490,6 +499,8 @@ class MapUIState:
                 else None
             )
             health_states = (self.health_payload or {}).get("states") or {}
+            vh = ms.get("virtual_hits") or (self.safety_payload or {}).get("virtual_hits") or {}
+            crashed_map = vh.get("crashed_drones") if isinstance(vh, dict) and isinstance(vh.get("crashed_drones"), dict) else {}
             drones: dict[str, dict[str, Any]] = {}
             for did in range(1, self.n_drones + 1):
                 ds = dict(self.drone_states.get(did, {}))
@@ -534,6 +545,7 @@ class MapUIState:
                     or ds.get("y") is None
                     or (age_s is not None and age_s > 2.5)
                 )
+                crashed_info = crashed_map.get(str(did))
                 drones[str(did)] = {
                     "drone_id": did,
                     "state": ds,
@@ -546,6 +558,8 @@ class MapUIState:
                     "last_valid_age_s": last_valid_age_s,
                     "stale": is_stale,
                     "position_is_last_known": pos_last_known,
+                    "crashed": bool(isinstance(crashed_info, dict) and crashed_info.get("crashed")),
+                    "crashed_info": dict(crashed_info) if isinstance(crashed_info, dict) else None,
                 }
 
             return {
@@ -812,6 +826,15 @@ def validate_params_payload(payload: dict[str, Any]) -> dict[str, Any]:
                     raise ValueError(f"geofence_center_lon out of bounds [-180, 180]: {raw_lon!r}")
                 cleaned["geofence_center_lat"] = lat
                 cleaned["geofence_center_lon"] = lon
+    for key in ("hit_drone_radius_m", "hit_collision_distance_m"):
+        if key in cleaned:
+            raw_v = cleaned[key]
+            if isinstance(raw_v, bool):
+                raise ValueError(f"{key} must be numeric")
+            val = float(raw_v)
+            if not isfinite(val) or val <= 0.0:
+                raise ValueError(f"{key} must be finite and positive, got {raw_v!r}")
+            cleaned[key] = val
     return cleaned
 
 
@@ -873,6 +896,25 @@ def validate_arrival_action_payload(payload: dict[str, Any]) -> str:
     if action not in ("add_waypoint", "return_home", "finish"):
         raise ValueError(f"Unsupported arrival action {payload.get('action')!r}; expected add_waypoint, return_home, or finish")
     return action
+
+
+def validate_demo_hit_payload(payload: dict[str, Any], n_drones: int = 10) -> tuple[int, str, str]:
+    """Validate POST /api/demo_hit {drone_id?, target_type?, target_label?}."""
+    raw_id = payload.get("drone_id")
+    if raw_id is None:
+        drone_id = 2 if n_drones >= 2 else 1
+    else:
+        if isinstance(raw_id, bool):
+            raise ValueError("drone_id must be an integer")
+        drone_id = int(raw_id)
+        if drone_id < 1 or drone_id > n_drones:
+            raise ValueError(f"drone_id must be between 1 and {n_drones}")
+    target_type = str(payload.get("target_type") or "building").strip().lower()
+    if target_type not in ("building", "nofly", "drone_drone"):
+        raise ValueError(f"Unsupported target_type {payload.get('target_type')!r}")
+    default_label = "D1" if target_type == "drone_drone" else "Building #1"
+    target_label = str(payload.get("target_label") or default_label).strip()[:64] or default_label
+    return drone_id, target_type, target_label
 
 
 def _check_relocate_gate(snap_state: dict[str, Any]) -> tuple[bool, str]:
@@ -1293,6 +1335,14 @@ class MapHTTPHandler(BaseHTTPRequestHandler):
                 action = validate_arrival_action_payload(payload)
                 self._send_json(HTTPStatus.OK, self.backend.trigger_arrival_action(action))
                 return
+            if self.path == "/api/demo_hit":
+                n_drones = getattr(self.backend, "n_drones", 10)
+                did, ttype, tlabel = validate_demo_hit_payload(payload, int(n_drones))
+                self._send_json(HTTPStatus.OK, self.backend.trigger_demo_hit(did, ttype, tlabel))
+                return
+            if self.path == "/api/clear_hits":
+                self._send_json(HTTPStatus.OK, self.backend.clear_virtual_hits())
+                return
             if self.path == "/api/params":
                 cleaned_params = validate_params_payload(payload)
                 try:
@@ -1652,6 +1702,81 @@ LEAFLET_HTML = r"""<!DOCTYPE html>
     color: #fecaca;
     opacity: 0.95;
   }
+  .drone-pin.crashed {
+    background: #dc2626 !important;
+    border: 2.5px solid #fef08a;
+    color: #ffffff;
+    box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.72), 0 2px 8px rgba(0, 0, 0, 0.9);
+  }
+  .drone-crashed-tag {
+    position: absolute;
+    left: 50%;
+    top: -15px;
+    transform: translateX(-50%);
+    background: #dc2626;
+    border: 1px solid #fef08a;
+    color: #fef08a;
+    border-radius: 4px;
+    padding: 1px 4px;
+    font: 800 8px/1.1 ui-monospace, "SF Mono", Menlo, monospace;
+    white-space: nowrap;
+    pointer-events: none;
+  }
+  #hitFlashOverlay {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 9999;
+    opacity: 0;
+    background: radial-gradient(circle at center, rgba(239, 68, 68, 0.20) 0%, rgba(220, 38, 38, 0.62) 100%);
+    border: 6px solid rgba(239, 68, 68, 0.85);
+  }
+  #hitFlashOverlay.active {
+    animation: hitFlashAnim 1.1s ease-out forwards;
+  }
+  @keyframes hitFlashAnim {
+    0% { opacity: 0.95; }
+    35% { opacity: 0.55; }
+    100% { opacity: 0.0; }
+  }
+  .hit-burst-wrap {
+    position: relative;
+    width: 72px;
+    height: 72px;
+    pointer-events: none;
+  }
+  .hit-burst-ring {
+    position: absolute;
+    inset: 0;
+    border-radius: 999px;
+    border: 3px solid #ef4444;
+    background: rgba(239, 68, 68, 0.22);
+    animation: hitBurstAnim 1.5s ease-out forwards;
+  }
+  .hit-burst-ring.r2 {
+    border-color: #f97316;
+    animation-delay: 0.18s;
+  }
+  @keyframes hitBurstAnim {
+    0% { transform: scale(0.2); opacity: 0.98; }
+    100% { transform: scale(2.4); opacity: 0.0; }
+  }
+  .hit-log-list {
+    margin-top: 8px;
+    max-height: 118px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .hit-log-item {
+    background: rgba(127, 29, 29, 0.35);
+    border: 1px solid rgba(239, 68, 68, 0.5);
+    border-radius: 5px;
+    padding: 4px 7px;
+    font: 600 0.71rem/1.3 ui-monospace, "SF Mono", Menlo, monospace;
+    color: #fecaca;
+  }
   .drone-stale-tag {
     position: absolute;
     left: 50%;
@@ -1691,6 +1816,7 @@ LEAFLET_HTML = r"""<!DOCTYPE html>
 </style>
 </head>
 <body>
+<div id="hitFlashOverlay"></div>
 <header>
   <div class="brand">
     <h1>SwarmNet v2.0 — Leaflet Click-to-Go Map</h1>
@@ -1920,6 +2046,29 @@ LEAFLET_HTML = r"""<!DOCTYPE html>
     </div>
 
     <div class="card">
+      <h2>Virtual Hits (Virtual Only)</h2>
+      <div id="virtualHitDisclaimer" class="warn-banner mono" style="display:block;border-color:rgba(245,158,11,0.65);color:#fde68a;background:rgba(120,53,15,0.28);margin-top:0;margin-bottom:6px;">
+        Virtual hit only &mdash; nothing physical happens in Gazebo. Drones keep flying normally.
+      </div>
+      <div class="kv"><span>Recorded Hits</span><b id="hitCountLabel" class="mono">0</b></div>
+      <div class="field-grid">
+        <label class="field-label">Drone Radius (m)
+          <input id="hitDroneRadiusInput" type="number" step="0.05" min="0.05" value="0.35" oninput="hitLimitsDirty = true;">
+        </label>
+        <label class="field-label">Collision Dist (m)
+          <input id="hitCollisionDistInput" type="number" step="0.05" min="0.05" value="0.70" oninput="hitLimitsDirty = true;">
+        </label>
+      </div>
+      <div class="btn-row" style="margin-top:6px;">
+        <button id="applyHitLimitsBtn" onclick="applyHitLimits()">Apply Limits</button>
+        <button id="demoHitBtn" class="danger" onclick="triggerDemoHit()">Demo Hit</button>
+        <button id="clearHitsBtn" onclick="clearVirtualHits()">Reset Hits</button>
+      </div>
+      <div id="hitAlertBanner" class="warn-banner mono"></div>
+      <div id="hitLogList" class="hit-log-list"></div>
+    </div>
+
+    <div class="card">
       <h2>Sim Home &amp; Relocate</h2>
       <div class="kv"><span>Active Home</span><b id="homeOriginLabel" class="mono">-</b></div>
       <div style="font-size:0.70rem;color:var(--muted);margin:4px 0 6px;">
@@ -2025,6 +2174,109 @@ const droneTrails = {};
 const droneTrailCoords = {};
 let latestDronesSnapshot = {};
 let latestLeadIdSnapshot = null;
+let lastSeenHitSeq = null;
+let hitLimitsDirty = false;
+const activeHitBurstMarkers = [];
+
+function triggerHitFlash() {
+  const el = document.getElementById("hitFlashOverlay");
+  if (!el) return;
+  el.classList.remove("active");
+  void el.offsetWidth;
+  el.classList.add("active");
+}
+
+function spawnHitBurst(lat, lon, message) {
+  if (!map || !Number.isFinite(lat) || !Number.isFinite(lon)) return;
+  const icon = L.divIcon({
+    className: "drone-div-icon",
+    iconSize: [72, 72],
+    iconAnchor: [36, 36],
+    html: '<div class="hit-burst-wrap"><div class="hit-burst-ring"></div><div class="hit-burst-ring r2"></div></div>',
+  });
+  const mk = L.marker([lat, lon], { icon, interactive: false, zIndexOffset: 950 }).addTo(map);
+  if (message) {
+    mk.bindTooltip(`${message} (VIRTUAL)`, { permanent: true, direction: "top", offset: [0, -18], className: "swarm-label" }).openTooltip();
+  }
+  activeHitBurstMarkers.push(mk);
+  setTimeout(() => {
+    if (map && map.hasLayer(mk)) map.removeLayer(mk);
+    const idx = activeHitBurstMarkers.indexOf(mk);
+    if (idx >= 0) activeHitBurstMarkers.splice(idx, 1);
+  }, 1900);
+}
+
+async function applyHitLimits() {
+  const radiusM = Number(document.getElementById("hitDroneRadiusInput").value);
+  const collM = Number(document.getElementById("hitCollisionDistInput").value);
+  if (!Number.isFinite(radiusM) || radiusM <= 0 || !Number.isFinite(collM) || collM <= 0) {
+    showToast("Enter positive finite drone radius and collision distance", true);
+    return;
+  }
+  try {
+    const res = await fetch("/api/params", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ hit_drone_radius_m: radiusM, hit_collision_distance_m: collM }),
+    });
+    const data = await res.json();
+    if (!res.ok || !data.ok) {
+      showToast(data.error || "Hit threshold update failed", true);
+      return;
+    }
+    hitLimitsDirty = false;
+    showToast(`Virtual hit limits set: R=${radiusM.toFixed(2)}m, D=${collM.toFixed(2)}m`, false);
+    refreshState();
+  } catch (err) {
+    showToast("Hit threshold update failed: " + err, true);
+  }
+}
+
+async function triggerDemoHit() {
+  let droneId = latestDronesSnapshot["2"] ? 2 : 1;
+  if (latestDronesSnapshot["2"] && latestDronesSnapshot["2"].crashed) {
+    const nextHealthy = Object.keys(latestDronesSnapshot)
+      .map((k) => Number(k))
+      .sort((a, b) => a - b)
+      .find((id) => !latestDronesSnapshot[String(id)].crashed);
+    if (nextHealthy) droneId = nextHealthy;
+  }
+  try {
+    const res = await fetch("/api/demo_hit", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ drone_id: droneId, target_type: "building", target_label: "Demo Building" }),
+    });
+    const data = await res.json();
+    if (!res.ok || !data.ok) {
+      showToast(data.error || "Demo hit failed", true);
+      return;
+    }
+    showToast(`Demo virtual hit triggered on D${droneId} (nothing physical happens)`, true);
+    refreshState();
+  } catch (err) {
+    showToast("Demo hit failed: " + err, true);
+  }
+}
+
+async function clearVirtualHits() {
+  try {
+    const res = await fetch("/api/clear_hits", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: "{}",
+    });
+    const data = await res.json();
+    if (!res.ok || !data.ok) {
+      showToast(data.error || "Reset hits failed", true);
+      return;
+    }
+    showToast("Virtual hit states cleared", false);
+    refreshState();
+  } catch (err) {
+    showToast("Reset hits failed: " + err, true);
+  }
+}
 
 function droneColor(did) {
   const idx = Math.max(1, Number(did) || 1) - 1;
@@ -2992,6 +3244,8 @@ function setRelocationControlsLocked(locked, msg = "", elapsedS = 0.0, estS = 11
     "modeNoflyBtn", "finishNoflyBtn", "undoNoflyBtn", "clearNoflyBtn",
     "arrivalAddWpBtn", "arrivalReturnHomeBtn", "arrivalFinishBtn",
     "arrivalPanelAddWpBtn", "arrivalPanelReturnHomeBtn", "arrivalPanelFinishBtn",
+    "applyHitLimitsBtn", "demoHitBtn", "clearHitsBtn",
+    "hitDroneRadiusInput", "hitCollisionDistInput",
   ];
   lockIds.forEach((id) => {
     const el = document.getElementById(id);
@@ -3118,6 +3372,58 @@ function updateUI(st) {
   const cum = safety.cumulative || {};
   document.getElementById("minSep").textContent = tick.min_separation_m != null ? `${tick.min_separation_m.toFixed(2)} m` : "-";
   document.getElementById("violCount").textContent = String(cum.total_violations ?? 0);
+
+  const vh = m.virtual_hits || safety.virtual_hits || {};
+  const vhCountEl = document.getElementById("hitCountLabel");
+  if (vhCountEl) vhCountEl.textContent = String(vh.total_hits ?? 0);
+  const hitRadIn = document.getElementById("hitDroneRadiusInput");
+  const hitColIn = document.getElementById("hitCollisionDistInput");
+  const hitFocused = document.activeElement === hitRadIn || document.activeElement === hitColIn || hitLimitsDirty;
+  if (!hitFocused) {
+    if (hitRadIn && vh.drone_radius_m != null) hitRadIn.value = Number(vh.drone_radius_m).toFixed(2);
+    if (hitColIn && vh.collision_distance_m != null) hitColIn.value = Number(vh.collision_distance_m).toFixed(2);
+  }
+  const hitEvents = Array.isArray(vh.recent_hits) ? vh.recent_hits : [];
+  const hitBannerEl = document.getElementById("hitAlertBanner");
+  const hitLogEl = document.getElementById("hitLogList");
+  if (hitEvents.length > 0) {
+    if (hitBannerEl) {
+      hitBannerEl.textContent = `${hitEvents[0].message} (virtual only — Gazebo unaffected)`;
+      hitBannerEl.style.display = "block";
+    }
+    if (hitLogEl) {
+      hitLogEl.innerHTML = hitEvents
+        .slice(0, 8)
+        .map((ev) => `<div class="hit-log-item">${ev.message}${ev.demo ? " [DEMO]" : ""} &mdash; virtual</div>`)
+        .join("");
+    }
+  } else {
+    if (hitBannerEl) hitBannerEl.style.display = "none";
+    if (hitLogEl) hitLogEl.innerHTML = `<div style="font-size:0.71rem;color:var(--muted);">No virtual hits recorded.</div>`;
+  }
+  const curHitSeq = Number(vh.hit_seq || 0);
+  if (lastSeenHitSeq === null) {
+    const newest = hitEvents[0];
+    const isFresh = Boolean(newest && st.wall_time_s && (Number(st.wall_time_s) - Number(newest.wall_time_s || 0) <= 5.0));
+    lastSeenHitSeq = isFresh ? Math.max(0, curHitSeq - 1) : curHitSeq;
+  }
+  if (curHitSeq > lastSeenHitSeq) {
+    const unseen = hitEvents.filter((ev) => Number(ev.hit_seq || 0) > lastSeenHitSeq);
+    if (unseen.length > 0) {
+      triggerHitFlash();
+      unseen.forEach((ev) => {
+        let ll = ev.latlon;
+        if (!Array.isArray(ll)) {
+          const dObj = (st.drones || {})[String(ev.drone_id)];
+          if (dObj && Array.isArray(dObj.latlon)) ll = dObj.latlon;
+        }
+        if (Array.isArray(ll) && ll.length >= 2) {
+          spawnHitBurst(Number(ll[0]), Number(ll[1]), ev.message);
+        }
+      });
+    }
+    lastSeenHitSeq = curHitSeq;
+  }
 
   const arrFloat = document.getElementById("arrivalPromptFloat");
   const arrPanel = document.getElementById("arrivalMissionBanner");
@@ -3437,7 +3743,7 @@ function updateUI(st) {
         }
       }
     }
-    const minSepFor = (a, b) => ((a.isStale || b.isStale) ? 38.0 : MIN_MARKER_SEP_PX);
+    const minSepFor = (a, b) => ((a.isStale || b.isStale || a.isCrashed || b.isCrashed) ? 38.0 : MIN_MARKER_SEP_PX);
     // Phase 1: repulsion + light tether back to true point so formation geometry stays oriented
     for (let iter = 0; iter < 45; iter++) {
       for (let i = 0; i < n; i++) {
@@ -3512,31 +3818,32 @@ function updateUI(st) {
       if (!d || !Array.isArray(d.latlon)) continue;
       const ds = d.state || {};
       const isStale = Boolean(d.stale || d.health_status === "LOST" || ds.alive === false || ds.comms_healthy === false);
-      entries.push({ did, latlon: [d.latlon[0], d.latlon[1]], isStale, d });
+      const isCrashed = Boolean(d.crashed || (d.crashed_info && d.crashed_info.crashed));
+      entries.push({ did, latlon: [d.latlon[0], d.latlon[1]], isStale, isCrashed, d });
     }
     const placed = computeDeoverlappedPoints(entries);
     for (const entry of entries) {
-      const { did, latlon, isStale, d } = entry;
+      const { did, latlon, isStale, isCrashed, d } = entry;
       const ds = d.state || {};
       const mv = d.mavros || {};
       const isLead = Number(did) === Number(latestLeadIdSnapshot);
       const baseColor = droneColor(did);
-      const lineColor = isStale ? "#ef4444" : baseColor;
+      const lineColor = isCrashed ? "#dc2626" : (isStale ? "#ef4444" : baseColor);
       const posInfo = placed[did] || { dispLL: L.latLng(latlon[0], latlon[1]), offsetPx: 0.0 };
 
       if (!droneTrueDots[did]) {
         droneTrueDots[did] = L.circleMarker(latlon, {
           radius: 3.5,
-          color: isStale ? "#ef4444" : (isLead ? "#ffffff" : "#0f172a"),
+          color: (isStale || isCrashed) ? "#ef4444" : (isLead ? "#ffffff" : "#0f172a"),
           weight: 1.5,
-          fillColor: isStale ? "#64748b" : baseColor,
+          fillColor: isCrashed ? "#dc2626" : (isStale ? "#64748b" : baseColor),
           fillOpacity: 0.95,
           interactive: false,
         }).addTo(map);
       } else {
         droneTrueDots[did].setLatLng(latlon).setStyle({
-          color: isStale ? "#ef4444" : (isLead ? "#ffffff" : "#0f172a"),
-          fillColor: isStale ? "#64748b" : baseColor,
+          color: (isStale || isCrashed) ? "#ef4444" : (isLead ? "#ffffff" : "#0f172a"),
+          fillColor: isCrashed ? "#dc2626" : (isStale ? "#64748b" : baseColor),
         });
       }
 
@@ -3557,20 +3864,24 @@ function updateUI(st) {
         droneLeaderLines[did].setLatLngs([]);
       }
 
-      const iconKey = `${baseColor}|${isLead}|${isStale}`;
-      const label = isStale
-        ? `D${did} STALE / NOT REPORTING${d.last_valid_age_s != null ? ` (last seen ${Number(d.last_valid_age_s).toFixed(1)}s ago)` : ""}`
-        : `${isLead ? "LEAD " : ""}D${did} ${mv.mode || ""} z=${ds.z != null ? ds.z.toFixed(2) : "-"}m err=${d.error_m != null ? d.error_m.toFixed(2) : "-"}m`;
+      const crashMsg = (d.crashed_info && d.crashed_info.message) ? d.crashed_info.message : `D${did} HIT`;
+      const iconKey = `${baseColor}|${isLead}|${isStale}|${isCrashed}`;
+      const label = isCrashed
+        ? `${crashMsg} [CRASHED - VIRTUAL ONLY]`
+        : (isStale
+          ? `D${did} STALE / NOT REPORTING${d.last_valid_age_s != null ? ` (last seen ${Number(d.last_valid_age_s).toFixed(1)}s ago)` : ""}`
+          : `${isLead ? "LEAD " : ""}D${did} ${mv.mode || ""} z=${ds.z != null ? ds.z.toFixed(2) : "-"}m err=${d.error_m != null ? d.error_m.toFixed(2) : "-"}m`);
       const makeIcon = () => L.divIcon({
         className: "drone-div-icon",
         iconSize: [22, 22],
         iconAnchor: [11, 11],
         html: `<div class="drone-pin-wrap">`
-          + `<div class="drone-pin${isLead ? " lead" : ""}${isStale ? " stale" : ""}" style="background:${isStale ? "#334155" : baseColor};">D${did}</div>`
+          + (isCrashed ? `<div class="drone-crashed-tag">CRASHED</div>` : "")
+          + `<div class="drone-pin${isLead ? " lead" : ""}${isStale ? " stale" : ""}${isCrashed ? " crashed" : ""}" style="background:${isCrashed ? "#dc2626" : (isStale ? "#334155" : baseColor)};">D${did}</div>`
           + (isStale ? `<div class="drone-stale-tag">STALE</div>` : "")
           + `</div>`,
       });
-      const zOff = isLead ? 600 : (isStale ? 400 : 200 + Number(did));
+      const zOff = isLead ? 600 : (isCrashed ? 500 : (isStale ? 400 : 200 + Number(did)));
       if (!droneMarkers[did]) {
         droneMarkers[did] = L.marker(posInfo.dispLL, {
           icon: makeIcon(),
@@ -3603,8 +3914,9 @@ function updateUI(st) {
     const mv = d.mavros || {};
     const isLead = Number(did) === Number(leadId);
     const isStale = Boolean(d.stale || d.health_status === "LOST" || ds.alive === false || ds.comms_healthy === false);
+    const isCrashed = Boolean(d.crashed || (d.crashed_info && d.crashed_info.crashed));
     const baseColor = droneColor(did);
-    const statusColor = isStale ? "#ef4444" : (mv.mode === "OFFBOARD" ? "#22c55e" : "#f59e0b");
+    const statusColor = isCrashed ? "#ef4444" : (isStale ? "#ef4444" : (mv.mode === "OFFBOARD" ? "#22c55e" : "#f59e0b"));
     if (map && d.latlon) {
       const ll = [d.latlon[0], d.latlon[1]];
       if (!droneTrails[did]) {
@@ -3620,12 +3932,14 @@ function updateUI(st) {
         }
       }
     }
-    const statusText = isStale
-      ? `STALE / NOT REPORTING${d.last_valid_age_s != null ? ` (${Number(d.last_valid_age_s).toFixed(1)}s)` : ""}`
-      : (mv.mode || d.health_status);
-    html += `<div class="drone-item ${isStale ? "lost" : ""}" data-drone="${did}">
+    const statusText = isCrashed
+      ? `CRASHED (virtual${isStale ? ", STALE" : ""})`
+      : (isStale
+        ? `STALE / NOT REPORTING${d.last_valid_age_s != null ? ` (${Number(d.last_valid_age_s).toFixed(1)}s)` : ""}`
+        : (mv.mode || d.health_status));
+    html += `<div class="drone-item ${(isStale || isCrashed) ? "lost" : ""}" data-drone="${did}">
       <div style="display:flex;justify-content:space-between;align-items:center;font-weight:700;">
-        <span><span class="drone-color-swatch" style="background:${baseColor};"></span>Drone ${did} ${isLead ? '<span class="badge info">LEAD</span>' : ""}</span>
+        <span><span class="drone-color-swatch" style="background:${baseColor};"></span>Drone ${did} ${isLead ? '<span class="badge info">LEAD</span>' : ""} ${isCrashed ? '<span class="badge err">CRASHED</span>' : ""}</span>
         <span style="color:${statusColor}">${statusText}</span>
       </div>
       <div class="mono" style="color:var(--muted);margin-top:2px;">
@@ -3891,6 +4205,31 @@ class MapUINode:
             {"arrival_action_json": json.dumps({"action": act, "nonce": round(time.monotonic(), 6)})},
         )
         return {**res, "action": act}
+
+    def trigger_demo_hit(
+        self,
+        drone_id: int | None = None,
+        target_type: str = "building",
+        target_label: str = "Demo Building",
+    ) -> dict[str, Any]:
+        did, ttype, tlabel = validate_demo_hit_payload(
+            {"drone_id": drone_id, "target_type": target_type, "target_label": target_label},
+            n_drones=self.n_drones,
+        )
+        payload = {
+            "action": "demo_hit",
+            "drone_id": did,
+            "target_type": ttype,
+            "target_label": tlabel,
+            "nonce": round(time.monotonic(), 6),
+        }
+        res = self._enqueue_and_wait("params", {"virtual_hit_action_json": json.dumps(payload)})
+        return {**res, "action": "demo_hit", "drone_id": did, "target_type": ttype, "target_label": tlabel}
+
+    def clear_virtual_hits(self) -> dict[str, Any]:
+        payload = {"action": "clear_hits", "nonce": round(time.monotonic(), 6)}
+        res = self._enqueue_and_wait("params", {"virtual_hit_action_json": json.dumps(payload)})
+        return {**res, "action": "clear_hits"}
 
     def _drain_commands(self) -> None:
         latest_demand: list[tuple[int, str]] | None = None

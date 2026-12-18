@@ -27,6 +27,7 @@ from swarmnet_master.map_ui_node import (  # noqa: E402
     make_map_http_server,
     submit_relocate_request,
     validate_arrival_action_payload,
+    validate_demo_hit_payload,
     validate_goal_payload,
     validate_lead_payload,
     validate_params_payload,
@@ -183,6 +184,19 @@ class _FakeBackend:
         if act == "return_home" and getattr(self, "fail_return_home", False):
             raise RuntimeError("Return home blocked by virtual no-fly zone")
         return {"ok": True, "action": act}
+
+    def trigger_demo_hit(
+        self,
+        drone_id: int | None = None,
+        target_type: str = "building",
+        target_label: str = "Demo Building",
+    ) -> dict:
+        self.demo_hits = getattr(self, "demo_hits", []) + [(drone_id, target_type, target_label)]
+        return {"ok": True, "action": "demo_hit", "drone_id": drone_id or 2, "target_type": target_type, "target_label": target_label}
+
+    def clear_virtual_hits(self) -> dict:
+        self.hits_cleared = getattr(self, "hits_cleared", 0) + 1
+        return {"ok": True, "action": "clear_hits"}
 
     def acquire_camera_viewer(
         self, drone_id: int, source: str = "gz", slot: str | int | None = None
@@ -723,5 +737,83 @@ def test_http_arrival_action_and_html_controls() -> None:
         fake.fail_return_home = True
         c_conf, _ = _dispatch(handler_cls, _post_bytes("/api/arrival_action", {"action": "return_home"}))
         assert c_conf == 409
+    finally:
+        server.server_close()
+
+
+def test_http_virtual_hits_params_routes_and_html() -> None:
+    """Verify hit threshold validation, /api/demo_hit, /api/clear_hits, MapUIState crashed propagation, and HTML elements."""
+    assert validate_demo_hit_payload({}, n_drones=5) == (2, "building", "Building #1")
+    assert validate_demo_hit_payload({"drone_id": 4, "target_type": "nofly", "target_label": "Z1"}, n_drones=5) == (4, "nofly", "Z1")
+    for bad in ({"drone_id": True}, {"drone_id": 9}, {"target_type": "tree"}):
+        with pytest.raises(ValueError):
+            validate_demo_hit_payload(bad, n_drones=5)
+
+    p_ok = validate_params_payload({"hit_drone_radius_m": 0.45, "hit_collision_distance_m": 0.85})
+    assert p_ok["hit_drone_radius_m"] == 0.45
+    assert p_ok["hit_collision_distance_m"] == 0.85
+    for bad_p in (
+        {"hit_drone_radius_m": 0.0},
+        {"hit_collision_distance_m": -1.0},
+        {"hit_drone_radius_m": True},
+        {"hit_collision_distance_m": float("nan")},
+    ):
+        with pytest.raises(ValueError):
+            validate_params_payload(bad_p)
+
+    # Check MapUIState propagates virtual_hits.crashed_drones into drone entry
+    st = MapUIState(n_drones=3)
+    st.update_drone_state(1, {"x": 0.0, "y": 0.0, "z": 2.5, "alive": True, "comms_healthy": True})
+    st.update_drone_state(2, {"x": 2.0, "y": 0.0, "z": 2.5, "alive": True, "comms_healthy": True})
+    st.update_mission_status({
+        "virtual_hits": {
+            "total_hits": 1,
+            "crashed_drones": {
+                "2": {"drone_id": 2, "crashed": True, "message": "D2 HIT building (Demo Building)"}
+            },
+        }
+    })
+    snap = st.snapshot()
+    assert snap["drones"]["1"]["crashed"] is False
+    assert snap["drones"]["2"]["crashed"] is True
+    assert snap["drones"]["2"]["crashed_info"]["message"] == "D2 HIT building (Demo Building)"
+
+    fake = _FakeBackend()
+    server = make_map_http_server("0.0.0.0", 0, fake)
+    handler_cls = server.RequestHandlerClass
+    try:
+        code_get, body_html = _dispatch(handler_cls, b"GET / HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n")
+        assert code_get == 200
+        html = body_html.decode("utf-8")
+        for tok in (
+            "hitDroneRadiusInput",
+            "hitCollisionDistInput",
+            'value="0.35"',
+            'value="0.70"',
+            "Demo Hit",
+            "Reset Hits",
+            "hitFlashOverlay",
+            "hitBurstAnim",
+            "hitLogList",
+            "drone-pin.crashed",
+            "CRASHED",
+            "nothing physical happens in Gazebo",
+            "/api/demo_hit",
+            "/api/clear_hits",
+        ):
+            assert tok in html
+
+        code_bad, _ = _dispatch(handler_cls, _post_bytes("/api/demo_hit", {"drone_id": 99}))
+        assert code_bad == 400
+        code_bad_p, _ = _dispatch(handler_cls, _post_bytes("/api/params", {"hit_drone_radius_m": 0.0}))
+        assert code_bad_p == 400
+
+        c_demo, b_demo = _dispatch(handler_cls, _post_bytes("/api/demo_hit", {"drone_id": 2, "target_type": "building"}))
+        assert c_demo == 200
+        assert json.loads(b_demo)["drone_id"] == 2
+        c_clr, _ = _dispatch(handler_cls, _post_bytes("/api/clear_hits", {}))
+        assert c_clr == 200
+        assert fake.demo_hits == [(2, "building", "Building #1")]
+        assert fake.hits_cleared == 1
     finally:
         server.server_close()
