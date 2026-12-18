@@ -20,6 +20,7 @@ from swarmnet_master.virtual_leader import (  # noqa: E402
     STATE_CANCELLED,
     STATE_CANCELLING,
     STATE_HALTED_ERROR_TIMEOUT,
+    STATE_IDLE,
     STATE_MOVING,
     STATE_PAUSED_ERROR,
     STATE_PAUSED_STALE,
@@ -281,3 +282,49 @@ def test_estimate_route_eta_caps_and_approximate_flag() -> None:
     eta_capped, is_approx = estimate_route_eta(mid_plan, cfg, max_iterations=10, max_exact_length_m=10_000.0)
     assert is_approx is True
     assert eta_capped > 0.0 and eta_capped < 500.0
+
+
+def test_arrival_chain_hold_and_finish() -> None:
+    """VirtualLeader holds in ARRIVED, supports chained route from hold, and finishes to IDLE cleanly."""
+    cfg = VirtualLeaderConfig(max_speed_mps=1.5, max_accel_mps2=0.75, goal_tolerance_m=0.30)
+    leader = VirtualLeader(cfg, initial_xy=(2.0, -1.0))
+    leader.set_goal(10.0, -1.0, now_mono=0.0)
+    t = 0.0
+    for _ in range(400):
+        t += 0.05
+        step = leader.step(dt_s=0.05, now_mono=t, max_drone_error_m=0.05)
+        if step.state == STATE_ARRIVED:
+            break
+    assert leader.state == STATE_ARRIVED
+    assert math.dist(leader.center_xy, (10.0, -1.0)) <= 0.05
+
+    # Unanswered hold stays put across 12 s
+    for _ in range(240):
+        t += 0.05
+        step_hold = leader.step(dt_s=0.05, now_mono=t, max_drone_error_m=0.05)
+        assert step_hold.state == STATE_ARRIVED
+        assert step_hold.speed_mps == 0.0
+        assert math.dist(step_hold.center_xy, (10.0, -1.0)) <= 1e-6
+
+    # prepare_chain retains arrived coordinates and clears old route, then chains new leg from (10, -1)
+    leader.prepare_chain("holding for next waypoint")
+    assert leader.state == STATE_ARRIVED
+    assert math.dist(leader.center_xy, (10.0, -1.0)) <= 1e-6
+    plan = leader.set_route([(10.0, 9.0)], now_mono=t)
+    assert math.dist(plan.waypoints_xy[0], (10.0, 9.0)) <= 1e-6
+    assert math.dist(plan.preview_xy[0], (10.0, -1.0)) <= 0.2
+    for _ in range(400):
+        t += 0.05
+        step2 = leader.step(dt_s=0.05, now_mono=t, max_drone_error_m=0.05)
+        if step2.state == STATE_ARRIVED:
+            break
+    assert leader.state == STATE_ARRIVED
+    assert math.dist(leader.center_xy, (10.0, 9.0)) <= 0.05
+
+    # finish transitions cleanly to IDLE while holding at (10, 9)
+    leader.finish("mission finished")
+    assert leader.state == STATE_IDLE
+    assert math.dist(leader.center_xy, (10.0, 9.0)) <= 0.05
+    step_done = leader.step(dt_s=0.05, now_mono=t + 0.05, max_drone_error_m=0.05)
+    assert step_done.route_waypoints_xy == ()
+    assert step_done.goal_xy is None

@@ -1,0 +1,70 @@
+{
+  "events": {
+    "leg1_arrival": {
+      "center_enu": [
+        16.0,
+        -0.0
+      ],
+      "centroid_err_m": 0.296,
+      "prompt_pending": true
+    },
+    "no_answer_hold": {
+      "wait_s": 12.0,
+      "state": "ARRIVED",
+      "prompt_pending": true,
+      "speed_mps": 0.0,
+      "centroid_err_m": 0.2085
+    },
+    "add_waypoint_chain": {
+      "chain_start_offset_from_hold_m": 0.0,
+      "preview_dist_m": 16.0,
+      "chained_count": 1,
+      "center_enu": [
+        16.0,
+        16.0
+      ],
+      "centroid_err_m": 0.4363
+    },
+    "return_home": {
+      "mission_home_enu": [
+        0.0,
+        0.0
+      ],
+      "center_enu": [
+        0.0,
+        0.0
+      ],
+      "arrival_at_home": true,
+      "centroid_err_m": 0.1673
+    },
+    "finish": {
+      "state": "IDLE",
+      "prompt_pending": false,
+      "route_waypoints_cleared": true
+    },
+    "min_sep_violations": 0,
+    "total_safety_violations": 0
+  },
+  "metrics_summary": {
+    "n_drones": 5,
+    "duration_wall_s": 70.39920282363892,
+    "duration_sim_s": 70.252,
+    "stale_samples": 1,
+    "post_warmup_stale_samples": 0,
+    "mean_gz_rtf": 0.9776255071380179,
+    "real_time_factor": 0.9979090271233939,
+    "min_separation_m": 1.9202008449081203,
+    "truth_error": {
+      "count": 3525,
+      "rms_m": 1.1095442127984163,
+      "p95_m": 1.4447259771554293,
+      "max_m": 1.5327327880639183
+    },
+    "est_error": {
+      "count": 3524,
+      "rms_m": 1.0761254683275785,
+      "p95_m": 1.3861992154745575,
+      "max_m": 1.4644414038742148
+    }
+  }
+}

@@ -26,6 +26,7 @@ from swarmnet_master.map_ui_node import (  # noqa: E402
     compute_route_preview_from_state,
     make_map_http_server,
     submit_relocate_request,
+    validate_arrival_action_payload,
     validate_goal_payload,
     validate_lead_payload,
     validate_params_payload,
@@ -175,6 +176,13 @@ class _FakeBackend:
             })
         self.nofly_zones = converted
         return {"ok": True, "count": len(converted)}
+
+    def trigger_arrival_action(self, action: str) -> dict:
+        act = validate_arrival_action_payload({"action": action})
+        self.arrival_actions = getattr(self, "arrival_actions", []) + [act]
+        if act == "return_home" and getattr(self, "fail_return_home", False):
+            raise RuntimeError("Return home blocked by virtual no-fly zone")
+        return {"ok": True, "action": act}
 
     def acquire_camera_viewer(
         self, drone_id: int, source: str = "gz", slot: str | int | None = None
@@ -672,5 +680,48 @@ def test_map_ui_html_marker_deoverlap_stale_and_fit_controls() -> None:
         idx_islead = html.index("const isLead =", idx_loop)
         idx_mapblock = html.index("if (map && d.latlon)", idx_loop)
         assert idx_islead < idx_mapblock
+    finally:
+        server.server_close()
+
+
+def test_http_arrival_action_and_html_controls() -> None:
+    """Verify POST /api/arrival_action validates choices and UI renders add waypoint / return home / finish."""
+    assert validate_arrival_action_payload({"action": "add_waypoint"}) == "add_waypoint"
+    assert validate_arrival_action_payload({"action": "RETURN_HOME"}) == "return_home"
+    assert validate_arrival_action_payload({"action": "finish"}) == "finish"
+    for bad in ({}, {"action": ""}, {"action": "land_now"}):
+        with pytest.raises(ValueError):
+            validate_arrival_action_payload(bad)
+
+    fake = _FakeBackend()
+    server = make_map_http_server("0.0.0.0", 0, fake)
+    handler_cls = server.RequestHandlerClass
+    try:
+        code_get, body_html = _dispatch(handler_cls, b"GET / HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n")
+        assert code_get == 200
+        html = body_html.decode("utf-8")
+        for tok in (
+            "/api/arrival_action",
+            "sendArrivalAction",
+            "Add Waypoint",
+            "Return Home",
+            "Finish",
+            "arrivalPromptFloat",
+            "arrivalMissionBanner",
+        ):
+            assert tok in html
+
+        code_bad, _ = _dispatch(handler_cls, _post_bytes("/api/arrival_action", {"action": "invalid"}))
+        assert code_bad == 400
+
+        for act in ("add_waypoint", "return_home", "finish"):
+            c_ok, b_ok = _dispatch(handler_cls, _post_bytes("/api/arrival_action", {"action": act}))
+            assert c_ok == 200
+            assert json.loads(b_ok)["action"] == act
+        assert fake.arrival_actions == ["add_waypoint", "return_home", "finish"]
+
+        fake.fail_return_home = True
+        c_conf, _ = _dispatch(handler_cls, _post_bytes("/api/arrival_action", {"action": "return_home"}))
+        assert c_conf == 409
     finally:
         server.server_close()

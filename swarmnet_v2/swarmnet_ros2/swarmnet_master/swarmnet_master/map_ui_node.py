@@ -371,6 +371,7 @@ class MapBackendProtocol(Protocol):
     def cancel_mission(self) -> dict[str, Any]: ...
     def set_params(self, params: dict[str, Any]) -> dict[str, Any]: ...
     def set_nofly_zones(self, zones: list[dict[str, Any]]) -> dict[str, Any]: ...
+    def trigger_arrival_action(self, action: str) -> dict[str, Any]: ...
     def acquire_camera_viewer(
         self, drone_id: int, source: str = "gz", slot: str | int | None = None
     ) -> int: ...
@@ -866,6 +867,14 @@ def validate_nofly_payload(payload: dict[str, Any]) -> list[dict[str, Any]]:
     return cleaned
 
 
+def validate_arrival_action_payload(payload: dict[str, Any]) -> str:
+    """Validate POST /api/arrival_action {action: 'add_waypoint' | 'return_home' | 'finish'}."""
+    action = str(payload.get("action") or "").strip().lower()
+    if action not in ("add_waypoint", "return_home", "finish"):
+        raise ValueError(f"Unsupported arrival action {payload.get('action')!r}; expected add_waypoint, return_home, or finish")
+    return action
+
+
 def _check_relocate_gate(snap_state: dict[str, Any]) -> tuple[bool, str]:
     m = snap_state.get("mission") or {}
     if m.get("relocate_allowed") is False and m.get("relocate_blocked_reason"):
@@ -1280,6 +1289,10 @@ class MapHTTPHandler(BaseHTTPRequestHandler):
                 zones = validate_nofly_payload(payload)
                 self._send_json(HTTPStatus.OK, self.backend.set_nofly_zones(zones))
                 return
+            if self.path == "/api/arrival_action":
+                action = validate_arrival_action_payload(payload)
+                self._send_json(HTTPStatus.OK, self.backend.trigger_arrival_action(action))
+                return
             if self.path == "/api/params":
                 cleaned_params = validate_params_payload(payload)
                 try:
@@ -1662,6 +1675,19 @@ LEAFLET_HTML = r"""<!DOCTYPE html>
     border: 1px solid rgba(255, 255, 255, 0.45);
     vertical-align: middle;
   }
+  .arrival-prompt {
+    position: absolute;
+    left: 14px;
+    top: 86px;
+    max-width: 380px;
+    background: rgba(15, 23, 42, 0.96);
+    border: 1.5px solid var(--green);
+    border-radius: 10px;
+    padding: 10px 12px;
+    z-index: 660;
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.6);
+    display: none;
+  }
 </style>
 </head>
 <body>
@@ -1679,6 +1705,20 @@ LEAFLET_HTML = r"""<!DOCTYPE html>
 <div class="layout">
   <div class="map-stage">
     <div id="map"></div>
+    <div id="arrivalPromptFloat" class="arrival-prompt">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:4px;">
+        <strong class="mono" style="color:var(--green);font-size:0.80rem;">ARRIVED — HOLDING POSITION</strong>
+        <span id="arrivalSeqBadge" class="badge ok mono">LEG 1</span>
+      </div>
+      <div id="arrivalPromptMsg" class="mono" style="font-size:0.73rem;color:var(--text);margin-bottom:8px;">
+        Fleet holding at destination. Choose next step (unanswered stays hovering):
+      </div>
+      <div class="btn-row">
+        <button id="arrivalAddWpBtn" class="active" onclick="sendArrivalAction('add_waypoint')">Add Waypoint</button>
+        <button id="arrivalReturnHomeBtn" onclick="sendArrivalAction('return_home')">Return Home</button>
+        <button id="arrivalFinishBtn" onclick="sendArrivalAction('finish')">Finish</button>
+      </div>
+    </div>
     <div id="relocateOverlay" class="relocate-overlay">
       <div class="relocate-overlay-card">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
@@ -1762,6 +1802,14 @@ LEAFLET_HTML = r"""<!DOCTYPE html>
         <button onclick="centerOnFleet()">Center</button>
         <button id="fitAllDronesBtn" onclick="fitAllDrones()">Fit All Drones</button>
         <button onclick="openCameraDock()">Cameras</button>
+      </div>
+      <div id="arrivalMissionBanner" class="warn-banner mono" style="border-color:rgba(34,197,94,0.75);background:rgba(21,128,61,0.18);color:#dcfce7;">
+        <div id="arrivalMissionText">Arrived and holding. Choose next action:</div>
+        <div class="btn-row" style="margin-top:6px;">
+          <button id="arrivalPanelAddWpBtn" class="active" onclick="sendArrivalAction('add_waypoint')">Add Waypoint</button>
+          <button id="arrivalPanelReturnHomeBtn" onclick="sendArrivalAction('return_home')">Return Home</button>
+          <button id="arrivalPanelFinishBtn" onclick="sendArrivalAction('finish')">Finish</button>
+        </div>
       </div>
     </div>
 
@@ -2682,6 +2730,37 @@ async function cancelMission() {
   }
 }
 
+async function sendArrivalAction(action) {
+  try {
+    const res = await fetch("/api/arrival_action", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action }),
+    });
+    const data = await res.json();
+    if (!res.ok || !data.ok) {
+      showToast(data.error || `Arrival action '${action}' failed`, true);
+      refreshState();
+      return;
+    }
+    if (action === "add_waypoint") {
+      clearPlannedRoute();
+      setClickMode("route");
+      showToast("Chained from hold: click new waypoint(s) and press Start Route (or Click-to-Go)", false);
+    } else if (action === "return_home") {
+      clearPlannedRoute();
+      showToast("Returning fleet to mission home", false);
+    } else {
+      clearPlannedRoute();
+      setClickMode("goal");
+      showToast("Mission finished; fleet holding position", false);
+    }
+    refreshState();
+  } catch (err) {
+    showToast("Arrival action failed: " + err, true);
+  }
+}
+
 async function setPreset(preset) {
   try {
     const res = await fetch("/api/params", {
@@ -2911,6 +2990,8 @@ function setRelocationControlsLocked(locked, msg = "", elapsedS = 0.0, estS = 11
     "relocateHomeBtn", "relocateLatInput", "relocateLonInput", "relocateAltInput",
     "confirmRelocateOfferBtn",
     "modeNoflyBtn", "finishNoflyBtn", "undoNoflyBtn", "clearNoflyBtn",
+    "arrivalAddWpBtn", "arrivalReturnHomeBtn", "arrivalFinishBtn",
+    "arrivalPanelAddWpBtn", "arrivalPanelReturnHomeBtn", "arrivalPanelFinishBtn",
   ];
   lockIds.forEach((id) => {
     const el = document.getElementById(id);
@@ -3037,6 +3118,27 @@ function updateUI(st) {
   const cum = safety.cumulative || {};
   document.getElementById("minSep").textContent = tick.min_separation_m != null ? `${tick.min_separation_m.toFixed(2)} m` : "-";
   document.getElementById("violCount").textContent = String(cum.total_violations ?? 0);
+
+  const arrFloat = document.getElementById("arrivalPromptFloat");
+  const arrPanel = document.getElementById("arrivalMissionBanner");
+  const showArrival = Boolean(m.arrival_prompt_pending) && mstate === "ARRIVED" && !leadId && !relocateControlsLocked;
+  if (arrFloat && arrPanel) {
+    arrFloat.style.display = showArrival ? "block" : "none";
+    arrPanel.style.display = showArrival ? "block" : "none";
+    if (showArrival) {
+      const mhome = Array.isArray(m.mission_home_enu) ? m.mission_home_enu : [0, 0];
+      const legNum = (Number(m.arrival_chained_count || 0) + 1);
+      const seqEl = document.getElementById("arrivalSeqBadge");
+      if (seqEl) seqEl.textContent = m.arrival_at_home ? "AT HOME" : `LEG ${legNum}`;
+      const txt = m.arrival_at_home
+        ? `Arrived back at home (${mhome[0].toFixed(1)}, ${mhome[1].toFixed(1)}) m. Add waypoint or Finish:`
+        : `Holding at (${cen[0].toFixed(1)}, ${cen[1].toFixed(1)}) m. Home: (${mhome[0].toFixed(1)}, ${mhome[1].toFixed(1)}) m.`;
+      const mEl = document.getElementById("arrivalPromptMsg");
+      const pEl = document.getElementById("arrivalMissionText");
+      if (mEl) mEl.textContent = txt;
+      if (pEl) pEl.textContent = txt;
+    }
+  }
 
   ensureCameraDroneSelectors(st.n_drones);
   if (st.camera) {
@@ -3781,6 +3883,14 @@ class MapUINode:
 
     def set_nofly_zones(self, zones: list[dict[str, Any]]) -> dict[str, Any]:
         return self._enqueue_and_wait("params", {"nofly_zones_json": json.dumps({"zones": zones})})
+
+    def trigger_arrival_action(self, action: str) -> dict[str, Any]:
+        act = validate_arrival_action_payload({"action": action})
+        res = self._enqueue_and_wait(
+            "params",
+            {"arrival_action_json": json.dumps({"action": act, "nonce": round(time.monotonic(), 6)})},
+        )
+        return {**res, "action": act}
 
     def _drain_commands(self) -> None:
         latest_demand: list[tuple[int, str]] | None = None
