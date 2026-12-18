@@ -30,6 +30,7 @@ from swarmnet_master.map_ui_node import (  # noqa: E402
     validate_demo_hit_payload,
     validate_goal_payload,
     validate_lead_payload,
+    validate_load_buildings_payload,
     validate_params_payload,
     validate_relocate_payload,
     validate_route_payload,
@@ -113,6 +114,7 @@ class _FakeBackend:
                 "center_world_enu": [0.0, 0.0],
                 "nofly_zones": self.nofly_zones,
                 "nofly_safety_margin_m": 1.0,
+                "buildings": getattr(self, "buildings_payload", {"enabled": False, "source": "off", "items": []}),
             },
             "drones": {},
             "camera": self.camera_hub.status_snapshot(),
@@ -197,6 +199,40 @@ class _FakeBackend:
     def clear_virtual_hits(self) -> dict:
         self.hits_cleared = getattr(self, "hits_cleared", 0) + 1
         return {"ok": True, "action": "clear_hits"}
+
+    def load_buildings(self, radius_m: float = 180.0, force_refresh: bool = False) -> dict:
+        from swarmnet_master.osm_buildings import OSM_ODBL_ATTRIBUTION, evaluate_building_policy, load_buildings_for_location
+        res = load_buildings_for_location(
+            47.397971,
+            8.546164,
+            47.45,
+            radius_m=radius_m,
+            force_refresh=force_refresh,
+            fetcher=lambda *_args: (_ for _ in ()).throw(TimeoutError("offline")),
+        )
+        pol = evaluate_building_policy(
+            res.buildings,
+            drone_altitude_m=2.5,
+            allow_fly_over=False,
+            inflation_m=2.7,
+            geo_ref=WorldGeoReference(47.397971, 8.546164, 47.45),
+        )
+        self.buildings_payload = {
+            "enabled": True,
+            "source": res.source,
+            "fallback_reason": res.fallback_reason,
+            "attribution": res.attribution,
+            "allow_fly_over": False,
+            "total_buildings": pol["total_buildings"],
+            "unknown_height_count": pol["unknown_height_count"],
+            "active_blocking_count": pol["active_blocking_count"],
+            "items": pol["ui_items"],
+        }
+        return {"ok": True, "source": res.source, "count": pol["total_buildings"], "unknown_height_count": pol["unknown_height_count"]}
+
+    def clear_buildings(self) -> dict:
+        self.buildings_payload = {"enabled": False, "source": "off", "items": []}
+        return {"ok": True, "cleared": True}
 
     def acquire_camera_viewer(
         self, drone_id: int, source: str = "gz", slot: str | int | None = None
@@ -815,5 +851,66 @@ def test_http_virtual_hits_params_routes_and_html() -> None:
         assert c_clr == 200
         assert fake.demo_hits == [(2, "building", "Building #1")]
         assert fake.hits_cleared == 1
+    finally:
+        server.server_close()
+
+
+def test_http_osm_buildings_routes_preview_and_html() -> None:
+    """Verify POST /api/buildings/load & clear, params allow_building_fly_over, route replanning, and HTML attribution."""
+    assert validate_load_buildings_payload({}) == (180.0, False)
+    assert validate_load_buildings_payload({"radius_m": 120, "force_refresh": True}) == (120.0, True)
+    for bad in ({"radius_m": 5.0}, {"radius_m": True}, {"force_refresh": "yes"}):
+        with pytest.raises(ValueError):
+            validate_load_buildings_payload(bad)
+
+    p_fly = validate_params_payload({"allow_building_fly_over": True, "altitude_m": 6.0})
+    assert p_fly["allow_building_fly_over"] is True
+    assert p_fly["altitude_m"] == 6.0
+    with pytest.raises(ValueError):
+        validate_params_payload({"allow_building_fly_over": "true"})
+
+    fake = _FakeBackend()
+    server = make_map_http_server("0.0.0.0", 0, fake)
+    handler_cls = server.RequestHandlerClass
+    try:
+        c_html, b_html = _dispatch(handler_cls, b"GET / HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n")
+        assert c_html == 200
+        html = b_html.decode("utf-8")
+        for tok in (
+            "Building Obstacles",
+            "OpenStreetMap contributors (ODbL)",
+            "Unknown Heights (Block)",
+            "buildingFlyOverChk",
+            "loadBuildingsBtn",
+            "activeBuildingLayers",
+            "/api/buildings/load",
+            "/api/buildings/clear",
+        ):
+            assert tok in html
+
+        c_load, b_load = _dispatch(handler_cls, _post_bytes("/api/buildings/load", {}))
+        assert c_load == 200
+        loaded = json.loads(b_load)
+        assert loaded["count"] == 8
+        assert loaded["unknown_height_count"] == 3
+
+        ref = WorldGeoReference(47.397971, 8.546164, 47.45)
+        la_det, lo_det, _ = ref.world_enu_to_latlon(34.0, 0.0, 0.0)
+        c_prev, b_prev = _dispatch(handler_cls, _post_bytes("/api/route/preview", {"waypoints": [{"lat": la_det, "lon": lo_det}]}))
+        assert c_prev == 200
+        prev = json.loads(b_prev)
+        assert prev["nofly_ok"] is True
+        assert prev["detoured"] is True
+        assert len(prev["path_enu"]) >= 3
+
+        la_in, lo_in, _ = ref.world_enu_to_latlon(19.0, 0.0, 0.0)
+        c_rej, b_rej = _dispatch(handler_cls, _post_bytes("/api/route/preview", {"waypoints": [{"lat": la_in, "lon": lo_in}]}))
+        assert c_rej == 200
+        rej = json.loads(b_rej)
+        assert rej["nofly_ok"] is False
+        assert "Irchel Lab Annex" in rej["geofence_reason"]
+
+        c_clr, _ = _dispatch(handler_cls, _post_bytes("/api/buildings/clear", {}))
+        assert c_clr == 200
     finally:
         server.server_close()

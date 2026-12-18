@@ -7,7 +7,7 @@ setup(
     version="0.1.0",
     packages=[package_name],
     package_data={
-        package_name: ["static/leaflet/*", "static/leaflet/images/*"],
+        package_name: ["static/leaflet/*", "static/leaflet/images/*", "fixtures/*.json"],
     },
     include_package_data=True,
     data_files=[
@@ -23,7 +23,11 @@ setup(
                 "swarmnet_master/static/leaflet/leaflet.css",
                 "swarmnet_master/static/leaflet/leaflet.js",
                 "swarmnet_master/static/leaflet/LICENSE",
-            ],
+                (
+            f"share/{package_name}/fixtures",
+            ["swarmnet_master/fixtures/osm_zurich_buildings_fixture.json"],
+        ),
+    ],
         ),
         (
             f"share/{package_name}/static/leaflet/images",
@@ -33,7 +37,15 @@ setup(
                 "swarmnet_master/static/leaflet/images/marker-icon.png",
                 "swarmnet_master/static/leaflet/images/marker-icon-2x.png",
                 "swarmnet_master/static/leaflet/images/marker-shadow.png",
-            ],
+                (
+            f"share/{package_name}/fixtures",
+            ["swarmnet_master/fixtures/osm_zurich_buildings_fixture.json"],
+        ),
+    ],
+        ),
+        (
+            f"share/{package_name}/fixtures",
+            ["swarmnet_master/fixtures/osm_zurich_buildings_fixture.json"],
         ),
     ],
     install_requires=["setuptools"],

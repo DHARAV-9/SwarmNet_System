@@ -13,6 +13,7 @@ from swarmnet_master.mission_guard import GeofenceConfig, WORLD_GROUND_HALF_EXTE
 
 DEFAULT_NOFLY_MARGIN_M = 1.0
 MAX_NOFLY_ZONES = 16
+MAX_TOTAL_OBSTACLES = 80
 MAX_VERTICES_PER_ZONE = 32
 VIRTUAL_NOFLY_NOTE = "Virtual no-fly zones only (no physical Gazebo obstacles)."
 
@@ -37,6 +38,11 @@ class InflatedNoFlyZone:
     zone: NoFlyZone
     inflated_xy: tuple[tuple[float, float], ...]
     inflation_m: float
+
+    def aabb(self) -> tuple[float, float, float, float]:
+        xs = [p[0] for p in self.inflated_xy]
+        ys = [p[1] for p in self.inflated_xy]
+        return (min(xs), min(ys), max(xs), max(ys))
 
 
 @dataclass(frozen=True)
@@ -316,13 +322,14 @@ def check_nofly_zones_definition(
     mission_active: bool = False,
     mission_reason: str = "",
     world_half_extent_m: float | None = WORLD_GROUND_HALF_EXTENT_M,
+    max_zones: int = MAX_NOFLY_ZONES,
 ) -> tuple[bool, str, tuple[InflatedNoFlyZone, ...]]:
     """Validate runtime virtual no-fly polygons against ground plane bounds, drones, and slots."""
     if mission_active:
         detail = f" ({mission_reason})" if mission_reason else ""
         return False, f"cannot modify no-fly zones during an active mission{detail}", ()
-    if len(zones) > MAX_NOFLY_ZONES:
-        return False, f"too many no-fly zones ({len(zones)} > {MAX_NOFLY_ZONES})", ()
+    if len(zones) > max_zones:
+        return False, f"too many no-fly zones ({len(zones)} > {max_zones})", ()
 
     if world_half_extent_m is not None:
         half = float(world_half_extent_m)
@@ -399,8 +406,17 @@ def _segment_clear_of_zones(
     inflated: Sequence[InflatedNoFlyZone],
     *,
     clearance_tol: float = 0.05,
+    aabbs: Sequence[tuple[float, float, float, float]] | None = None,
 ) -> bool:
-    for iz in inflated:
+    s_min_x = min(a[0], b[0])
+    s_max_x = max(a[0], b[0])
+    s_min_y = min(a[1], b[1])
+    s_max_y = max(a[1], b[1])
+    for idx, iz in enumerate(inflated):
+        if aabbs is not None:
+            bx0, by0, bx1, by1 = aabbs[idx]
+            if s_max_x < bx0 - 0.1 or s_min_x > bx1 + 0.1 or s_max_y < by0 - 0.1 or s_min_y > by1 + 0.1:
+                continue
         # Strict check: center-to-center line cannot breach original polygon + required inflation
         d_orig = segment_to_polygon_min_distance_m(a, b, iz.zone.vertices_xy)
         if d_orig < max(0.0, iz.inflation_m - clearance_tol):
@@ -443,9 +459,10 @@ def _shortest_path_leg(
     formation_radius_m: float,
     world_half_extent_m: float | None,
 ) -> list[tuple[float, float]] | None:
+    aabbs = [iz.aabb() for iz in inflated]
     if (
         _segment_within_geofence(a, b, geofence, formation_radius_m, world_half_extent_m)
-        and _segment_clear_of_zones(a, b, inflated)
+        and _segment_clear_of_zones(a, b, inflated, aabbs=aabbs)
     ):
         return [a, b]
 
@@ -468,7 +485,7 @@ def _shortest_path_leg(
             u, v = nodes[i], nodes[j]
             if not _segment_within_geofence(u, v, geofence, formation_radius_m, world_half_extent_m):
                 continue
-            if _segment_clear_of_zones(u, v, inflated):
+            if _segment_clear_of_zones(u, v, inflated, aabbs=aabbs):
                 w = hypot(v[0] - u[0], v[1] - u[1])
                 adj[i].append((j, w))
                 adj[j].append((i, w))

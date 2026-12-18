@@ -48,6 +48,12 @@ from swarmnet_master.nofly_planner import (
     plan_around_nofly_zones,
 )
 from swarmnet_master.offline_tiles import render_offline_grid_tile_png
+from swarmnet_master.osm_buildings import (
+    DEFAULT_BUILDING_RADIUS_M,
+    OSM_ODBL_ATTRIBUTION,
+    load_buildings_for_location,
+    serialize_buildings_payload,
+)
 from swarmnet_master.virtual_leader import VirtualLeaderConfig, build_route_plan
 
 DEFAULT_PORT = 8080
@@ -381,6 +387,12 @@ class MapBackendProtocol(Protocol):
         target_label: str = "Demo Building",
     ) -> dict[str, Any]: ...
     def clear_virtual_hits(self) -> dict[str, Any]: ...
+    def load_buildings(
+        self,
+        radius_m: float = DEFAULT_BUILDING_RADIUS_M,
+        force_refresh: bool = False,
+    ) -> dict[str, Any]: ...
+    def clear_buildings(self) -> dict[str, Any]: ...
     def acquire_camera_viewer(
         self, drone_id: int, source: str = "gz", slot: str | int | None = None
     ) -> int: ...
@@ -415,6 +427,21 @@ class MapUIState:
             "nofly_safety_margin_m": DEFAULT_NOFLY_MARGIN_M,
             "nofly_inflation_radius_m": DEFAULT_NOFLY_MARGIN_M,
             "nofly_note": VIRTUAL_NOFLY_NOTE,
+            "buildings": {
+                "enabled": False,
+                "source": "off",
+                "fallback_reason": "",
+                "attribution": OSM_ODBL_ATTRIBUTION,
+                "allow_fly_over": False,
+                "total_buildings": 0,
+                "known_height_count": 0,
+                "unknown_height_count": 0,
+                "active_blocking_count": 0,
+                "fly_over_count": 0,
+                "fly_under_count": 0,
+                "flight_mode_summary": "Buildings OFF",
+                "items": [],
+            },
             "formation_preset": "grid",
             "formation_grid_width": DEFAULT_GRID_WIDTH,
             "formation_spacing_m": DEFAULT_SPACING_M,
@@ -682,6 +709,16 @@ def compute_route_preview_from_state(
                     label=str(z.get("label") or z.get("id") or f"nfz-{idx + 1}"),
                 )
             )
+    bldgs_obj = m.get("buildings") or {}
+    for idx, b in enumerate(bldgs_obj.get("items") or []):
+        if isinstance(b, dict) and b.get("blocks", True) and isinstance(b.get("vertices_enu"), list):
+            nf_zones.append(
+                NoFlyZone(
+                    zone_id=str(b.get("id") or f"bldg-{idx + 1}"),
+                    vertices_xy=tuple((float(p[0]), float(p[1])) for p in b["vertices_enu"]),
+                    label=str(b.get("label") or b.get("id") or f"bldg-{idx + 1}"),
+                )
+            )
     nofly_ok = True
     nofly_reason = "no virtual no-fly zones active"
     detoured = False
@@ -826,7 +863,7 @@ def validate_params_payload(payload: dict[str, Any]) -> dict[str, Any]:
                     raise ValueError(f"geofence_center_lon out of bounds [-180, 180]: {raw_lon!r}")
                 cleaned["geofence_center_lat"] = lat
                 cleaned["geofence_center_lon"] = lon
-    for key in ("hit_drone_radius_m", "hit_collision_distance_m"):
+    for key in ("hit_drone_radius_m", "hit_collision_distance_m", "altitude_m"):
         if key in cleaned:
             raw_v = cleaned[key]
             if isinstance(raw_v, bool):
@@ -835,6 +872,11 @@ def validate_params_payload(payload: dict[str, Any]) -> dict[str, Any]:
             if not isfinite(val) or val <= 0.0:
                 raise ValueError(f"{key} must be finite and positive, got {raw_v!r}")
             cleaned[key] = val
+    if "allow_building_fly_over" in cleaned:
+        raw_b = cleaned["allow_building_fly_over"]
+        if not isinstance(raw_b, bool):
+            raise ValueError("allow_building_fly_over must be a boolean")
+        cleaned["allow_building_fly_over"] = bool(raw_b)
     return cleaned
 
 
@@ -915,6 +957,20 @@ def validate_demo_hit_payload(payload: dict[str, Any], n_drones: int = 10) -> tu
     default_label = "D1" if target_type == "drone_drone" else "Building #1"
     target_label = str(payload.get("target_label") or default_label).strip()[:64] or default_label
     return drone_id, target_type, target_label
+
+
+def validate_load_buildings_payload(payload: dict[str, Any]) -> tuple[float, bool]:
+    """Validate POST /api/buildings/load {radius_m?, force_refresh?}."""
+    raw_r = payload.get("radius_m", DEFAULT_BUILDING_RADIUS_M)
+    if isinstance(raw_r, bool):
+        raise ValueError("radius_m must be numeric")
+    rad = float(raw_r)
+    if not isfinite(rad) or not (20.0 <= rad <= 240.0):
+        raise ValueError(f"radius_m must be in [20, 240] m, got {raw_r!r}")
+    raw_f = payload.get("force_refresh", False)
+    if not isinstance(raw_f, bool):
+        raise ValueError("force_refresh must be a boolean")
+    return rad, bool(raw_f)
 
 
 def _check_relocate_gate(snap_state: dict[str, Any]) -> tuple[bool, str]:
@@ -1342,6 +1398,13 @@ class MapHTTPHandler(BaseHTTPRequestHandler):
                 return
             if self.path == "/api/clear_hits":
                 self._send_json(HTTPStatus.OK, self.backend.clear_virtual_hits())
+                return
+            if self.path == "/api/buildings/load":
+                rad_m, force_refresh = validate_load_buildings_payload(payload)
+                self._send_json(HTTPStatus.OK, self.backend.load_buildings(rad_m, force_refresh))
+                return
+            if self.path == "/api/buildings/clear":
+                self._send_json(HTTPStatus.OK, self.backend.clear_buildings())
                 return
             if self.path == "/api/params":
                 cleaned_params = validate_params_payload(payload)
@@ -2069,6 +2132,30 @@ LEAFLET_HTML = r"""<!DOCTYPE html>
     </div>
 
     <div class="card">
+      <h2>Building Obstacles <span id="buildingsSourceBadge" class="badge mono">OFF</span></h2>
+      <div style="font-size:0.70rem;color:var(--muted);margin-bottom:6px;">
+        <span id="buildingsAttribution">Building footprints &copy; OpenStreetMap contributors (ODbL)</span> &mdash; cached per location, virtual no-fly obstacles.
+      </div>
+      <div class="kv"><span>Loaded / Blocking</span><b id="buildingsCountLabel" class="mono">0 / 0</b></div>
+      <div class="kv"><span>Unknown Heights (Block)</span><b id="buildingsUnknownLabel" class="mono">0</b></div>
+      <div class="kv"><span>Over / Under / Policy</span><b id="buildingsPolicyLabel" class="mono">OFF</b></div>
+      <label style="display:flex;align-items:center;gap:6px;margin-top:6px;font-size:0.74rem;color:var(--text);cursor:pointer;">
+        <input id="buildingFlyOverChk" type="checkbox" onchange="toggleBuildingFlyOver(this.checked)">
+        Allow fly-over (known heights only; unknown blocks)
+      </label>
+      <div id="buildingsModeSummary" class="mono" style="font-size:0.70rem;color:var(--cyan);margin-top:4px;">
+        Buildings OFF (fly-over OFF by default)
+      </div>
+      <div id="buildingsFallbackBanner" class="warn-banner mono"></div>
+      <div class="btn-row" style="margin-top:8px;">
+        <button id="loadBuildingsBtn" onclick="loadBuildings(false)">Load Buildings</button>
+        <button id="refreshBuildingsBtn" onclick="loadBuildings(true)">Refresh</button>
+        <button id="clearBuildingsBtn" class="danger" onclick="clearBuildings()">Clear</button>
+      </div>
+      <div id="buildingsList" class="hit-log-list"></div>
+    </div>
+
+    <div class="card">
       <h2>Sim Home &amp; Relocate</h2>
       <div class="kv"><span>Active Home</span><b id="homeOriginLabel" class="mono">-</b></div>
       <div style="font-size:0.70rem;color:var(--muted);margin:4px 0 6px;">
@@ -2145,6 +2232,7 @@ let draftNoflyMarkers = [];
 let draftNoflyPoly = null;
 let authoritativeNoflyZones = [];
 let activeNoflyLayers = [];
+let activeBuildingLayers = [];
 let selectedCameraDroneId = null;
 let activeLeadDroneId = null;
 const heldKeys = new Set();
@@ -2278,6 +2366,69 @@ async function clearVirtualHits() {
   }
 }
 
+async function loadBuildings(forceRefresh = false) {
+  const btn = document.getElementById("loadBuildingsBtn");
+  if (btn) btn.disabled = true;
+  try {
+    const res = await fetch("/api/buildings/load", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ radius_m: 180.0, force_refresh: Boolean(forceRefresh) }),
+    });
+    const data = await res.json();
+    if (!res.ok || !data.ok) {
+      showToast(data.error || "Failed to load OSM buildings", true);
+      return;
+    }
+    const srcTxt = data.source === "fixture" ? "cached fixture (Overpass unreachable)" : String(data.source || "loaded");
+    showToast(`Buildings loaded from ${srcTxt}: ${data.count} total (${data.unknown_height_count} unknown height block)`, false);
+    refreshState();
+  } catch (err) {
+    showToast("Load buildings failed: " + err, true);
+  } finally {
+    if (btn && !relocateControlsLocked) btn.disabled = false;
+  }
+}
+
+async function clearBuildings() {
+  try {
+    const res = await fetch("/api/buildings/clear", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: "{}",
+    });
+    const data = await res.json();
+    if (!res.ok || !data.ok) {
+      showToast(data.error || "Clear buildings failed", true);
+      return;
+    }
+    showToast("OSM building obstacles cleared", false);
+    refreshState();
+  } catch (err) {
+    showToast("Clear buildings failed: " + err, true);
+  }
+}
+
+async function toggleBuildingFlyOver(enabled) {
+  try {
+    const res = await fetch("/api/params", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ allow_building_fly_over: Boolean(enabled) }),
+    });
+    const data = await res.json();
+    if (!res.ok || !data.ok) {
+      showToast(data.error || "Cannot change fly-over setting", true);
+      refreshState();
+      return;
+    }
+    showToast(`Building fly-over ${enabled ? "ON (known heights only)" : "OFF (all buildings block)"}`, false);
+    refreshState();
+  } catch (err) {
+    showToast("Fly-over update failed: " + err, true);
+  }
+}
+
 function droneColor(did) {
   const idx = Math.max(1, Number(did) || 1) - 1;
   return DRONE_COLORS[idx % DRONE_COLORS.length];
@@ -2347,6 +2498,7 @@ function initMapIfReady(lat, lon) {
     return;
   }
   map = L.map("map", { zoomControl: true }).setView([lat, lon], 18);
+  map.attributionControl.setPrefix('<a href="https://leafletjs.com">Leaflet</a> | Building footprints &copy; OpenStreetMap contributors (ODbL)');
 
   baseLayers = {
     osm: L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
@@ -3246,6 +3398,7 @@ function setRelocationControlsLocked(locked, msg = "", elapsedS = 0.0, estS = 11
     "arrivalPanelAddWpBtn", "arrivalPanelReturnHomeBtn", "arrivalPanelFinishBtn",
     "applyHitLimitsBtn", "demoHitBtn", "clearHitsBtn",
     "hitDroneRadiusInput", "hitCollisionDistInput",
+    "loadBuildingsBtn", "refreshBuildingsBtn", "clearBuildingsBtn", "buildingFlyOverChk",
   ];
   lockIds.forEach((id) => {
     const el = document.getElementById(id);
@@ -3562,6 +3715,8 @@ function updateUI(st) {
       clearDraftNoflyPolygon();
       activeNoflyLayers.forEach((lyr) => { if (map) map.removeLayer(lyr); });
       activeNoflyLayers = [];
+      activeBuildingLayers.forEach((lyr) => { if (map) map.removeLayer(lyr); });
+      activeBuildingLayers = [];
       if (gazeboBoundsRect && map) { map.removeLayer(gazeboBoundsRect); gazeboBoundsRect = null; }
       if (homeMarker) { homeMarker.setLatLng([origin.lat0_deg, origin.lon0_deg]); }
       Object.keys(droneTrails).forEach((k) => {
@@ -3722,6 +3877,80 @@ function updateUI(st) {
         nfHtml += `<div class="kv"><span>${z.label || z.id} (virtual)</span><button style="padding:2px 7px;font-size:0.70rem;" onclick="deleteNoflyZone(${idx})">Del</button></div>`;
       });
       document.getElementById("noflyList").innerHTML = nfHtml;
+
+      const bldg = m.buildings || {};
+      const bSrcBadge = document.getElementById("buildingsSourceBadge");
+      const bFallback = document.getElementById("buildingsFallbackBanner");
+      const bFlyChk = document.getElementById("buildingFlyOverChk");
+      const bListEl = document.getElementById("buildingsList");
+      const bItems = Array.isArray(bldg.items) ? bldg.items : [];
+      if (bSrcBadge) {
+        const src = String(bldg.source || "off").toUpperCase();
+        bSrcBadge.textContent = src === "FIXTURE_UNAVAILABLE" ? "NO DATA" : src;
+        bSrcBadge.className = "badge mono " + (src === "OFF" ? "" : (src.includes("FIXTURE") ? "warn" : "ok"));
+      }
+      if (bldg.attribution) {
+        const attrEl = document.getElementById("buildingsAttribution");
+        if (attrEl) attrEl.textContent = bldg.attribution;
+      }
+      if (bFlyChk && document.activeElement !== bFlyChk) {
+        bFlyChk.checked = Boolean(bldg.allow_fly_over);
+      }
+      document.getElementById("buildingsCountLabel").textContent = `${bldg.total_buildings ?? 0} / ${bldg.active_blocking_count ?? 0}`;
+      document.getElementById("buildingsUnknownLabel").textContent = `${bldg.unknown_height_count ?? 0} (${bldg.known_height_count ?? 0} known)`;
+      document.getElementById("buildingsPolicyLabel").textContent =
+        `${bldg.fly_over_count ?? 0} / ${bldg.fly_under_count ?? 0} / ${bldg.allow_fly_over ? "OVER ON" : "FLY-OVER OFF"}`;
+      document.getElementById("buildingsModeSummary").textContent = bldg.flight_mode_summary || "-";
+      if (bFallback) {
+        if (bldg.fallback_reason) {
+          bFallback.textContent = bldg.fallback_reason;
+          bFallback.style.display = "block";
+        } else {
+          bFallback.style.display = "none";
+        }
+      }
+      activeBuildingLayers.forEach((lyr) => map.removeLayer(lyr));
+      activeBuildingLayers = [];
+      let bHtml = "";
+      bItems.forEach((b) => {
+        const isBlk = b.blocks !== false;
+        if (isBlk && Array.isArray(b.inflated_latlon) && b.inflated_latlon.length >= 3) {
+          activeBuildingLayers.push(
+            L.polygon(b.inflated_latlon, {
+              color: "#fb923c",
+              weight: 1.2,
+              dashArray: "3,4",
+              fill: false,
+              interactive: false,
+            }).addTo(map)
+          );
+        }
+        if (Array.isArray(b.polygon_latlon) && b.polygon_latlon.length >= 3) {
+          const hTxt = b.height_m != null
+            ? `${Number(b.height_m).toFixed(1)}m (${b.height_source})`
+            : "UNKNOWN height (blocks)";
+          const relTxt = String(b.flight_relation || (isBlk ? "blocked" : "over")).toUpperCase();
+          const col = isBlk ? "#f97316" : "#22c55e";
+          activeBuildingLayers.push(
+            L.polygon(b.polygon_latlon, {
+              color: col,
+              weight: 2,
+              fillColor: col,
+              fillOpacity: isBlk ? 0.28 : 0.14,
+              dashArray: isBlk ? null : "4,3",
+            }).bindTooltip(
+              `BUILDING (OSM): ${b.label || b.id} | ${hTxt} | ${relTxt}: ${b.status_reason || ""}`,
+              { className: "swarm-label" }
+            ).addTo(map)
+          );
+        }
+        const hPill = b.height_m != null ? `${Number(b.height_m).toFixed(1)}m` : "UNKNOWN";
+        const stPill = String(b.flight_relation || (isBlk ? "blocked" : "over")).toUpperCase();
+        bHtml += `<div class="kv"><span>${b.label || b.id} (${hPill})</span><span class="badge ${isBlk ? "warn" : "ok"} mono">${stPill}</span></div>`;
+      });
+      if (bListEl) {
+        bListEl.innerHTML = bHtml || `<div style="font-size:0.71rem;color:var(--muted);">No OSM buildings active.</div>`;
+      }
     }
   }
 
@@ -4230,6 +4459,50 @@ class MapUINode:
         payload = {"action": "clear_hits", "nonce": round(time.monotonic(), 6)}
         res = self._enqueue_and_wait("params", {"virtual_hit_action_json": json.dumps(payload)})
         return {**res, "action": "clear_hits"}
+
+    def load_buildings(
+        self,
+        radius_m: float = DEFAULT_BUILDING_RADIUS_M,
+        force_refresh: bool = False,
+    ) -> dict[str, Any]:
+        snap = self.get_state()
+        origin = (snap.get("mission") or {}).get("world_geo_origin")
+        if not isinstance(origin, dict):
+            raise RuntimeError("PX4 HomePosition not received yet")
+        load_res = load_buildings_for_location(
+            float(origin["lat0_deg"]),
+            float(origin["lon0_deg"]),
+            float(origin.get("alt0_m") or 0.0),
+            radius_m=float(radius_m),
+            cache_dir=self.evidence_dir / ".osm_cache",
+            timeout_s=4.0,
+            force_refresh=bool(force_refresh),
+        )
+        res = self._enqueue_and_wait(
+            "params",
+            {
+                "osm_buildings_json": serialize_buildings_payload(load_res),
+                "osm_buildings_enabled": True,
+            },
+            timeout_s=6.0,
+        )
+        unknown_cnt = sum(1 for b in load_res.buildings if b.height_m is None)
+        return {
+            **res,
+            "source": load_res.source,
+            "fallback_reason": load_res.fallback_reason,
+            "attribution": load_res.attribution,
+            "cache_path": load_res.cache_path,
+            "count": len(load_res.buildings),
+            "unknown_height_count": unknown_cnt,
+        }
+
+    def clear_buildings(self) -> dict[str, Any]:
+        res = self._enqueue_and_wait(
+            "params",
+            {"osm_buildings_json": "", "osm_buildings_enabled": False},
+        )
+        return {**res, "cleared": True}
 
     def _drain_commands(self) -> None:
         latest_demand: list[tuple[int, str]] | None = None

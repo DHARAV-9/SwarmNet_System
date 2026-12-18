@@ -57,6 +57,7 @@ from swarmnet_master.mission_guard import (
 from swarmnet_master.nofly_planner import (
     DEFAULT_NOFLY_MARGIN_M,
     InflatedNoFlyZone,
+    MAX_TOTAL_OBSTACLES,
     NoFlyZone,
     VIRTUAL_NOFLY_NOTE,
     check_nofly_zones_definition,
@@ -64,6 +65,12 @@ from swarmnet_master.nofly_planner import (
     inflate_zones,
     parse_nofly_zones_json,
     plan_around_nofly_zones,
+)
+from swarmnet_master.osm_buildings import (
+    BuildingLoadResult,
+    OSM_ODBL_ATTRIBUTION,
+    deserialize_buildings_payload,
+    evaluate_building_policy,
 )
 from swarmnet_master.routing import validate_fleet_size
 from swarmnet_master.safety import (
@@ -109,6 +116,9 @@ class MasterNode(Node):
         self.declare_parameter("geofence_center_lon", float("nan"))
         self.declare_parameter("nofly_zones_json", "[]")
         self.declare_parameter("nofly_safety_margin_m", DEFAULT_NOFLY_MARGIN_M)
+        self.declare_parameter("allow_building_fly_over", False)
+        self.declare_parameter("osm_buildings_json", "")
+        self.declare_parameter("osm_buildings_enabled", False)
         self.declare_parameter("hit_drone_radius_m", DEFAULT_HIT_DRONE_RADIUS_M)
         self.declare_parameter("hit_collision_distance_m", DEFAULT_HIT_COLLISION_DIST_M)
         self.declare_parameter("virtual_hit_action_json", "")
@@ -179,6 +189,19 @@ class MasterNode(Node):
         init_nf = str(self.get_parameter("nofly_zones_json").value or "").strip()
         if init_nf and init_nf != "[]":
             self._pending_nofly_json = init_nf
+        self.allow_building_fly_over = bool(self.get_parameter("allow_building_fly_over").value)
+        self._building_load_result: BuildingLoadResult | None = None
+        self._building_policy: dict | None = None
+        init_bldg = str(self.get_parameter("osm_buildings_json").value or "").strip()
+        if init_bldg:
+            res_b = deserialize_buildings_payload(init_bldg)
+            self._building_load_result = res_b
+            self._building_policy = self._compute_building_policy(
+                res_b,
+                altitude_m=float(self.get_parameter("altitude_m").value),
+                allow_fly_over=self.allow_building_fly_over,
+                margin_m=self.nofly_safety_margin_m,
+            )
         self.mission_stale_timeout_s = float(self.get_parameter("mission_stale_timeout_s").value)
         self.lead_drone = LeadDroneController(
             LeadDroneConfig(
@@ -634,6 +657,74 @@ class MasterNode(Node):
             raise ValueError(reason)
         return zones, inflated
 
+    def _compute_building_policy(
+        self,
+        res: BuildingLoadResult | None,
+        *,
+        altitude_m: float,
+        allow_fly_over: bool,
+        margin_m: float,
+    ) -> dict | None:
+        if res is None or res.source == "off":
+            return None
+        r_form = self._current_formation_radius_m()
+        return evaluate_building_policy(
+            res.buildings,
+            drone_altitude_m=float(altitude_m),
+            allow_fly_over=bool(allow_fly_over),
+            inflation_m=r_form + float(margin_m),
+            geo_ref=self.geo_ref,
+        )
+
+    def _validate_candidate_buildings(
+        self,
+        raw_json: str,
+        *,
+        altitude_m: float,
+        allow_fly_over: bool,
+        margin_m: float,
+        res_override: BuildingLoadResult | None = None,
+    ) -> tuple[BuildingLoadResult | None, dict | None]:
+        if res_override is None:
+            txt = str(raw_json or "").strip()
+            if not txt:
+                return None, None
+            res = deserialize_buildings_payload(txt)
+        else:
+            res = res_override
+        if res.source == "off":
+            return None, None
+        pol = evaluate_building_policy(
+            res.buildings,
+            drone_altitude_m=float(altitude_m),
+            allow_fly_over=bool(allow_fly_over),
+            inflation_m=self._current_formation_radius_m() + float(margin_m),
+            geo_ref=self.geo_ref,
+        )
+        blocking = pol["blocking_zones"]
+        if blocking:
+            snap = self._last_health_snapshot or self.health_monitor.evaluate(time.monotonic(), time.time())
+            drone_pos_xy = {did: (float(p[0]), float(p[1])) for did, p in snap.healthy_positions.items()}
+            mission_active, mission_reason = self._current_mission_active()
+            ok, reason, _ = check_nofly_zones_definition(
+                blocking,
+                drone_positions_xy=drone_pos_xy,
+                slot_targets_xy=self._current_slot_targets_xy(),
+                inflation_m=self._current_formation_radius_m() + float(margin_m),
+                safety_margin_m=float(margin_m),
+                mission_active=mission_active,
+                mission_reason=mission_reason,
+                world_half_extent_m=WORLD_GROUND_HALF_EXTENT_M,
+                max_zones=MAX_TOTAL_OBSTACLES,
+            )
+            if not ok:
+                raise ValueError(reason.replace("no-fly zone", "building obstacle"))
+        return res, pol
+
+    def _combined_planning_zones(self) -> tuple[NoFlyZone, ...]:
+        b_zones = tuple((self._building_policy or {}).get("blocking_zones") or ())
+        return self.nofly_zones + b_zones
+
     def _on_nofly_msg(self, msg: String) -> None:
         try:
             zones, inflated = self._validate_candidate_nofly(msg.data, margin_m=self.nofly_safety_margin_m)
@@ -677,12 +768,13 @@ class MasterNode(Node):
             ok_fence, reason_fence = check_geofence((hx, hy), offsets, altitude_m, self.geofence)
             if not ok_fence:
                 raise ValueError(f"Return home blocked by geofence: {reason_fence}")
-            if self.nofly_zones:
+            planning_zones = self._combined_planning_zones()
+            if planning_zones:
                 r_form = formation_bounding_radius_m(offsets)
                 nf_plan = plan_around_nofly_zones(
                     (self.virtual_leader.center_x, self.virtual_leader.center_y),
                     [(hx, hy)],
-                    self.nofly_zones,
+                    planning_zones,
                     formation_radius_m=r_form,
                     safety_margin_m=self.nofly_safety_margin_m,
                     geofence=self.geofence,
@@ -798,6 +890,8 @@ class MasterNode(Node):
             "geofence_center_lon": float(self.get_parameter("geofence_center_lon").value),
             "nofly_zones_json": str(self.get_parameter("nofly_zones_json").value),
             "nofly_safety_margin_m": float(self.get_parameter("nofly_safety_margin_m").value),
+            "allow_building_fly_over": bool(self.get_parameter("allow_building_fly_over").value),
+            "osm_buildings_json": str(self.get_parameter("osm_buildings_json").value),
             "arrival_action_json": str(self.get_parameter("arrival_action_json").value),
             "mission_goal_x": float(self.get_parameter("mission_goal_x").value),
             "mission_goal_y": float(self.get_parameter("mission_goal_y").value),
@@ -807,9 +901,12 @@ class MasterNode(Node):
         formation_keys = {"formation_preset", "grid_width", "spacing_m", "altitude_m", "use_hungarian", "rebalance_on_loss"}
         geofence_keys = {"geofence_radius_m", "geofence_center_lat", "geofence_center_lon"}
         nofly_keys = {"nofly_zones_json", "nofly_safety_margin_m"}
+        building_keys = {"osm_buildings_json", "allow_building_fly_over", "altitude_m"}
         formation_changed = False
         geofence_changed = False
         nofly_changed = False
+        buildings_changed = False
+        osm_json_seen = False
         arrival_action_seen = False
         hit_action_seen = False
         hit_limits_seen = False
@@ -825,6 +922,10 @@ class MasterNode(Node):
                 geofence_changed = True
             if p.name in nofly_keys:
                 nofly_changed = True
+            if p.name in building_keys or p.name == "nofly_safety_margin_m":
+                buildings_changed = True
+            if p.name == "osm_buildings_json":
+                osm_json_seen = True
             if p.name == "arrival_action_json":
                 arrival_action_seen = True
             if p.name == "virtual_hit_action_json":
@@ -840,6 +941,9 @@ class MasterNode(Node):
         cand_fence: GeofenceConfig | None = None
         cand_fence_warn: str | None = None
         cand_nofly: tuple[tuple[NoFlyZone, ...], tuple[InflatedNoFlyZone, ...]] | None = None
+        cand_buildings_set = False
+        cand_building_res: BuildingLoadResult | None = None
+        cand_building_pol: dict | None = None
         cand_arrival_action: str | None = None
         cand_hit_action: dict | None = None
         try:
@@ -873,6 +977,23 @@ class MasterNode(Node):
                     str(values["nofly_zones_json"]),
                     margin_m=float(values["nofly_safety_margin_m"]),
                 )
+            if osm_json_seen:
+                cand_building_res, cand_building_pol = self._validate_candidate_buildings(
+                    str(values["osm_buildings_json"]),
+                    altitude_m=alt,
+                    allow_fly_over=bool(values["allow_building_fly_over"]),
+                    margin_m=float(values["nofly_safety_margin_m"]),
+                )
+                cand_buildings_set = True
+            elif buildings_changed and self._building_load_result is not None:
+                cand_building_res, cand_building_pol = self._validate_candidate_buildings(
+                    "",
+                    altitude_m=alt,
+                    allow_fly_over=bool(values["allow_building_fly_over"]),
+                    margin_m=float(values["nofly_safety_margin_m"]),
+                    res_override=self._building_load_result,
+                )
+                cand_buildings_set = True
             if arrival_action_seen:
                 cand_arrival_action = self._parse_and_validate_arrival_action(str(values["arrival_action_json"]))
             if hit_action_seen:
@@ -897,6 +1018,16 @@ class MasterNode(Node):
             self.nofly_safety_margin_m = float(values["nofly_safety_margin_m"])
             self.get_logger().info(
                 f"NOFLY_ZONES_UPDATED count={len(self.nofly_zones)} margin={self.nofly_safety_margin_m:.2f}m"
+            )
+            self._emit_status_now()
+        self.allow_building_fly_over = bool(values["allow_building_fly_over"])
+        if cand_buildings_set:
+            self._building_load_result = cand_building_res
+            self._building_policy = cand_building_pol
+            self.get_logger().info(
+                f"OSM_BUILDINGS_UPDATED enabled={cand_building_pol is not None} "
+                f"blocking={cand_building_pol['active_blocking_count'] if cand_building_pol else 0} "
+                f"unknown_h={cand_building_pol['unknown_height_count'] if cand_building_pol else 0}"
             )
             self._emit_status_now()
         if cand_fence is not None:
@@ -929,7 +1060,7 @@ class MasterNode(Node):
             self._start_world_goal(float(values["mission_goal_x"]), float(values["mission_goal_y"]))
         if formation_changed:
             self._dirty = True
-            if self.nofly_zones:
+            if self.nofly_zones or self._building_load_result is not None:
                 new_r = formation_bounding_radius_m([
                     (s.x, s.y)
                     for s in preset_slots(
@@ -942,7 +1073,15 @@ class MasterNode(Node):
                         center_y=0.0,
                     )
                 ])
-                self.inflated_nofly_zones = inflate_zones(self.nofly_zones, new_r + self.nofly_safety_margin_m)
+                if self.nofly_zones:
+                    self.inflated_nofly_zones = inflate_zones(self.nofly_zones, new_r + self.nofly_safety_margin_m)
+                if self._building_load_result is not None:
+                    self._building_policy = self._compute_building_policy(
+                        self._building_load_result,
+                        altitude_m=float(values["altitude_m"]),
+                        allow_fly_over=self.allow_building_fly_over,
+                        margin_m=self.nofly_safety_margin_m,
+                    )
                 self._emit_status_now()
         return SetParametersResult(successful=True)
 
@@ -1050,7 +1189,8 @@ class MasterNode(Node):
             return False
 
         nf_detour_wps: tuple[tuple[float, float], ...] | None = None
-        if self.nofly_zones:
+        planning_zones = self._combined_planning_zones()
+        if planning_zones:
             r_form = formation_bounding_radius_m(offsets)
             start_nf = (
                 (self.lead_drone.filtered_pos[0], self.lead_drone.filtered_pos[1])
@@ -1060,7 +1200,7 @@ class MasterNode(Node):
             nf_plan = plan_around_nofly_zones(
                 start_nf,
                 [(goal_x, goal_y)],
-                self.nofly_zones,
+                planning_zones,
                 formation_radius_m=r_form,
                 safety_margin_m=self.nofly_safety_margin_m,
                 geofence=self.geofence,
@@ -1197,12 +1337,13 @@ class MasterNode(Node):
             return False
 
         planned_wps_xy = list(waypoints_xy)
-        if self.nofly_zones:
+        planning_zones = self._combined_planning_zones()
+        if planning_zones:
             r_form = formation_bounding_radius_m(offsets)
             nf_plan = plan_around_nofly_zones(
                 (self.virtual_leader.center_x, self.virtual_leader.center_y),
                 waypoints_xy,
-                self.nofly_zones,
+                planning_zones,
                 formation_radius_m=r_form,
                 safety_margin_m=self.nofly_safety_margin_m,
                 geofence=self.geofence,
@@ -1317,7 +1458,7 @@ class MasterNode(Node):
                 ),
             )
             for z in self.nofly_zones
-        ]
+        ] + list((self._building_policy or {}).get("hit_obstacles") or ())
         new_hits = self.hit_detector.check(snapshot.healthy_positions, hit_obstacles, now_wall)
         for ev in new_hits:
             self.get_logger().warning(f"VIRTUAL_HIT seq={ev.hit_seq} {ev.message} ({VIRTUAL_HIT_NOTE})")
@@ -1665,6 +1806,7 @@ class MasterNode(Node):
             "nofly_safety_margin_m": round(self.nofly_safety_margin_m, 3),
             "nofly_inflation_radius_m": round(inf_nf, 3),
             "nofly_note": VIRTUAL_NOFLY_NOTE,
+            "buildings": self._buildings_status_dict(alt_val),
             "formation_preset": preset_name,
             "formation_grid_width": gw_val,
             "formation_spacing_m": spacing_val,
@@ -1688,6 +1830,45 @@ class MasterNode(Node):
             "virtual_hits": self._enrich_virtual_hits_latlon(self.hit_detector.to_payload()),
         }
         self.mission_status_publisher.publish(String(data=json.dumps(payload)))
+
+    def _buildings_status_dict(self, altitude_m: float) -> dict:
+        res = self._building_load_result
+        pol = self._building_policy
+        if res is not None and pol is not None:
+            return {
+                "enabled": True,
+                "source": res.source,
+                "fallback_reason": res.fallback_reason,
+                "attribution": res.attribution,
+                "cache_path": res.cache_path,
+                "allow_fly_over": bool(pol["allow_fly_over"]),
+                "drone_altitude_m": float(pol["drone_altitude_m"]),
+                "total_buildings": int(pol["total_buildings"]),
+                "known_height_count": int(pol["known_height_count"]),
+                "unknown_height_count": int(pol["unknown_height_count"]),
+                "active_blocking_count": int(pol["active_blocking_count"]),
+                "fly_over_count": int(pol["fly_over_count"]),
+                "fly_under_count": int(pol["fly_under_count"]),
+                "flight_mode_summary": str(pol["flight_mode_summary"]),
+                "items": list(pol["ui_items"]),
+            }
+        return {
+            "enabled": False,
+            "source": "off",
+            "fallback_reason": "",
+            "attribution": OSM_ODBL_ATTRIBUTION,
+            "cache_path": None,
+            "allow_fly_over": bool(self.allow_building_fly_over),
+            "drone_altitude_m": round(float(altitude_m), 2),
+            "total_buildings": 0,
+            "known_height_count": 0,
+            "unknown_height_count": 0,
+            "active_blocking_count": 0,
+            "fly_over_count": 0,
+            "fly_under_count": 0,
+            "flight_mode_summary": "Buildings OFF (click Load Buildings to query OSM / cache)",
+            "items": [],
+        }
 
     def _enrich_virtual_hits_latlon(self, hits_payload: dict) -> dict:
         if self.geo_ref is None:
