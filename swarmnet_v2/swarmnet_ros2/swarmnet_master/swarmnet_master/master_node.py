@@ -23,6 +23,14 @@ import yaml
 
 from swarmnet_follower.fault_injector import FaultInjector, FaultSpec
 from swarmnet_master.assignment import assign_hungarian
+from swarmnet_master.corridor import (
+    CorridorConfig,
+    CorridorController,
+    DEFAULT_CORRIDOR_HYSTERESIS_M,
+    DEFAULT_CORRIDOR_LOOKAHEAD_M,
+    DEFAULT_MIN_SINGLE_FILE_M,
+    DEFAULT_SQUEEZE_SPEED_SCALE,
+)
 from swarmnet_master.formation import (
     DEFAULT_ALTITUDE_M,
     DEFAULT_GRID_WIDTH,
@@ -82,7 +90,12 @@ from swarmnet_master.safety import (
     VIRTUAL_HIT_NOTE,
     VirtualHitDetector,
 )
-from swarmnet_master.virtual_leader import LeaderStep, VirtualLeader, VirtualLeaderConfig
+from swarmnet_master.virtual_leader import (
+    LeaderStep,
+    STATE_PAUSED_CORRIDOR,
+    VirtualLeader,
+    VirtualLeaderConfig,
+)
 
 
 class MasterNode(Node):
@@ -119,6 +132,10 @@ class MasterNode(Node):
         self.declare_parameter("allow_building_fly_over", False)
         self.declare_parameter("osm_buildings_json", "")
         self.declare_parameter("osm_buildings_enabled", False)
+        self.declare_parameter("corridor_aware", True)
+        self.declare_parameter("corridor_min_single_file_m", DEFAULT_MIN_SINGLE_FILE_M)
+        self.declare_parameter("corridor_squeeze_speed_scale", DEFAULT_SQUEEZE_SPEED_SCALE)
+        self.declare_parameter("corridor_action_json", "")
         self.declare_parameter("hit_drone_radius_m", DEFAULT_HIT_DRONE_RADIUS_M)
         self.declare_parameter("hit_collision_distance_m", DEFAULT_HIT_COLLISION_DIST_M)
         self.declare_parameter("virtual_hit_action_json", "")
@@ -154,6 +171,15 @@ class MasterNode(Node):
         self.hit_detector = VirtualHitDetector(
             drone_radius_m=float(self.get_parameter("hit_drone_radius_m").value),
             collision_distance_m=float(self.get_parameter("hit_collision_distance_m").value),
+        )
+        self.corridor_controller = CorridorController(
+            CorridorConfig(
+                enabled=bool(self.get_parameter("corridor_aware").value),
+                min_single_file_m=float(self.get_parameter("corridor_min_single_file_m").value),
+                squeeze_speed_scale=float(self.get_parameter("corridor_squeeze_speed_scale").value),
+            ),
+            active_preset=str(self.get_parameter("formation_preset").value),
+            active_spacing_m=float(self.get_parameter("spacing_m").value),
         )
         self.virtual_leader = VirtualLeader(
             VirtualLeaderConfig(
@@ -230,6 +256,11 @@ class MasterNode(Node):
         self._mission_assign_epoch: int = 0
         self._last_goal_seq: int = int(self.get_parameter("mission_goal_seq").value)
         self._last_published_center: tuple[float, float] = (0.0, 0.0)
+        self._last_published_heading: float = 0.0
+        self._active_mission_polyline_xy: tuple[tuple[float, float], ...] = ()
+        self._effective_preset: str = str(self.get_parameter("formation_preset").value)
+        self._effective_spacing_m: float = float(self.get_parameter("spacing_m").value)
+        self._effective_heading_rad: float = 0.0
         self._last_tick_mono: float = time.monotonic()
         self._last_health_signature: tuple | None = None
         self._last_safety_report = SafetyTickReport((), None, None, None, None)
@@ -444,6 +475,12 @@ class MasterNode(Node):
             return self.lead_drone.state
         self._arrival_prompt_pending = False
         self._arrival_return_in_progress = False
+        self._active_mission_polyline_xy = ()
+        preset_u, _gw, spacing_u, *_ = self._config()
+        self.corridor_controller.reset_for_new_mission(preset_u, spacing_u)
+        self._effective_preset = preset_u
+        self._effective_spacing_m = spacing_u
+        self._dirty = True
         self.virtual_leader.cancel(reason)
         step = self.virtual_leader.step(dt_s=0.0, now_mono=time.monotonic(), max_drone_error_m=self._last_max_drone_error_m)
         self._last_leader_step = step
@@ -778,6 +815,8 @@ class MasterNode(Node):
                     formation_radius_m=r_form,
                     safety_margin_m=self.nofly_safety_margin_m,
                     geofence=self.geofence,
+                    corridor_aware=self.corridor_controller.config.enabled,
+                    min_single_file_m=self.corridor_controller.config.min_single_file_m,
                 )
                 if not nf_plan.ok:
                     raise ValueError(f"Return home blocked by virtual no-fly zone: {nf_plan.reason}")
@@ -892,6 +931,10 @@ class MasterNode(Node):
             "nofly_safety_margin_m": float(self.get_parameter("nofly_safety_margin_m").value),
             "allow_building_fly_over": bool(self.get_parameter("allow_building_fly_over").value),
             "osm_buildings_json": str(self.get_parameter("osm_buildings_json").value),
+            "corridor_aware": bool(self.get_parameter("corridor_aware").value),
+            "corridor_min_single_file_m": float(self.get_parameter("corridor_min_single_file_m").value),
+            "corridor_squeeze_speed_scale": float(self.get_parameter("corridor_squeeze_speed_scale").value),
+            "corridor_action_json": str(self.get_parameter("corridor_action_json").value),
             "arrival_action_json": str(self.get_parameter("arrival_action_json").value),
             "mission_goal_x": float(self.get_parameter("mission_goal_x").value),
             "mission_goal_y": float(self.get_parameter("mission_goal_y").value),
@@ -902,11 +945,14 @@ class MasterNode(Node):
         geofence_keys = {"geofence_radius_m", "geofence_center_lat", "geofence_center_lon"}
         nofly_keys = {"nofly_zones_json", "nofly_safety_margin_m"}
         building_keys = {"osm_buildings_json", "allow_building_fly_over", "altitude_m"}
+        corridor_keys = {"corridor_aware", "corridor_min_single_file_m", "corridor_squeeze_speed_scale"}
         formation_changed = False
         geofence_changed = False
         nofly_changed = False
         buildings_changed = False
         osm_json_seen = False
+        corridor_changed = False
+        corridor_action_seen = False
         arrival_action_seen = False
         hit_action_seen = False
         hit_limits_seen = False
@@ -926,6 +972,10 @@ class MasterNode(Node):
                 buildings_changed = True
             if p.name == "osm_buildings_json":
                 osm_json_seen = True
+            if p.name in corridor_keys:
+                corridor_changed = True
+            if p.name == "corridor_action_json":
+                corridor_action_seen = True
             if p.name == "arrival_action_json":
                 arrival_action_seen = True
             if p.name == "virtual_hit_action_json":
@@ -946,6 +996,8 @@ class MasterNode(Node):
         cand_building_pol: dict | None = None
         cand_arrival_action: str | None = None
         cand_hit_action: dict | None = None
+        cand_corridor_cfg: CorridorConfig | None = None
+        cand_corridor_action: str | None = None
         try:
             normalize_preset(str(values["formation_preset"]))
             gw = int(values["grid_width"])
@@ -998,6 +1050,18 @@ class MasterNode(Node):
                 cand_arrival_action = self._parse_and_validate_arrival_action(str(values["arrival_action_json"]))
             if hit_action_seen:
                 cand_hit_action = self._parse_virtual_hit_action(str(values["virtual_hit_action_json"]))
+            if corridor_changed:
+                cand_corridor_cfg = CorridorConfig(
+                    enabled=bool(values["corridor_aware"]),
+                    min_single_file_m=float(values["corridor_min_single_file_m"]),
+                    squeeze_speed_scale=float(values["corridor_squeeze_speed_scale"]),
+                )
+            if corridor_action_seen:
+                c_data = json.loads(str(values["corridor_action_json"]) or "{}")
+                c_act = str(c_data.get("action") or "").strip().lower()
+                if c_act not in ("cancel", "override_continue"):
+                    raise ValueError(f"Unsupported corridor_action {c_act!r}; expected cancel or override_continue")
+                cand_corridor_action = c_act
             self.safety_monitor.update_limits(
                 min_separation_m=float(values["min_separation_m"]),
                 max_speed_mps=float(values["max_speed_mps"]),
@@ -1021,6 +1085,17 @@ class MasterNode(Node):
             )
             self._emit_status_now()
         self.allow_building_fly_over = bool(values["allow_building_fly_over"])
+        if cand_corridor_cfg is not None:
+            self.corridor_controller.config = cand_corridor_cfg
+            self._emit_status_now()
+        if cand_corridor_action is not None:
+            if cand_corridor_action == "cancel":
+                self._handle_cancel("corridor passage aborted by operator")
+            elif cand_corridor_action == "override_continue":
+                self.corridor_controller.override_allow_narrow = True
+                self.corridor_controller.prompt_pending = False
+                self.corridor_controller.prompt_reason = ""
+                self._emit_status_now()
         if cand_buildings_set:
             self._building_load_result = cand_building_res
             self._building_policy = cand_building_pol
@@ -1118,6 +1193,10 @@ class MasterNode(Node):
         self._on_tick()
 
     def _record_mission_launch(self, *, is_return_home: bool) -> None:
+        preset_u, _gw, spacing_u, *_ = self._config()
+        self.corridor_controller.reset_for_new_mission(preset_u, spacing_u)
+        self._effective_preset = preset_u
+        self._effective_spacing_m = spacing_u
         if is_return_home:
             self._arrival_return_in_progress = True
             self._arrival_prompt_pending = False
@@ -1204,6 +1283,8 @@ class MasterNode(Node):
                 formation_radius_m=r_form,
                 safety_margin_m=self.nofly_safety_margin_m,
                 geofence=self.geofence,
+                corridor_aware=self.corridor_controller.config.enabled,
+                min_single_file_m=self.corridor_controller.config.min_single_file_m,
             )
             if not nf_plan.ok:
                 if self.lead_drone.lead_drone_id is not None:
@@ -1258,6 +1339,7 @@ class MasterNode(Node):
         if nf_detour_wps is not None:
             self._record_mission_launch(is_return_home=is_return_home)
             plan = self.virtual_leader.set_route(list(nf_detour_wps), now_mono=now_mono)
+            self._active_mission_polyline_xy = plan.preview_xy
             self._mission_assign_epoch += 1
             self._dirty = True
             step = self.virtual_leader.step(dt_s=0.0, now_mono=now_mono, max_drone_error_m=self._last_max_drone_error_m)
@@ -1274,7 +1356,9 @@ class MasterNode(Node):
             return True
 
         self._record_mission_launch(is_return_home=is_return_home)
+        start_cxy = self.virtual_leader.center_xy
         self.virtual_leader.set_goal(goal_x, goal_y, now_mono=now_mono)
+        self._active_mission_polyline_xy = (start_cxy, (float(goal_x), float(goal_y)))
         self._mission_assign_epoch += 1
         self._dirty = True
         step = self.virtual_leader.step(dt_s=0.0, now_mono=now_mono, max_drone_error_m=self._last_max_drone_error_m)
@@ -1347,6 +1431,8 @@ class MasterNode(Node):
                 formation_radius_m=r_form,
                 safety_margin_m=self.nofly_safety_margin_m,
                 geofence=self.geofence,
+                corridor_aware=self.corridor_controller.config.enabled,
+                min_single_file_m=self.corridor_controller.config.min_single_file_m,
             )
             if not nf_plan.ok:
                 self.virtual_leader.reject_goal(nf_plan.reason)
@@ -1371,6 +1457,7 @@ class MasterNode(Node):
 
         self._record_mission_launch(is_return_home=False)
         plan = self.virtual_leader.set_route(planned_wps_xy, now_mono=now_mono)
+        self._active_mission_polyline_xy = plan.preview_xy
         self._mission_assign_epoch += 1
         self._dirty = True
         step = self.virtual_leader.step(dt_s=0.0, now_mono=now_mono, max_drone_error_m=self._last_max_drone_error_m)
@@ -1510,7 +1597,43 @@ class MasterNode(Node):
             if stale is not None:
                 self.virtual_leader.halt_stale(stale[1])
                 self.get_logger().warning(f"MISSION_HALT_STALE {stale[1]}")
-        leader_step = self.virtual_leader.step(dt_s=dt_s, now_mono=now_mono, max_drone_error_m=max_err)
+
+        u_preset, u_gw, u_spacing, _u_alt, _u_h, _u_reb = self._config()
+        poly_xy = (
+            self.virtual_leader._route_plan.preview_xy
+            if self.virtual_leader._route_plan is not None
+            else self._active_mission_polyline_xy
+        )
+        eff_preset, eff_spacing, corr_heading, corr_spd_scale, corr_pause_reason = self.corridor_controller.evaluate(
+            user_preset=u_preset,
+            user_spacing_m=u_spacing,
+            n_drones=self.n_drones,
+            grid_width=u_gw,
+            center_xy=self.virtual_leader.center_xy,
+            polyline_xy=poly_xy,
+            zones=self._combined_planning_zones(),
+            positions_xy={did: (p[0], p[1]) for did, p in snapshot.healthy_positions.items()},
+            now_mono=now_mono,
+            mission_active=self.virtual_leader.active,
+        )
+        if eff_preset != self._effective_preset or abs(eff_spacing - self._effective_spacing_m) > 1e-4:
+            self._dirty = True
+            self.get_logger().info(
+                f"CORRIDOR_FORMATION mode={self.corridor_controller.active_mode} "
+                f"preset={self._effective_preset}->{eff_preset} spacing={eff_spacing:.2f}m "
+                f"width={self.corridor_controller.last_measured_width_m} spd_scale={corr_spd_scale:.2f}"
+            )
+        self._effective_preset = eff_preset
+        self._effective_spacing_m = eff_spacing
+        self._effective_heading_rad = corr_heading
+
+        leader_step = self.virtual_leader.step(
+            dt_s=dt_s,
+            now_mono=now_mono,
+            max_drone_error_m=max_err,
+            external_speed_scale=corr_spd_scale,
+            corridor_pause_reason=corr_pause_reason,
+        )
         self._last_leader_step = leader_step
         if leader_step.changed_state:
             if leader_step.state == "ARRIVED":
@@ -1532,7 +1655,10 @@ class MasterNode(Node):
         self._recompute_and_publish(snapshot, leader_step)
 
     def _recompute_and_publish(self, snapshot: HealthSnapshot, leader_step: LeaderStep) -> None:
-        preset, grid_width, spacing_m, altitude_m, use_hungarian, rebalance_on_loss = self._config()
+        user_preset, grid_width, user_spacing_m, altitude_m, use_hungarian, rebalance_on_loss = self._config()
+        preset = self._effective_preset if self.virtual_leader.active else user_preset
+        spacing_m = self._effective_spacing_m if self.virtual_leader.active else user_spacing_m
+        heading_rad = self._effective_heading_rad
         live_positions = snapshot.healthy_positions
         cx, cy = leader_step.center_xy
 
@@ -1547,7 +1673,7 @@ class MasterNode(Node):
         sig = (
             preset,
             grid_width,
-            spacing_m,
+            round(spacing_m, 3),
             altitude_m,
             use_hungarian,
             rebalance_on_loss,
@@ -1556,7 +1682,8 @@ class MasterNode(Node):
         )
         need_reassign = self._dirty or sig != self._assigned_signature
         center_moved = math.hypot(cx - self._last_published_center[0], cy - self._last_published_center[1]) > 1e-4
-        if not need_reassign and not center_moved:
+        heading_moved = preset == "column" and abs(heading_rad - self._last_published_heading) > 0.03
+        if not need_reassign and not center_moved and not heading_moved:
             return
 
         if not active_ids:
@@ -1572,6 +1699,7 @@ class MasterNode(Node):
                 grid_width=grid_width,
                 center_x=0.0,
                 center_y=0.0,
+                heading_rad=heading_rad,
             )
             shifted_slots = [
                 FormationSlot(x=cx + s.x, y=cy + s.y, z=s.z, yaw=s.yaw)
@@ -1622,6 +1750,7 @@ class MasterNode(Node):
         self._assigned_signature = sig
         self._dirty = False
         self._last_published_center = (cx, cy)
+        self._last_published_heading = heading_rad
         if need_reassign:
             self.get_logger().info(
                 f"ASSIGNMENT preset={preset} hungarian={use_hungarian} "
@@ -1637,7 +1766,8 @@ class MasterNode(Node):
         snapshot = self.health_monitor.evaluate(now_mono, now_wall)
         self._last_health_snapshot = snapshot
         preset, *_ = self._config()
-        self._publish_formation(preset)
+        eff_p = self._effective_preset if self.virtual_leader.active else preset
+        self._publish_formation(eff_p)
         self._publish_health(snapshot, now_wall)
         self._publish_safety(self._last_safety_report, now_wall)
         if self._last_leader_step is not None or self._last_lead_tick is not None:
@@ -1807,7 +1937,10 @@ class MasterNode(Node):
             "nofly_inflation_radius_m": round(inf_nf, 3),
             "nofly_note": VIRTUAL_NOFLY_NOTE,
             "buildings": self._buildings_status_dict(alt_val),
+            "corridor": self.corridor_controller.to_payload(),
             "formation_preset": preset_name,
+            "effective_preset": self._effective_preset if self.virtual_leader.active else preset_name,
+            "effective_spacing_m": round(self._effective_spacing_m if self.virtual_leader.active else spacing_val, 3),
             "formation_grid_width": gw_val,
             "formation_spacing_m": spacing_val,
             "formation_altitude_m": alt_val,

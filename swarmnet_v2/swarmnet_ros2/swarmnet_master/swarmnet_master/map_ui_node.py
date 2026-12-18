@@ -88,7 +88,7 @@ def resolve_static_dir() -> Path:
     except Exception:
         pass
     return local
-PRESET_NAMES = {0: "grid", 1: "v", 2: "circle", 3: "line"}
+PRESET_NAMES = {0: "grid", 1: "v", 2: "circle", 3: "line", 4: "column"}
 DOUBLE_PARAM_NAMES = frozenset({
     "spacing_m",
     "altitude_m",
@@ -102,6 +102,8 @@ DOUBLE_PARAM_NAMES = frozenset({
     "mission_goal_y",
     "hit_drone_radius_m",
     "hit_collision_distance_m",
+    "corridor_min_single_file_m",
+    "corridor_squeeze_speed_scale",
 })
 
 
@@ -380,6 +382,7 @@ class MapBackendProtocol(Protocol):
     def set_params(self, params: dict[str, Any]) -> dict[str, Any]: ...
     def set_nofly_zones(self, zones: list[dict[str, Any]]) -> dict[str, Any]: ...
     def trigger_arrival_action(self, action: str) -> dict[str, Any]: ...
+    def trigger_corridor_action(self, action: str) -> dict[str, Any]: ...
     def trigger_demo_hit(
         self,
         drone_id: int | None = None,
@@ -727,6 +730,7 @@ def compute_route_preview_from_state(
     if nf_zones and fence_ok:
         r_form = formation_bounding_radius_m(offsets)
         margin_m = float(m.get("nofly_safety_margin_m") or DEFAULT_NOFLY_MARGIN_M)
+        corr_obj = m.get("corridor") or {}
         nf_plan = plan_around_nofly_zones(
             start_xy,
             waypoints_enu,
@@ -734,6 +738,8 @@ def compute_route_preview_from_state(
             formation_radius_m=r_form,
             safety_margin_m=margin_m,
             geofence=fence,
+            corridor_aware=bool(corr_obj.get("enabled", True)),
+            min_single_file_m=float(corr_obj.get("min_single_file_m") or 2.50),
         )
         if not nf_plan.ok:
             return {
@@ -827,7 +833,7 @@ def validate_params_payload(payload: dict[str, Any]) -> dict[str, Any]:
     cleaned = dict(payload)
     if "formation_preset" in cleaned:
         preset = str(cleaned["formation_preset"]).strip().lower()
-        if preset not in ("grid", "v", "circle", "line"):
+        if preset not in ("grid", "v", "circle", "line", "column"):
             raise ValueError(f"Unsupported formation_preset: {preset!r}")
         cleaned["formation_preset"] = preset
     if "geofence_radius_m" in cleaned:
@@ -877,6 +883,27 @@ def validate_params_payload(payload: dict[str, Any]) -> dict[str, Any]:
         if not isinstance(raw_b, bool):
             raise ValueError("allow_building_fly_over must be a boolean")
         cleaned["allow_building_fly_over"] = bool(raw_b)
+    if "corridor_aware" in cleaned:
+        raw_ca = cleaned["corridor_aware"]
+        if not isinstance(raw_ca, bool):
+            raise ValueError("corridor_aware must be a boolean")
+        cleaned["corridor_aware"] = bool(raw_ca)
+    if "corridor_min_single_file_m" in cleaned:
+        raw_msf = cleaned["corridor_min_single_file_m"]
+        if isinstance(raw_msf, bool):
+            raise ValueError("corridor_min_single_file_m must be numeric")
+        v_msf = float(raw_msf)
+        if not isfinite(v_msf) or v_msf <= 0.5:
+            raise ValueError(f"corridor_min_single_file_m must be > 0.5 m, got {raw_msf!r}")
+        cleaned["corridor_min_single_file_m"] = v_msf
+    if "corridor_squeeze_speed_scale" in cleaned:
+        raw_ss = cleaned["corridor_squeeze_speed_scale"]
+        if isinstance(raw_ss, bool):
+            raise ValueError("corridor_squeeze_speed_scale must be numeric")
+        v_ss = float(raw_ss)
+        if not isfinite(v_ss) or not (0.1 <= v_ss <= 1.0):
+            raise ValueError(f"corridor_squeeze_speed_scale must be in [0.1, 1.0], got {raw_ss!r}")
+        cleaned["corridor_squeeze_speed_scale"] = v_ss
     return cleaned
 
 
@@ -937,6 +964,14 @@ def validate_arrival_action_payload(payload: dict[str, Any]) -> str:
     action = str(payload.get("action") or "").strip().lower()
     if action not in ("add_waypoint", "return_home", "finish"):
         raise ValueError(f"Unsupported arrival action {payload.get('action')!r}; expected add_waypoint, return_home, or finish")
+    return action
+
+
+def validate_corridor_action_payload(payload: dict[str, Any]) -> str:
+    """Validate POST /api/corridor_action {action: 'cancel' | 'override_continue'}."""
+    action = str(payload.get("action") or "").strip().lower()
+    if action not in ("cancel", "override_continue"):
+        raise ValueError(f"Unsupported corridor action {payload.get('action')!r}; expected cancel or override_continue")
     return action
 
 
@@ -1390,6 +1425,10 @@ class MapHTTPHandler(BaseHTTPRequestHandler):
             if self.path == "/api/arrival_action":
                 action = validate_arrival_action_payload(payload)
                 self._send_json(HTTPStatus.OK, self.backend.trigger_arrival_action(action))
+                return
+            if self.path == "/api/corridor_action":
+                action = validate_corridor_action_payload(payload)
+                self._send_json(HTTPStatus.OK, self.backend.trigger_corridor_action(action))
                 return
             if self.path == "/api/demo_hit":
                 n_drones = getattr(self.backend, "n_drones", 10)
@@ -1908,6 +1947,19 @@ LEAFLET_HTML = r"""<!DOCTYPE html>
         <button id="arrivalFinishBtn" onclick="sendArrivalAction('finish')">Finish</button>
       </div>
     </div>
+    <div id="corridorPromptFloat" class="arrival-prompt" style="border-color:var(--amber);">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:4px;">
+        <strong class="mono" style="color:var(--amber);font-size:0.80rem;">CORRIDOR TOO NARROW &mdash; STOPPED</strong>
+        <span class="badge warn mono">STOP &amp; ASK</span>
+      </div>
+      <div id="corridorPromptMsg" class="mono" style="font-size:0.73rem;color:var(--text);margin-bottom:8px;">
+        Single-file does not fit with safety margins. Choose action:
+      </div>
+      <div class="btn-row">
+        <button id="corridorCancelBtn" class="danger" onclick="sendCorridorAction('cancel')">Cancel Mission</button>
+        <button id="corridorOverrideBtn" onclick="sendCorridorAction('override_continue')">Override &amp; Continue</button>
+      </div>
+    </div>
     <div id="relocateOverlay" class="relocate-overlay">
       <div class="relocate-overlay-card">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
@@ -2057,6 +2109,9 @@ LEAFLET_HTML = r"""<!DOCTYPE html>
         <button data-preset="circle" onclick="setPreset('circle')">Circle</button>
         <button data-preset="line" onclick="setPreset('line')">Line</button>
       </div>
+      <div class="kv" style="margin-top:6px;"><span>Corridor Mode</span><b id="corridorModeLabel" class="mono">normal (grid)</b></div>
+      <div class="kv"><span>Free Width / Min 1-File</span><b id="corridorWidthLabel" class="mono">- / 2.50 m</b></div>
+      <div class="kv"><span>Squeeze Lat Err / Sep</span><b id="corridorMetricsLabel" class="mono">-</b></div>
     </div>
 
     <div class="card">
@@ -3134,6 +3189,25 @@ async function cancelMission() {
   }
 }
 
+async function sendCorridorAction(action) {
+  try {
+    const res = await fetch("/api/corridor_action", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action }),
+    });
+    const data = await res.json();
+    if (!res.ok || !data.ok) {
+      showToast(data.error || `Corridor action ${action} failed`, true);
+      return;
+    }
+    showToast(`Corridor response applied: ${action}`, false);
+    refreshState();
+  } catch (err) {
+    showToast("Corridor action failed: " + err, true);
+  }
+}
+
 async function sendArrivalAction(action) {
   try {
     const res = await fetch("/api/arrival_action", {
@@ -3501,10 +3575,39 @@ function updateUI(st) {
     mstate === "MOVING" ? "info" :
     (mstate.includes("REJECT") || mstate.includes("STALE") || mstate.includes("TIMEOUT")) ? "err" : "warn"
   );
-  document.getElementById("presetBadge").textContent = (st.formation_preset || "grid").toUpperCase();
+  const effPreset = (m.effective_preset || st.formation_preset || "grid").toUpperCase();
+  const basePreset = (st.formation_preset || "grid").toUpperCase();
+  document.getElementById("presetBadge").textContent = effPreset !== basePreset ? `${basePreset}->${effPreset}` : basePreset;
   document.querySelectorAll("#presetBtns button").forEach((b) => {
     b.classList.toggle("active", b.dataset.preset === st.formation_preset);
   });
+
+  const corr = m.corridor || {};
+  const corrModeEl = document.getElementById("corridorModeLabel");
+  const corrWidthEl = document.getElementById("corridorWidthLabel");
+  const corrMetEl = document.getElementById("corridorMetricsLabel");
+  if (corrModeEl) {
+    corrModeEl.textContent = `${corr.active_mode || "normal"} (${corr.active_preset || basePreset}, ${(corr.active_spacing_m ?? 2.0).toFixed(2)}m)`;
+  }
+  if (corrWidthEl) {
+    const fw = corr.free_width_m != null ? `${Number(corr.free_width_m).toFixed(2)} m` : "open";
+    corrWidthEl.textContent = `${fw} / ${Number(corr.min_single_file_m ?? 2.5).toFixed(2)} m`;
+  }
+  if (corrMetEl && corr.squeeze_metrics) {
+    const sm = corr.squeeze_metrics;
+    corrMetEl.textContent = sm.sample_count > 0
+      ? `rms=${Number(sm.lateral_rms_m || 0).toFixed(2)}m max=${Number(sm.lateral_max_m || 0).toFixed(2)}m sep=${Number(sm.min_separation_m || 0).toFixed(2)}m`
+      : "-";
+  }
+  const corrFloat = document.getElementById("corridorPromptFloat");
+  if (corrFloat) {
+    const showCorr = (mstate === "PAUSED_CORRIDOR" || Boolean(corr.prompt_pending)) && !leadId && !relocateControlsLocked;
+    corrFloat.style.display = showCorr ? "block" : "none";
+    if (showCorr) {
+      const cmsg = document.getElementById("corridorPromptMsg");
+      if (cmsg) cmsg.textContent = corr.prompt_reason || m.reason || "Corridor too narrow for single-file passage.";
+    }
+  }
 
   const leadId = m.lead_drone_id || null;
   activeLeadDroneId = leadId;
@@ -4432,6 +4535,14 @@ class MapUINode:
         res = self._enqueue_and_wait(
             "params",
             {"arrival_action_json": json.dumps({"action": act, "nonce": round(time.monotonic(), 6)})},
+        )
+        return {**res, "action": act}
+
+    def trigger_corridor_action(self, action: str) -> dict[str, Any]:
+        act = validate_corridor_action_payload({"action": action})
+        res = self._enqueue_and_wait(
+            "params",
+            {"corridor_action_json": json.dumps({"action": act, "nonce": round(time.monotonic(), 6)})},
         )
         return {**res, "action": act}
 

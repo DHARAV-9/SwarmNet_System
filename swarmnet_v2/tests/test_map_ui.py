@@ -27,6 +27,7 @@ from swarmnet_master.map_ui_node import (  # noqa: E402
     make_map_http_server,
     submit_relocate_request,
     validate_arrival_action_payload,
+    validate_corridor_action_payload,
     validate_demo_hit_payload,
     validate_goal_payload,
     validate_lead_payload,
@@ -233,6 +234,10 @@ class _FakeBackend:
     def clear_buildings(self) -> dict:
         self.buildings_payload = {"enabled": False, "source": "off", "items": []}
         return {"ok": True, "cleared": True}
+
+    def trigger_corridor_action(self, action: str) -> dict:
+        self.corridor_actions = getattr(self, "corridor_actions", []) + [action]
+        return {"ok": True, "action": action}
 
     def acquire_camera_viewer(
         self, drone_id: int, source: str = "gz", slot: str | int | None = None
@@ -912,5 +917,51 @@ def test_http_osm_buildings_routes_preview_and_html() -> None:
 
         c_clr, _ = _dispatch(handler_cls, _post_bytes("/api/buildings/clear", {}))
         assert c_clr == 200
+    finally:
+        server.server_close()
+
+
+def test_http_corridor_action_params_and_html() -> None:
+    """Verify POST /api/corridor_action, corridor param validation, and corridor UI elements."""
+    assert validate_corridor_action_payload({"action": "cancel"}) == "cancel"
+    assert validate_corridor_action_payload({"action": "OVERRIDE_CONTINUE"}) == "override_continue"
+    with pytest.raises(ValueError):
+        validate_corridor_action_payload({"action": "fly_blind"})
+
+    cp = validate_params_payload({
+        "corridor_aware": True,
+        "corridor_min_single_file_m": 2.5,
+        "corridor_squeeze_speed_scale": 0.45,
+        "formation_preset": "column",
+    })
+    assert cp["corridor_min_single_file_m"] == 2.5
+    with pytest.raises(ValueError):
+        validate_params_payload({"corridor_min_single_file_m": 0.2})
+    with pytest.raises(ValueError):
+        validate_params_payload({"corridor_squeeze_speed_scale": 1.5})
+
+    fake = _FakeBackend()
+    server = make_map_http_server("0.0.0.0", 0, fake)
+    handler_cls = server.RequestHandlerClass
+    try:
+        c_html, b_html = _dispatch(handler_cls, b"GET / HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n")
+        assert c_html == 200
+        html = b_html.decode("utf-8")
+        for tok in (
+            "corridorPromptFloat",
+            "corridorModeLabel",
+            "corridorWidthLabel",
+            "corridorMetricsLabel",
+            "/api/corridor_action",
+            "sendCorridorAction",
+        ):
+            assert tok in html
+
+        c_bad, _ = _dispatch(handler_cls, _post_bytes("/api/corridor_action", {"action": "bad"}))
+        assert c_bad == 400
+        c_ok, b_ok = _dispatch(handler_cls, _post_bytes("/api/corridor_action", {"action": "cancel"}))
+        assert c_ok == 200
+        assert json.loads(b_ok)["action"] == "cancel"
+        assert fake.corridor_actions == ["cancel"]
     finally:
         server.server_close()
