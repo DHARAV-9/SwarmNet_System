@@ -17,6 +17,7 @@ FORMATION_TYPE_CODES: dict[str, int] = {
     "v": 1,
     "circle": 2,
     "line": 3,
+    "column": 4,
 }
 
 
@@ -72,6 +73,7 @@ def preset_slots(
     grid_width: int = DEFAULT_GRID_WIDTH,
     center_x: float = 0.0,
     center_y: float = 0.0,
+    heading_rad: float = 0.0,
 ) -> list[FormationSlot]:
     """Generate world-ENU formation slots around (center_x, center_y) with >= spacing_m separation."""
     normalized = normalize_preset(preset)
@@ -105,6 +107,19 @@ def preset_slots(
                 x=cx + (idx - (n_slots - 1) / 2.0) * spacing_m,
                 y=cy,
                 z=altitude_m,
+            )
+            for idx in range(n_slots)
+        ]
+
+    if normalized == "column":
+        tx = cos(float(heading_rad))
+        ty = sin(float(heading_rad))
+        return [
+            FormationSlot(
+                x=cx + ((idx - (n_slots - 1) / 2.0) * spacing_m) * tx,
+                y=cy + ((idx - (n_slots - 1) / 2.0) * spacing_m) * ty,
+                z=altitude_m,
+                yaw=float(heading_rad),
             )
             for idx in range(n_slots)
         ]

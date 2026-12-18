@@ -527,6 +527,8 @@ def plan_around_nofly_zones(
     safety_margin_m: float = DEFAULT_NOFLY_MARGIN_M,
     geofence: GeofenceConfig | None = None,
     world_half_extent_m: float | None = WORLD_GROUND_HALF_EXTENT_M,
+    corridor_aware: bool = False,
+    min_single_file_m: float = 2.50,
 ) -> NoFlyPlanResult:
     """Validate goals against virtual no-fly polygons and compute shortest safe detour waypoints."""
     if not waypoints_xy:
@@ -550,11 +552,20 @@ def plan_around_nofly_zones(
         return NoFlyPlanResult(False, start_err, (), False, inflated, 0.0)
 
     wps = [(float(x), float(y)) for x, y in waypoints_xy]
-    for idx, wp in enumerate(wps):
-        label = "goal" if len(wps) == 1 else f"waypoint {idx + 1}"
-        err = _point_clearance_error(wp, inflated, kind=label, allow_buffer_overlap=False)
-        if err is not None:
-            return NoFlyPlanResult(False, err, (), False, inflated, None)
+    if corridor_aware:
+        corridor_inf_val = max(0.35, 0.5 * float(min_single_file_m) - 0.05)
+        check_inf = inflate_zones(zones, min(inflation_m, corridor_inf_val))
+        for idx, wp in enumerate(wps):
+            label = "goal" if len(wps) == 1 else f"waypoint {idx + 1}"
+            err = _point_clearance_error(wp, check_inf, kind=label, allow_buffer_overlap=False)
+            if err is not None:
+                return NoFlyPlanResult(False, err, (), False, inflated, None)
+    else:
+        for idx, wp in enumerate(wps):
+            label = "goal" if len(wps) == 1 else f"waypoint {idx + 1}"
+            err = _point_clearance_error(wp, inflated, kind=label, allow_buffer_overlap=False)
+            if err is not None:
+                return NoFlyPlanResult(False, err, (), False, inflated, None)
 
     stitched: list[tuple[float, float]] = [start]
     detoured = False
@@ -568,6 +579,26 @@ def plan_around_nofly_zones(
             formation_radius_m,
             world_half_extent_m,
         )
+        # If corridor_aware is enabled and full-width direct path detoured/blocked, check single-file passage (>= min_single_file_m)
+        if corridor_aware and (leg is None or len(leg) > 2):
+            corridor_inf_val = max(0.35, 0.5 * float(min_single_file_m) - 0.05)
+            corridor_inflated = inflate_zones(zones, corridor_inf_val)
+            if _segment_within_geofence(leg_start, wp, geofence, 0.5 * float(min_single_file_m), world_half_extent_m) and _segment_clear_of_zones(leg_start, wp, corridor_inflated):
+                # Prefer direct corridor passage ONLY when an actual pair/canyon forces >=2-sided narrow clearance vs isolated single-side detour
+                near_sides = [
+                    z for z in zones
+                    if segment_to_polygon_min_distance_m(leg_start, wp, z.vertices_xy) < inflation_m
+                ]
+                if len(near_sides) >= 2 or leg is None:
+                    leg = [leg_start, wp]
+        if leg is None and corridor_aware:
+            # Allow approaching a physical sub-threshold narrow gap (0.25m <= half-width) so runtime CorridorController stops & asks; reject solid 0m walls!
+            min_seg_obs = min(
+                (segment_to_polygon_min_distance_m(leg_start, wp, z.vertices_xy) for z in zones),
+                default=0.0,
+            )
+            if min_seg_obs >= 0.25:
+                leg = [leg_start, wp]
         if leg is None:
             return NoFlyPlanResult(
                 ok=False,

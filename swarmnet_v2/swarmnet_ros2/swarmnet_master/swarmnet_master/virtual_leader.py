@@ -11,6 +11,7 @@ STATE_MOVING = "MOVING"
 STATE_PAUSED_ERROR = "PAUSED_ERROR"
 STATE_HALTED_ERROR_TIMEOUT = "HALTED_ERROR_TIMEOUT"
 STATE_PAUSED_STALE = "PAUSED_STALE"
+STATE_PAUSED_CORRIDOR = "PAUSED_CORRIDOR"
 STATE_CANCELLING = "CANCELLING"
 STATE_CANCELLED = "CANCELLED"
 STATE_ARRIVED = "ARRIVED"
@@ -449,7 +450,7 @@ class VirtualLeader:
 
     @property
     def active(self) -> bool:
-        return self.state in (STATE_MOVING, STATE_PAUSED_ERROR, STATE_CANCELLING)
+        return self.state in (STATE_MOVING, STATE_PAUSED_ERROR, STATE_PAUSED_CORRIDOR, STATE_CANCELLING)
 
     def error_speed_scale(self, max_drone_error_m: float | None) -> float:
         """Compute [0, 1] speed multiplier from the worst active drone tracking error."""
@@ -580,14 +581,17 @@ class VirtualLeader:
         dt_s: float,
         now_mono: float,
         max_drone_error_m: float | None = None,
+        external_speed_scale: float = 1.0,
+        corridor_pause_reason: str | None = None,
     ) -> LeaderStep:
-        """Advance virtual-leader kinematics by dt_s using trapezoidal limits, corner limits, and error gates."""
+        """Advance virtual-leader kinematics by dt_s using trapezoidal limits, corner limits, and corridor gates."""
         if not isfinite(dt_s) or dt_s < 0.0:
             raise ValueError(f"dt_s must be finite and non-negative, got {dt_s!r}")
 
         prev_state = self.state
         cfg = self.config
-        scale = self.error_speed_scale(max_drone_error_m)
+        ext_scale = max(0.0, min(1.0, float(external_speed_scale)))
+        scale = min(self.error_speed_scale(max_drone_error_m), ext_scale)
         pause_elapsed = 0.0
 
         if self.state == STATE_CANCELLING:
@@ -600,11 +604,24 @@ class VirtualLeader:
                 self.state = STATE_CANCELLED
             return self._snapshot(scale=1.0, pause_elapsed=0.0, prev_state=prev_state)
 
+        if corridor_pause_reason and self.state in (STATE_MOVING, STATE_PAUSED_ERROR, STATE_PAUSED_CORRIDOR):
+            self.speed_mps = max(0.0, self.speed_mps - cfg.max_accel_mps2 * dt_s)
+            if self.speed_mps <= 1e-6:
+                self.speed_mps = 0.0
+            self._pause_started_at = None
+            self.state = STATE_PAUSED_CORRIDOR
+            self.reason = str(corridor_pause_reason)
+            return self._snapshot(scale=0.0, pause_elapsed=0.0, prev_state=prev_state)
+
+        if self.state == STATE_PAUSED_CORRIDOR and self.goal_xy is not None:
+            self.state = STATE_MOVING
+            self.reason = f"corridor cleared; resuming toward ({self.goal_xy[0]:.2f}, {self.goal_xy[1]:.2f})"
+
         if self.state not in (STATE_MOVING, STATE_PAUSED_ERROR) or self.goal_xy is None:
             return self._snapshot(scale=scale, pause_elapsed=0.0, prev_state=prev_state)
 
-        # Track error-pause timeout cleanly across ticks even once centroid nears goal
-        if scale <= 0.0:
+        # Track error-pause timeout cleanly across ticks (corridor holds do not trigger error timeout)
+        if self.error_speed_scale(max_drone_error_m) <= 0.0:
             if self._pause_started_at is None:
                 self._pause_started_at = now_mono
             pause_elapsed = max(0.0, now_mono - self._pause_started_at)
