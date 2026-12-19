@@ -11,6 +11,10 @@ from swarmnet_master.routing import validate_fleet_size
 DEFAULT_GRID_WIDTH = 10
 DEFAULT_SPACING_M = 2.0
 DEFAULT_ALTITUDE_M = 5.0
+MIN_SPACING_M = 1.5
+WARN_SPACING_BELOW_M = 2.0
+DEFAULT_SPACING_RAMP_RATE_MPS = 0.5
+SPACING_CHANGE_SPEED_SCALE = 0.4
 
 FORMATION_TYPE_CODES: dict[str, int] = {
     "grid": 0,
@@ -267,3 +271,26 @@ def grid_targets(
         spacing_m=spacing_m,
         altitude_m=altitude_m,
     )
+
+
+def step_spacing_ramp(
+    current_m: float,
+    target_m: float,
+    dt_s: float,
+    *,
+    max_rate_mps: float = DEFAULT_SPACING_RAMP_RATE_MPS,
+) -> tuple[float, bool]:
+    """Advance formation spacing smoothly toward target_m bounded by max_rate_mps."""
+    if not (isfinite(current_m) and isfinite(target_m) and isfinite(dt_s) and isfinite(max_rate_mps)):
+        raise ValueError("step_spacing_ramp inputs must be finite")
+    if dt_s < 0.0 or max_rate_mps <= 0.0:
+        raise ValueError("dt_s must be >= 0 and max_rate_mps must be > 0")
+    diff = float(target_m) - float(current_m)
+    if abs(diff) <= 1e-4:
+        return float(target_m), False
+    max_step = float(max_rate_mps) * float(dt_s)
+    if max_step <= 0.0:
+        return float(current_m), True
+    if abs(diff) <= max_step:
+        return float(target_m), True
+    return float(current_m) + math.copysign(max_step, diff), True
