@@ -120,17 +120,92 @@ def haversine_m(lat1_deg: float, lon1_deg: float, lat2_deg: float, lon2_deg: flo
     return 2.0 * r_mean * math.asin(ratio)
 
 
+def _vincenty_wgs84_inverse(
+    lat1_deg: float,
+    lon1_deg: float,
+    lat2_deg: float,
+    lon2_deg: float,
+) -> tuple[float, float]:
+    """Pure-Python WGS-84 Vincenty inverse solver returning (distance_m, initial_bearing_deg)."""
+    phi1 = radians(lat1_deg)
+    phi2 = radians(lat2_deg)
+    lon_diff = radians(lon2_deg - lon1_deg)
+    if abs(lat1_deg - lat2_deg) <= 1e-12 and abs(lon1_deg - lon2_deg) <= 1e-12:
+        return 0.0, 0.0
+
+    u1 = math.atan((1.0 - WGS84_F) * math.tan(phi1))
+    u2 = math.atan((1.0 - WGS84_F) * math.tan(phi2))
+    sin_u1, cos_u1 = sin(u1), cos(u1)
+    sin_u2, cos_u2 = sin(u2), cos(u2)
+
+    lam = lon_diff
+    sin_sigma = 0.0
+    cos_sigma = 0.0
+    sigma = 0.0
+    sin_alpha = 0.0
+    cos2_alpha = 0.0
+    cos2_sigma_m = 0.0
+    for _ in range(150):
+        sin_lam = sin(lam)
+        cos_lam = cos(lam)
+        t1 = cos_u2 * sin_lam
+        t2 = cos_u1 * sin_u2 - sin_u1 * cos_u2 * cos_lam
+        sin_sigma = hypot(t1, t2)
+        if sin_sigma == 0.0:
+            return 0.0, 0.0
+        cos_sigma = sin_u1 * sin_u2 + cos_u1 * cos_u2 * cos_lam
+        sigma = atan2(sin_sigma, cos_sigma)
+        sin_alpha = (cos_u1 * cos_u2 * sin_lam) / sin_sigma
+        cos2_alpha = 1.0 - sin_alpha * sin_alpha
+        cos2_sigma_m = (cos_sigma - 2.0 * sin_u1 * sin_u2 / cos2_alpha) if cos2_alpha != 0.0 else 0.0
+        c_val = (WGS84_F / 16.0) * cos2_alpha * (4.0 + WGS84_F * (4.0 - 3.0 * cos2_alpha))
+        lam_prev = lam
+        lam = lon_diff + (1.0 - c_val) * WGS84_F * sin_alpha * (
+            sigma + c_val * sin_sigma * (cos2_sigma_m + c_val * cos_sigma * (-1.0 + 2.0 * cos2_sigma_m * cos2_sigma_m))
+        )
+        if abs(lam - lam_prev) <= 1e-12:
+            break
+    else:
+        # Near-antipodal fallback using spherical great-circle formulas
+        dist_m = haversine_m(lat1_deg, lon1_deg, lat2_deg, lon2_deg)
+        y = sin(lon_diff) * cos(phi2)
+        x = cos(phi1) * sin(phi2) - sin(phi1) * cos(phi2) * cos(lon_diff)
+        return dist_m, (degrees(atan2(y, x)) + 360.0) % 360.0
+
+    u_sq = cos2_alpha * (WGS84_A * WGS84_A - WGS84_B * WGS84_B) / (WGS84_B * WGS84_B)
+    a_coef = 1.0 + (u_sq / 16384.0) * (4096.0 + u_sq * (-768.0 + u_sq * (320.0 - 175.0 * u_sq)))
+    b_coef = (u_sq / 1024.0) * (256.0 + u_sq * (-128.0 + u_sq * (74.0 - 47.0 * u_sq)))
+    d_sigma = b_coef * sin_sigma * (
+        cos2_sigma_m
+        + (b_coef / 4.0)
+        * (
+            cos_sigma * (-1.0 + 2.0 * cos2_sigma_m * cos2_sigma_m)
+            - (b_coef / 6.0)
+            * cos2_sigma_m
+            * (-3.0 + 4.0 * sin_sigma * sin_sigma)
+            * (-3.0 + 4.0 * cos2_sigma_m * cos2_sigma_m)
+        )
+    )
+    dist_m = WGS84_B * a_coef * (sigma - d_sigma)
+    fwd_az = atan2(cos_u2 * sin(lam), cos_u1 * sin_u2 - sin_u1 * cos_u2 * cos(lam))
+    bearing_deg = (degrees(fwd_az) + 360.0) % 360.0
+    return float(dist_m), float(bearing_deg)
+
+
 def geodesic_distance_and_bearing(
     lat1_deg: float,
     lon1_deg: float,
     lat2_deg: float,
     lon2_deg: float,
 ) -> tuple[float, float]:
-    """Return WGS-84 geodesic (distance_m, initial_bearing_deg) via geographiclib."""
-    from geographiclib.geodesic import Geodesic  # type: ignore[import-not-found]
-
+    """Return WGS-84 geodesic (distance_m, initial_bearing_deg), falling back to Vincenty if geographiclib is absent."""
     lat1, lon1, _ = _validate_geo(lat1_deg, lon1_deg, 0.0)
     lat2, lon2, _ = _validate_geo(lat2_deg, lon2_deg, 0.0)
+    try:
+        from geographiclib.geodesic import Geodesic  # type: ignore[import-not-found]
+    except ImportError:
+        return _vincenty_wgs84_inverse(lat1, lon1, lat2, lon2)
+
     res = Geodesic.WGS84.Inverse(lat1, lon1, lat2, lon2)
     dist_m = float(res["s12"])
     azi1 = res.get("azi1")

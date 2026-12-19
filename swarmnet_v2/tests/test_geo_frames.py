@@ -15,6 +15,7 @@ if str(MASTER_ROOT) not in sys.path:
 
 from swarmnet_master.geo import (  # noqa: E402
     WorldGeoReference,
+    _vincenty_wgs84_inverse,
     format_geodesic_readout,
     geodesic_distance_and_bearing,
     haversine_m,
@@ -125,3 +126,25 @@ def test_geodesic_short_far_and_relocated_india_roundtrip() -> None:
     t_lat, t_lon, t_alt = ref_india.world_enu_to_latlon(35.0, -45.0, 220.0)
     rx, ry, rz = ref_india.latlon_to_world_enu(t_lat, t_lon, t_alt)
     assert math.dist((35.0, -45.0, 220.0), (rx, ry, rz)) < 1e-4
+
+
+def test_vincenty_fallback_matches_geographiclib(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Pure-Python Vincenty fallback works without geographiclib and matches WGS-84 to < 0.01 m."""
+    pairs = [
+        ((47.39797110, 8.54616353), (22.3973186, 73.5478080)),
+        ((47.39797110, 8.54616353), (28.613939, 77.209021)),
+        ((47.39797110, 8.54616353), (47.398870, 8.54616353)),
+        ((10.0, 20.0), (10.0, 20.0)),
+    ]
+    for p1, p2 in pairs:
+        d_lib, b_lib = geodesic_distance_and_bearing(p1[0], p1[1], p2[0], p2[1])
+        d_vin, b_vin = _vincenty_wgs84_inverse(p1[0], p1[1], p2[0], p2[1])
+        assert abs(d_vin - d_lib) < 0.01
+        if d_lib > 1.0:
+            diff_b = abs(((b_vin - b_lib + 180.0) % 360.0) - 180.0)
+            assert diff_b < 0.001
+
+    monkeypatch.setitem(sys.modules, "geographiclib", None)
+    monkeypatch.setitem(sys.modules, "geographiclib.geodesic", None)
+    txt = format_geodesic_readout(47.39797110, 8.54616353, 22.3973186, 73.5478080)
+    assert "6344.31 km" in txt and "deg True" in txt
