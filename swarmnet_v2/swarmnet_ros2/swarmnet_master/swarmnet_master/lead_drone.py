@@ -109,6 +109,7 @@ class LeadDroneController:
 
     def __init__(self, config: LeadDroneConfig | None = None) -> None:
         self.config = config or LeadDroneConfig()
+        self.target_speed_mps: float = float(self.config.max_speed_mps)
         self.lead_drone_id: int | None = None
         self.state: str = LEAD_STATE_IDLE
         self.reason: str = "no lead drone selected"
@@ -133,6 +134,24 @@ class LeadDroneController:
         self._topology_sig: tuple | None = None
         self._lifted_followers: dict[int, tuple[float, float, float]] = {}
         self._role_epoch: int = 0
+
+    def set_target_speed(self, speed_mps: float, *, hard_cap_mps: float | None = None) -> float:
+        """Set commanded lead speed in [0.0, hard_cap] for click-to-go and teleop."""
+        cap = self.config.max_speed_mps if hard_cap_mps is None else float(hard_cap_mps)
+        if not isfinite(cap) or cap <= 0.0:
+            raise ValueError(f"hard_cap_mps must be finite and positive, got {cap!r}")
+        spd = float(speed_mps)
+        if not isfinite(spd) or spd < 0.0 or spd > cap + 1e-9:
+            raise ValueError(f"lead target_speed_mps must be in [0.0, {cap:.2f}], got {speed_mps!r}")
+        if abs(cap - self.config.max_speed_mps) > 1e-9:
+            self.config = replace(self.config, max_speed_mps=cap)
+        self.target_speed_mps = min(cap, max(0.0, spd))
+        # Clamp any live teleop vector smoothly down if slider dropped below current teleop magnitude
+        cur_tspd = hypot(self.teleop_target_vxy[0], self.teleop_target_vxy[1])
+        if cur_tspd > self.target_speed_mps and cur_tspd > 1e-9:
+            scale = self.target_speed_mps / cur_tspd
+            self.teleop_target_vxy = (self.teleop_target_vxy[0] * scale, self.teleop_target_vxy[1] * scale)
+        return self.target_speed_mps
 
     def update_geofence(self, *, center_x_m: float, center_y_m: float, radius_m: float) -> None:
         """Update the runtime cylindrical geofence used for lead teleop and click-to-go clamping."""
@@ -218,8 +237,9 @@ class LeadDroneController:
             return False, "teleop velocity must be finite"
         vx, vy = float(vx_mps), float(vy_mps)
         spd = hypot(vx, vy)
-        if spd > self.config.max_speed_mps:
-            scale = self.config.max_speed_mps / spd
+        cap_spd = min(self.config.max_speed_mps, self.target_speed_mps)
+        if spd > cap_spd:
+            scale = (cap_spd / spd) if spd > 1e-9 else 0.0
             vx *= scale
             vy *= scale
         self.goal_xy = None
@@ -334,7 +354,7 @@ class LeadDroneController:
             if dist > 1e-9:
                 half_step = 0.5 * cfg.max_accel_mps2 * dt_s
                 v_brake = max(0.0, -half_step + sqrt(half_step * half_step + 2.0 * cfg.max_accel_mps2 * dist))
-                target_spd = min(cfg.max_speed_mps * lead_speed_scale, v_brake)
+                target_spd = min(self.target_speed_mps * lead_speed_scale, v_brake)
                 des_vx = (dx / dist) * target_spd
                 des_vy = (dy / dist) * target_spd
         elif self.state == LEAD_STATE_TELEOP:

@@ -101,6 +101,10 @@ DOUBLE_PARAM_NAMES = frozenset({
     "altitude_m",
     "min_separation_m",
     "max_speed_mps",
+    "target_speed_mps",
+    "leader_max_speed_mps",
+    "lead_max_speed_mps",
+    "recommended_safe_max_speed_mps",
     "geofence_radius_m",
     "geofence_center_lat",
     "geofence_center_lon",
@@ -461,6 +465,12 @@ class MapUIState:
             "spacing_speed_scale": 1.0,
             "formation_altitude_m": DEFAULT_ALTITUDE_M,
             "leader_max_speed_mps": 1.5,
+            "target_speed_mps": 1.5,
+            "speed_hard_cap_mps": 3.0,
+            "recommended_safe_max_speed_mps": 1.5,
+            "recommended_safe_max_speed_label": "measured 2026-12-19 (N=5, 2.0 m grid, 57.1 m 90+135 deg cornered route)",
+            "actual_fleet_speed_mps": 0.0,
+            "actual_max_drone_speed_mps": 0.0,
             "leader_max_accel_mps2": 0.75,
             "leader_max_lateral_accel_mps2": 0.5,
             "leader_corner_fillet_m": 3.0,
@@ -775,13 +785,18 @@ def compute_route_preview_from_state(
         nofly_reason = nf_plan.reason
         nofly_min_clearance = round(nf_plan.min_clearance_m, 3) if nf_plan.min_clearance_m is not None else None
 
+    raw_preview_spd = m.get("target_speed_mps")
+    if raw_preview_spd is None:
+        raw_preview_spd = m.get("leader_max_speed_mps")
+    preview_spd_f = float(raw_preview_spd) if raw_preview_spd is not None else 1.5
     vcfg = VirtualLeaderConfig(
-        max_speed_mps=float(m.get("leader_max_speed_mps") or 1.5),
+        max_speed_mps=preview_spd_f if preview_spd_f > 0.05 else 1.5,
         max_accel_mps2=float(m.get("leader_max_accel_mps2") or 0.75),
         max_lateral_accel_mps2=float(m.get("leader_max_lateral_accel_mps2") or 0.5),
         corner_fillet_m=float(m.get("leader_corner_fillet_m") or 3.0),
     )
     plan = build_route_plan(start_xy, planned_enu, vcfg)
+    eta_val = 0.0 if preview_spd_f <= 0.0 else round(plan.eta_s, 2)
     path_latlon = [
         [ref.world_enu_to_latlon(px, py, 0.0)[0], ref.world_enu_to_latlon(px, py, 0.0)[1]]
         for px, py in plan.preview_xy
@@ -798,7 +813,7 @@ def compute_route_preview_from_state(
         "path_enu": [[round(x, 3), round(y, 3)] for x, y in plan.preview_xy],
         "path_latlon": path_latlon,
         "total_distance_m": round(plan.total_length_m, 3),
-        "eta_s": round(plan.eta_s, 2),
+        "eta_s": eta_val,
         "eta_is_approximate": bool(plan.eta_is_approximate),
         "min_corner_radius_m": round(plan.min_corner_radius_m, 3) if plan.min_corner_radius_m is not None else None,
         "min_corner_speed_mps": round(plan.min_corner_speed_mps, 3),
@@ -888,7 +903,16 @@ def validate_params_payload(payload: dict[str, Any]) -> dict[str, Any]:
         if not isfinite(sp_val) or sp_val < MIN_SPACING_M:
             raise ValueError(f"spacing_m must be >= {MIN_SPACING_M:.1f} m, got {raw_sp!r}")
         cleaned["spacing_m"] = sp_val
-    for key in ("hit_drone_radius_m", "hit_collision_distance_m", "altitude_m"):
+    for key in ("target_speed_mps", "leader_max_speed_mps", "lead_max_speed_mps"):
+        if key in cleaned:
+            raw_sp = cleaned[key]
+            if isinstance(raw_sp, bool):
+                raise ValueError(f"{key} must be numeric")
+            v_sp = float(raw_sp)
+            if not isfinite(v_sp) or v_sp < 0.0:
+                raise ValueError(f"{key} must be >= 0.0 m/s, got {raw_sp!r}")
+            cleaned[key] = v_sp
+    for key in ("hit_drone_radius_m", "hit_collision_distance_m", "altitude_m", "max_speed_mps", "recommended_safe_max_speed_mps"):
         if key in cleaned:
             raw_v = cleaned[key]
             if isinstance(raw_v, bool):
@@ -2072,7 +2096,18 @@ LEAFLET_HTML = r"""<!DOCTYPE html>
       <div class="kv"><span>Status Reason</span><b id="reasonText" style="text-align:right;max-width:210px;">-</b></div>
       <div class="kv"><span>Center ENU</span><b id="centerEnu" class="mono">-</b></div>
       <div class="kv"><span>Remaining</span><b id="distRem" class="mono">-</b></div>
-      <div class="kv"><span>Travel Speed</span><b id="centerSpd" class="mono">-</b></div>
+      <div class="kv"><span>Target / Hard Cap</span><b id="targetSpeedLabel" class="mono">1.50 / 3.00 m/s</b></div>
+      <div class="kv"><span>Actual Speed (Cmd / Fleet)</span><b id="centerSpd" class="mono">-</b></div>
+      <div class="kv"><span>Safe Max (Measured)</span><b id="safeMaxSpeedLabel" class="mono">1.50 m/s</b></div>
+      <div id="safeMaxConditionsLabel" class="mono" style="font-size:0.68rem;color:var(--muted);margin-bottom:4px;"></div>
+      <div style="margin-top:4px;padding-top:6px;border-top:1px solid var(--border);">
+        <div class="slider-num-row">
+          <input id="speedSlider" type="range" min="0.0" max="3.0" step="0.1" value="1.5" oninput="onSpeedSliderInput(this.value)" onchange="commitSpeedValue(this.value)">
+          <input id="speedInput" type="number" min="0.0" max="3.0" step="0.1" value="1.5" oninput="onSpeedNumberInput(this.value)" onkeydown="if(event.key==='Enter'){applySpeedInput();}">
+          <button id="applySpeedBtn" onclick="applySpeedInput()">Set</button>
+        </div>
+        <div id="speedWarnBanner" class="warn-banner mono"></div>
+      </div>
       <div class="kv"><span>Max Track Err</span><b id="maxErr" class="mono">-</b></div>
       <div class="kv"><span>Min Separation</span><b id="minSep" class="mono">-</b></div>
       <div class="kv"><span>Violations</span><b id="violCount" class="mono">0</b></div>
@@ -2098,10 +2133,10 @@ LEAFLET_HTML = r"""<!DOCTYPE html>
       <div class="kv"><span>Vector ENU</span><b id="teleopVec" class="mono">(0.00, 0.00) m/s</b></div>
       <div class="kv"><span>Deadman (0.5s)</span><b id="teleopState" class="mono">IDLE</b></div>
       <div class="btn-row" style="margin-top:6px;">
-        <button onpointerdown="startBtnTeleop(0, 1.2)" onpointerup="stopBtnTeleop()" onpointerleave="stopBtnTeleop()">W / &uarr; N</button>
-        <button onpointerdown="startBtnTeleop(-1.2, 0)" onpointerup="stopBtnTeleop()" onpointerleave="stopBtnTeleop()">A / &larr; W</button>
-        <button onpointerdown="startBtnTeleop(0, -1.2)" onpointerup="stopBtnTeleop()" onpointerleave="stopBtnTeleop()">S / &darr; S</button>
-        <button onpointerdown="startBtnTeleop(1.2, 0)" onpointerup="stopBtnTeleop()" onpointerleave="stopBtnTeleop()">D / &rarr; E</button>
+        <button onpointerdown="startBtnTeleopDir(0, 1)" onpointerup="stopBtnTeleop()" onpointerleave="stopBtnTeleop()">W / &uarr; N</button>
+        <button onpointerdown="startBtnTeleopDir(-1, 0)" onpointerup="stopBtnTeleop()" onpointerleave="stopBtnTeleop()">A / &larr; W</button>
+        <button onpointerdown="startBtnTeleopDir(0, -1)" onpointerup="stopBtnTeleop()" onpointerleave="stopBtnTeleop()">S / &darr; S</button>
+        <button onpointerdown="startBtnTeleopDir(1, 0)" onpointerup="stopBtnTeleop()" onpointerleave="stopBtnTeleop()">D / &rarr; E</button>
         <button class="danger" onclick="stopAllTeleop()">Stop</button>
       </div>
     </div>
@@ -2342,10 +2377,12 @@ let activeBuildingLayers = [];
 let selectedCameraDroneId = null;
 let activeLeadDroneId = null;
 const heldKeys = new Set();
-let btnTeleopVec = null;
+let btnTeleopDir = null;
 let teleopTimer = null;
 let lastTeleopSent = [0, 0];
-const TELEOP_SPEED_MPS = 1.2;
+let currentTargetSpeedMps = 1.5;
+let currentHardCapMps = 3.0;
+let currentSafeMaxSpeedMps = 1.5;
 const TELEOP_KEEPALIVE_MS = 150;
 const DRONE_COLORS = [
   "#06b6d4", // D1 Cyan
@@ -2374,6 +2411,10 @@ let spacingInputsDirty = false;
 let lastAuthoritativeSpacing = 2.0;
 let spacingCommitTimer = null;
 let spacingRejectError = "";
+let speedInputsDirty = false;
+let lastAuthoritativeSpeed = 1.5;
+let speedCommitTimer = null;
+let speedRejectError = "";
 const MIN_SPACING_UI_M = 1.5;
 const WARN_SPACING_UI_M = 2.0;
 const activeHitBurstMarkers = [];
@@ -3133,7 +3174,11 @@ async function onDroneClicked(did) {
 }
 
 function computeTeleopVector() {
-  if (btnTeleopVec) return btnTeleopVec;
+  if (btnTeleopDir) {
+    const bmag = Math.hypot(btnTeleopDir[0], btnTeleopDir[1]);
+    if (bmag === 0) return [0, 0];
+    return [(btnTeleopDir[0] / bmag) * currentTargetSpeedMps, (btnTeleopDir[1] / bmag) * currentTargetSpeedMps];
+  }
   let dx = 0;
   let dy = 0;
   if (heldKeys.has("w") || heldKeys.has("arrowup")) dy += 1;
@@ -3142,7 +3187,7 @@ function computeTeleopVector() {
   if (heldKeys.has("a") || heldKeys.has("arrowleft")) dx -= 1;
   const mag = Math.hypot(dx, dy);
   if (mag === 0) return [0, 0];
-  return [(dx / mag) * TELEOP_SPEED_MPS, (dy / mag) * TELEOP_SPEED_MPS];
+  return [(dx / mag) * currentTargetSpeedMps, (dy / mag) * currentTargetSpeedMps];
 }
 
 async function postTeleop(vx, vy) {
@@ -3187,20 +3232,20 @@ function syncTeleopLoop() {
   }
 }
 
-function startBtnTeleop(vx, vy) {
-  btnTeleopVec = [vx, vy];
+function startBtnTeleopDir(dx, dy) {
+  btnTeleopDir = [dx, dy];
   syncTeleopLoop();
 }
 
 function stopBtnTeleop() {
-  if (!btnTeleopVec) return;
-  btnTeleopVec = null;
+  if (!btnTeleopDir) return;
+  btnTeleopDir = null;
   syncTeleopLoop();
 }
 
 function stopAllTeleop() {
   heldKeys.clear();
-  btnTeleopVec = null;
+  btnTeleopDir = null;
   if (teleopTimer) {
     clearInterval(teleopTimer);
     teleopTimer = null;
@@ -3420,6 +3465,130 @@ async function commitSpacingValue(raw) {
   }
 }
 
+function updateSpeedWarningUI(val, errMsg = "") {
+  const banner = document.getElementById("speedWarnBanner");
+  if (!banner) return;
+  if (errMsg) {
+    banner.textContent = errMsg;
+    banner.style.borderColor = "rgba(239, 68, 68, 0.7)";
+    banner.style.background = "rgba(127, 29, 29, 0.28)";
+    banner.style.color = "#fecaca";
+    banner.style.display = "block";
+    return;
+  }
+  if (Number.isFinite(val) && val <= 1e-6) {
+    banner.textContent = "0.00 m/s: fleet held in place smoothly (raise slider to resume).";
+    banner.style.borderColor = "rgba(34, 211, 238, 0.65)";
+    banner.style.background = "rgba(14, 116, 144, 0.22)";
+    banner.style.color = "#e0f2fe";
+    banner.style.display = "block";
+    return;
+  }
+  if (Number.isFinite(val) && val > currentSafeMaxSpeedMps + 1e-6) {
+    banner.textContent = `Warning: ${val.toFixed(2)} m/s exceeds measured safe max (${currentSafeMaxSpeedMps.toFixed(2)} m/s).`;
+    banner.style.borderColor = "rgba(245, 158, 11, 0.65)";
+    banner.style.background = "rgba(245, 158, 11, 0.14)";
+    banner.style.color = "#fde68a";
+    banner.style.display = "block";
+    return;
+  }
+  banner.style.display = "none";
+}
+
+function syncSpeedControlDOM(val, hardCap = currentHardCapMps) {
+  const sliderEl = document.getElementById("speedSlider");
+  const numEl = document.getElementById("speedInput");
+  if (sliderEl) {
+    sliderEl.max = String(Number(hardCap).toFixed(2));
+    sliderEl.value = String(Math.max(0.0, Math.min(hardCap, val)).toFixed(2));
+  }
+  if (numEl) {
+    numEl.max = String(Number(hardCap).toFixed(2));
+    numEl.value = String(Number(val).toFixed(2));
+  }
+}
+
+function onSpeedSliderInput(raw) {
+  const v = Number(raw);
+  if (!Number.isFinite(v)) return;
+  const clamped = Math.max(0.0, Math.min(currentHardCapMps, v));
+  speedInputsDirty = true;
+  speedRejectError = "";
+  const numEl = document.getElementById("speedInput");
+  if (numEl) numEl.value = clamped.toFixed(2);
+  updateSpeedWarningUI(clamped, "");
+  if (speedCommitTimer) clearTimeout(speedCommitTimer);
+  speedCommitTimer = setTimeout(() => {
+    commitSpeedValue(clamped);
+  }, 120);
+}
+
+function onSpeedNumberInput(raw) {
+  speedInputsDirty = true;
+  speedRejectError = "";
+  const v = Number(raw);
+  if (!Number.isFinite(v)) return;
+  if (v < 0.0 || v > currentHardCapMps) {
+    updateSpeedWarningUI(v, `Speed must be in [0.0, ${currentHardCapMps.toFixed(2)}] m/s.`);
+    return;
+  }
+  const sliderEl = document.getElementById("speedSlider");
+  if (sliderEl) sliderEl.value = String(v.toFixed(2));
+  updateSpeedWarningUI(v, "");
+}
+
+function applySpeedInput() {
+  const numEl = document.getElementById("speedInput");
+  if (!numEl) return;
+  commitSpeedValue(numEl.value);
+}
+
+async function commitSpeedValue(raw) {
+  if (speedCommitTimer) {
+    clearTimeout(speedCommitTimer);
+    speedCommitTimer = null;
+  }
+  const val = Number(raw);
+  if (!Number.isFinite(val) || val < 0.0 || val > currentHardCapMps) {
+    const msg = `Speed must be within [0.0, ${currentHardCapMps.toFixed(2)}] m/s`;
+    speedRejectError = msg;
+    speedInputsDirty = false;
+    syncSpeedControlDOM(lastAuthoritativeSpeed, currentHardCapMps);
+    updateSpeedWarningUI(lastAuthoritativeSpeed, msg);
+    showToast(msg, true);
+    return;
+  }
+  try {
+    const res = await fetch("/api/params", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ target_speed_mps: val }),
+    });
+    const data = await res.json();
+    if (!res.ok || data.error) {
+      const errMsg = data.error || "Speed update rejected";
+      speedRejectError = errMsg;
+      speedInputsDirty = false;
+      syncSpeedControlDOM(lastAuthoritativeSpeed, currentHardCapMps);
+      updateSpeedWarningUI(lastAuthoritativeSpeed, errMsg);
+      showToast(errMsg, true);
+    } else {
+      speedRejectError = "";
+      speedInputsDirty = false;
+      lastAuthoritativeSpeed = val;
+      currentTargetSpeedMps = val;
+      updateSpeedWarningUI(val, "");
+      showToast(val <= 1e-6 ? "Target speed -> 0.00 m/s (hold)" : `Target speed -> ${val.toFixed(2)} m/s`, false);
+    }
+    refreshState();
+  } catch (err) {
+    speedRejectError = "Speed update failed: " + err;
+    speedInputsDirty = false;
+    updateSpeedWarningUI(lastAuthoritativeSpeed, speedRejectError);
+    showToast(speedRejectError, true);
+  }
+}
+
 function centerOnFleet() {
   if (!map || !window._lastCenterLatLon) return;
   map.setView(window._lastCenterLatLon, Math.max(map.getZoom(), 18));
@@ -3631,6 +3800,7 @@ function setRelocationControlsLocked(locked, msg = "", elapsedS = 0.0, estS = 11
     "modeGoalBtn", "modeRouteBtn", "startRouteBtn", "undoRouteBtn", "clearRouteBtn",
     "applyFenceBtn", "dragFenceBtn", "resetFenceBtn",
     "spacingSlider", "spacingInput", "applySpacingBtn",
+    "speedSlider", "speedInput", "applySpeedBtn",
     "fenceLatInput", "fenceLonInput", "fenceRadiusInput",
     "relocateHomeBtn", "relocateLatInput", "relocateLonInput", "relocateAltInput",
     "confirmRelocateOfferBtn",
@@ -3815,7 +3985,31 @@ function updateUI(st) {
   const remStr = m.dist_remaining_m != null ? `${m.dist_remaining_m.toFixed(2)} m` : "-";
   const etaStr = (m.route_total_waypoints > 0 && m.route_eta_remaining_s > 0) ? ` (${m.route_eta_remaining_s.toFixed(1)}s ETA)` : "";
   document.getElementById("distRem").textContent = remStr + etaStr;
-  document.getElementById("centerSpd").textContent = m.speed_mps != null ? `${m.speed_mps.toFixed(2)} m/s` : "-";
+  const tgtSpd = Number(m.target_speed_mps ?? m.leader_max_speed_mps ?? 1.5);
+  const hardCap = Number(m.speed_hard_cap_mps ?? 3.0);
+  const safeMax = Number(m.recommended_safe_max_speed_mps ?? 1.5);
+  const safeLabel = String(m.recommended_safe_max_speed_label || "");
+  currentTargetSpeedMps = Number.isFinite(tgtSpd) ? tgtSpd : 1.5;
+  currentHardCapMps = Number.isFinite(hardCap) && hardCap > 0 ? hardCap : 3.0;
+  currentSafeMaxSpeedMps = Number.isFinite(safeMax) && safeMax > 0 ? safeMax : 1.5;
+  lastAuthoritativeSpeed = currentTargetSpeedMps;
+  const tgtSpdLbl = document.getElementById("targetSpeedLabel");
+  if (tgtSpdLbl) tgtSpdLbl.textContent = `${currentTargetSpeedMps.toFixed(2)} / ${currentHardCapMps.toFixed(2)} m/s`;
+  const safeMaxLbl = document.getElementById("safeMaxSpeedLabel");
+  if (safeMaxLbl) safeMaxLbl.textContent = `${currentSafeMaxSpeedMps.toFixed(2)} m/s`;
+  const safeCondLbl = document.getElementById("safeMaxConditionsLabel");
+  if (safeCondLbl) safeCondLbl.textContent = safeLabel ? `Measured: ${safeLabel}` : "";
+  const spSliderEl2 = document.getElementById("speedSlider");
+  const spNumEl2 = document.getElementById("speedInput");
+  const editingSpeed = (document.activeElement === spSliderEl2 || document.activeElement === spNumEl2 || speedInputsDirty);
+  if (!editingSpeed) {
+    syncSpeedControlDOM(currentTargetSpeedMps, currentHardCapMps);
+    updateSpeedWarningUI(currentTargetSpeedMps, speedRejectError);
+  }
+  const cmdSpdTxt = m.speed_mps != null ? `${Number(m.speed_mps).toFixed(2)}` : "-";
+  const actSpdTxt = m.actual_fleet_speed_mps != null ? `${Number(m.actual_fleet_speed_mps).toFixed(2)}` : "-";
+  const maxActTxt = m.actual_max_drone_speed_mps != null ? `${Number(m.actual_max_drone_speed_mps).toFixed(2)}` : "-";
+  document.getElementById("centerSpd").textContent = `${cmdSpdTxt} | ${actSpdTxt} m/s (max ${maxActTxt})`;
   document.getElementById("maxErr").textContent = m.max_drone_error_m != null ? `${m.max_drone_error_m.toFixed(3)} m` : "-";
 
   const safety = st.safety || {};

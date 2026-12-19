@@ -363,3 +363,96 @@ def test_virtual_leader_slows_while_spacing_changes_during_motion() -> None:
         t += 0.05
         step_resumed = leader.step(dt_s=0.05, now_mono=t, max_drone_error_m=0.05, external_speed_scale=1.0)
     assert step_resumed.speed_mps == pytest.approx(1.5, abs=1e-4)
+
+
+def test_virtual_leader_speed_change_mid_corner_respects_centripetal_and_accel_limits() -> None:
+    """Raising target speed mid-corner must still obey v <= sqrt(a_lat * R) on the arc and accelerate after exit."""
+    cfg = VirtualLeaderConfig(
+        max_speed_mps=3.0,
+        max_accel_mps2=0.75,
+        max_lateral_accel_mps2=0.5,
+        corner_fillet_m=3.0,
+        goal_tolerance_m=0.3,
+    )
+    leader = VirtualLeader(cfg)
+    leader.set_target_speed(0.5)
+    t = 0.0
+    dt = 0.05
+    wps = [(18.0, 0.0), (18.0, 22.0)]
+    plan = leader.set_route(wps, now_mono=t)
+    c0 = plan.corners[0]
+    expected_corner_cap = math.sqrt(cfg.max_lateral_accel_mps2 * c0.radius_m)  # sqrt(0.5 * 3.0) ~= 1.2247
+
+    raised_mid_corner = False
+    arc_max_speed = 0.0
+    straight_after_speed = 0.0
+    prev_spd = 0.0
+    for _ in range(1500):
+        t += dt
+        step = leader.step(dt_s=dt, now_mono=t, max_drone_error_m=0.05)
+        assert abs(step.speed_mps - prev_spd) <= cfg.max_accel_mps2 * dt + 1e-6
+        prev_spd = step.speed_mps
+        s_now = leader._route_s
+        if c0.entry_s <= s_now <= c0.exit_s:
+            if not raised_mid_corner:
+                raised_mid_corner = True
+                leader.set_target_speed(3.0)
+            arc_max_speed = max(arc_max_speed, step.speed_mps)
+            assert step.speed_mps <= expected_corner_cap + 0.04
+        elif raised_mid_corner and s_now > c0.exit_s + 1.0 and step.state == STATE_MOVING:
+            straight_after_speed = max(straight_after_speed, step.speed_mps)
+        if step.state == STATE_ARRIVED:
+            break
+
+    assert raised_mid_corner is True
+    assert arc_max_speed <= expected_corner_cap + 0.04
+    assert straight_after_speed > expected_corner_cap + 0.5
+    assert leader.state == STATE_ARRIVED
+
+
+def test_virtual_leader_zero_speed_hold_then_resume_goal_and_route() -> None:
+    """Setting speed to 0 m/s stops smoothly in STATE_MOVING without ARRIVED/CANCELLED, then resumes cleanly."""
+    cfg = VirtualLeaderConfig(max_speed_mps=3.0, max_accel_mps2=0.75, goal_tolerance_m=0.3)
+    leader = VirtualLeader(cfg)
+    leader.set_target_speed(2.0)
+    with pytest.raises(ValueError):
+        leader.set_target_speed(-0.1)
+    with pytest.raises(ValueError):
+        leader.set_target_speed(3.5)
+
+    t = 0.0
+    dt = 0.05
+    leader.set_goal(25.0, 0.0, now_mono=t)
+    for _ in range(70):
+        t += dt
+        step = leader.step(dt_s=dt, now_mono=t, max_drone_error_m=0.05)
+    assert step.speed_mps == pytest.approx(2.0, abs=1e-4)
+
+    # Drop slider to 0 m/s mid-flight
+    leader.set_target_speed(0.0)
+    for _ in range(70):
+        t += dt
+        step_stop = leader.step(dt_s=dt, now_mono=t, max_drone_error_m=0.05)
+    assert step_stop.speed_mps == 0.0
+    assert step_stop.state == STATE_MOVING
+    paused_xy = step_stop.center_xy
+
+    # Confirm holding stationary over several ticks
+    for _ in range(20):
+        t += dt
+        step_hold = leader.step(dt_s=dt, now_mono=t, max_drone_error_m=0.05)
+        assert step_hold.center_xy == paused_xy
+        assert step_hold.state == STATE_MOVING
+
+    # Resume at 2.5 m/s to arrival
+    leader.set_target_speed(2.5)
+    resumed_peak = 0.0
+    for _ in range(600):
+        t += dt
+        step_res = leader.step(dt_s=dt, now_mono=t, max_drone_error_m=0.05)
+        resumed_peak = max(resumed_peak, step_res.speed_mps)
+        if step_res.state == STATE_ARRIVED:
+            break
+    assert leader.state == STATE_ARRIVED
+    assert resumed_peak >= 2.2
+    assert math.dist(leader.center_xy, (25.0, 0.0)) <= 0.05

@@ -219,3 +219,24 @@ All four features were verified cleanly on live `N=5` PX4 + Gazebo (`spacing = 2
 | **4. Corridor Formation** | 96.40 | 0.9993 (`0.9837`) | 1.3791 | 0 | `min_single_file = 2.50 m`; squeezed `grid -> column` (`1.70 m` spacing, `0.675 m/s`) across **`3.0 m`** gap (`sync_min_sep = 1.4484 m`, in-gap lat RMS `0.0145 m` / max `0.0396 m`, arrival err `0.2086 m`) & **`2.6 m`** gap (`sync_min_sep = 1.5306 m`, in-gap lat RMS `0.0168 m` / max `0.0461 m`, arrival err `0.2020 m`), restoring `grid` after tail clearance + `1.5 s` hysteresis; **`1.5 m`** gap stopped safely at `center=(5.0625, 0.0)`, `front_x = 8.238 m` (`< 10.0 m`) in `PAUSED_CORRIDOR` (`stop & ask`), cancelled cleanly (`0` total violations, `0` virtual hits). | [`f4_corridor_verify.json`](../swarmnet_v2/logs/evidence/f4_corridor_verify.json) |
 
 > **Corridor Lateral Error vs Threshold Note:** Measured lateral error inside the `3.0 m` and `2.6 m` corridor throats remained **`0.0145–0.0168 m` RMS** (`0.0396–0.0461 m` max). `min_single_file_m = 2.50 m` was kept as the conservative default threshold (allowing safe runtime tuning via `corridor_min_single_file_m` once the envelope is established).
+
+---
+
+## 7. Map UI Controls & Speed Calibration (`N=5` Live Verified)
+
+### Step 1: Formation Spacing Control (`N=5` `grid`, smooth `0.5 m/s` ramp, `0.40` motion slowdown)
+Verified cleanly from `clean_sim.sh` in [`step1_spacing_verify.json`](../swarmnet_v2/logs/evidence/step1_spacing_verify.json): `142.20 s` window, `real_time_factor = 0.9995`, `0` post-warmup stale samples, `min_separation_m = 1.4300 m` (`>= 1.2 m`), `0` `MIN_SEPARATION` violations, motion slowdown `1.35 -> 0.60 -> 1.338 m/s` during in-flight ramp, and formation RMS **`0.0238 m` @ `1.5 m`**, **`0.0311 m` @ `2.0 m`**, and **`0.0260 m` @ `3.0 m`**.
+
+### Step 2: Shared Speed Control Sweep (`N=5`, `2.0 m` `grid`, `57.096 m` `90+135 deg` cornered route, `max_speed_mps = 3.0 m/s`)
+Verified cleanly from `clean_sim.sh` in [`step2_speed_sweep.json`](../swarmnet_v2/logs/evidence/step2_speed_sweep.json) (`mean_gz_rtf = 0.9864`, `real_time_factor = 0.9995`, `0` stale samples, overall `min_separation_m = 1.5832 m`):
+
+| Target Speed (`m/s`) | Duration (`s`) | Formation RMS / p95 / Max (`m`) | Min Sep Sync (`m`) | Cmd Max (`m/s`) | Actual Fleet Mean / Max (`m/s`) | Arrival Err (`m`) | `MIN_SEP` / `VEL_LIMIT` Violations |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `0.5` | 115.21 | 0.5733 / 0.6241 / 0.6659 | 1.9148 | 0.500 | 0.494 / 0.536 | 0.2272 | `0` / `0` |
+| `1.0` | 62.43 | 1.0516 / 1.1632 / 1.2411 | 1.8940 | 1.000 | 0.910 / 1.008 | 0.2294 | `0` / `0` |
+| `1.5` | 51.83 | 1.2771 / 1.4373 / 1.5003 | 1.8590 | 1.425 | 1.098 / 1.253 | 0.2326 | `0` / `0` |
+| `2.0` | 47.13 | 1.4111 / 1.6224 / 1.7097 | 1.8451 | 1.618 | 1.210 / 1.404 | 0.2412 | `0` / `0` |
+| `3.0` | 42.63 | 1.5803 / 1.8619 / 1.9995 | 1.8676 | 1.838 | 1.338 / 1.614 | 0.2289 | `0` / `0` |
+
+- **Dynamic & Lead-Mode Checks:** Live `0.0 m/s` pause (`0.0 m/s` held in `MOVING`) -> `2.5 m/s` resume -> mid-corner reduction (`1.1932 -> 0.9 m/s` inside `1.225 m/s` corner cap) arrived with `0` safety violations; lead-drone shared slider (`1.4 m/s` target -> `1.277 m/s` cmd / `1.472 m/s` actual peak) and HTTP bounds rejections (`-0.5 -> 400`, `3.5 -> 409`) passed.
+- **Recommended Safe Maximum Speed (`1.5 m/s`):** Labeled in UI/master as `measured 2026-12-19 (N=5, 2.0 m grid, 57.1 m 90+135 deg cornered route)` — at `<= 1.5 m/s`, `formation_max_m <= 1.5003 m` remains safely below the `2.5 m` error-pause limit with `>= 1.859 m` sync separation, whereas higher targets (`2.0–3.0 m/s`) trigger virtual-leader error slowdown (`max_err = 1.71–2.00 m`) without increasing steady corner-route cruise proportionally.

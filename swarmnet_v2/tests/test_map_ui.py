@@ -1009,3 +1009,54 @@ def test_http_spacing_control_validation_corridor_note_and_js_init() -> None:
         assert fake.params[-1]["spacing_m"] == pytest.approx(2.7)
     finally:
         server.server_close()
+
+
+def test_http_speed_slider_validation_preview_and_html_labels() -> None:
+    """Verify speed slider HTML controls, 0.0 m/s pause allowance, hard-cap fields, and measured safe max labels."""
+    assert validate_params_payload({"target_speed_mps": 0.0})["target_speed_mps"] == 0.0
+    assert validate_params_payload({"target_speed_mps": 2.5})["target_speed_mps"] == pytest.approx(2.5)
+    for bad in ({"target_speed_mps": -0.1}, {"target_speed_mps": True}, {"leader_max_speed_mps": -1.0}):
+        with pytest.raises(ValueError):
+            validate_params_payload(bad)
+
+    fake = _FakeBackend()
+    server = make_map_http_server("0.0.0.0", 0, fake)
+    handler_cls = server.RequestHandlerClass
+    try:
+        c_html, b_html = _dispatch(handler_cls, b"GET / HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n")
+        assert c_html == 200
+        html = b_html.decode("utf-8")
+        for tok in (
+            'id="speedSlider"',
+            'id="speedInput"',
+            'id="applySpeedBtn"',
+            'id="targetSpeedLabel"',
+            'id="centerSpd"',
+            'id="safeMaxSpeedLabel"',
+            'id="safeMaxConditionsLabel"',
+            'id="speedWarnBanner"',
+            "startBtnTeleopDir",
+            "commitSpeedValue",
+        ):
+            assert tok in html
+
+        c_ok0, _ = _dispatch(handler_cls, _post_bytes("/api/params", {"target_speed_mps": 0.0}))
+        assert c_ok0 == 200
+        assert fake.params[-1]["target_speed_mps"] == 0.0
+
+        c_bad, _ = _dispatch(handler_cls, _post_bytes("/api/params", {"target_speed_mps": -0.5}))
+        assert c_bad == 400
+
+        snap0 = MapUIState(5).snapshot()
+        assert snap0["mission"]["recommended_safe_max_speed_mps"] == 1.5
+        assert "2026-12-19" in snap0["mission"]["recommended_safe_max_speed_label"]
+        assert "N=5" in snap0["mission"]["recommended_safe_max_speed_label"]
+
+        snap = fake.get_state()
+        snap["mission"]["target_speed_mps"] = 0.0
+        ref = WorldGeoReference(47.397971, 8.546164, 47.45)
+        la, lo, _ = ref.world_enu_to_latlon(20.0, 0.0, 0.0)
+        prev0 = compute_route_preview_from_state(snap, [(la, lo)])
+        assert prev0["ok"] is True and prev0["eta_s"] == 0.0
+    finally:
+        server.server_close()

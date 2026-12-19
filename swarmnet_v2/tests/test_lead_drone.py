@@ -424,3 +424,51 @@ def test_lead_drone_spacing_ramp_slows_and_keeps_slots() -> None:
         assert all(abs(tgt.z - 2.5) < 1e-6 for tgt in out.targets)
     assert out.speed_mps <= 1.5 * 0.4 + 1e-6
     assert out0.lead_drone_id == 1
+
+
+def test_lead_drone_target_speed_zero_pause_resume_and_teleop_scaling() -> None:
+    """LeadDroneController supports dynamic 0..hard_cap speed changes cleanly across goal & teleop."""
+    ctrl = LeadDroneController(LeadDroneConfig(max_speed_mps=3.0, max_accel_mps2=0.8, cmd_leash_m=None))
+    ctrl.set_target_speed(2.0, hard_cap_mps=3.0)
+    positions = {1: (0.0, 0.0, 2.5), 2: (-3.0, -3.0, 2.5), 3: (3.0, -3.0, 2.5)}
+    zeros = {did: (0.0, 0.0, 0.0) for did in positions}
+    ctrl.select_lead(1, measured_pos=positions[1], measured_vel=(0.0, 0.0, 0.0), altitude_m=2.5)
+    ctrl.set_goal(20.0, 0.0)
+    t = 0.0
+    for _ in range(30):
+        t += 0.1
+        out = ctrl.step(
+            dt_s=0.1, now_mono=t, preset="grid", spacing_m=3.0, altitude_m=2.5,
+            active_ids=(1, 2, 3), live_positions=positions, live_velocities=zeros,
+        )
+        positions = {c.drone_id: (c.x, c.y, c.z) for c in out.targets}
+    assert out.speed_mps == pytest.approx(2.0, abs=0.05)
+
+    # Zero speed holds cleanly, then resumes cleanly
+    ctrl.set_target_speed(0.0)
+    for _ in range(35):
+        t += 0.1
+        out_stop = ctrl.step(
+            dt_s=0.1, now_mono=t, preset="grid", spacing_m=3.0, altitude_m=2.5,
+            active_ids=(1, 2, 3), live_positions=positions, live_velocities=zeros,
+        )
+        positions = {c.drone_id: (c.x, c.y, c.z) for c in out_stop.targets}
+    assert out_stop.speed_mps == 0.0 and ctrl.state == LEAD_STATE_GOAL
+
+    ctrl.set_target_speed(2.5)
+    resumed_peak = 0.0
+    for _ in range(150):
+        t += 0.1
+        out_res = ctrl.step(
+            dt_s=0.1, now_mono=t, preset="grid", spacing_m=3.0, altitude_m=2.5,
+            active_ids=(1, 2, 3), live_positions=positions, live_velocities=zeros,
+        )
+        positions = {c.drone_id: (c.x, c.y, c.z) for c in out_res.targets}
+        resumed_peak = max(resumed_peak, out_res.speed_mps)
+        if ctrl.state == LEAD_STATE_HOLD:
+            break
+    assert ctrl.state == LEAD_STATE_HOLD and resumed_peak >= 2.2
+
+    ctrl.set_target_speed(2.4)
+    ok_tp, _ = ctrl.set_teleop(4.0, 0.0, now_mono=t + 0.1)
+    assert ok_tp and ctrl.teleop_target_vxy[0] == pytest.approx(2.4)

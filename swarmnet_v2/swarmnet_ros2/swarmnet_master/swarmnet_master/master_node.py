@@ -118,7 +118,13 @@ class MasterNode(Node):
         self.declare_parameter("recovery_hold_s", 0.5)
         self.declare_parameter("min_separation_m", 1.2)
         self.declare_parameter("max_speed_mps", 3.0)
+        self.declare_parameter("target_speed_mps", -1.0)
         self.declare_parameter("leader_max_speed_mps", 1.5)
+        self.declare_parameter("recommended_safe_max_speed_mps", 1.5)
+        self.declare_parameter(
+            "recommended_safe_max_speed_label",
+            "measured 2026-12-19 (N=5, 2.0 m grid, 57.1 m 90+135 deg cornered route)",
+        )
         self.declare_parameter("leader_max_accel_mps2", 0.75)
         self.declare_parameter("leader_max_lateral_accel_mps2", 0.5)
         self.declare_parameter("leader_corner_fillet_m", 3.0)
@@ -185,9 +191,14 @@ class MasterNode(Node):
             active_preset=str(self.get_parameter("formation_preset").value),
             active_spacing_m=float(self.get_parameter("spacing_m").value),
         )
+        hard_cap_spd = float(self.get_parameter("max_speed_mps").value)
+        raw_tgt_spd = float(self.get_parameter("target_speed_mps").value)
+        init_leader_spd = float(self.get_parameter("leader_max_speed_mps").value)
+        init_tgt_spd = init_leader_spd if raw_tgt_spd < 0.0 else raw_tgt_spd
+        init_tgt_spd = min(hard_cap_spd, max(0.0, init_tgt_spd))
         self.virtual_leader = VirtualLeader(
             VirtualLeaderConfig(
-                max_speed_mps=float(self.get_parameter("leader_max_speed_mps").value),
+                max_speed_mps=hard_cap_spd,
                 max_accel_mps2=float(self.get_parameter("leader_max_accel_mps2").value),
                 max_lateral_accel_mps2=float(self.get_parameter("leader_max_lateral_accel_mps2").value),
                 corner_fillet_m=float(self.get_parameter("leader_corner_fillet_m").value),
@@ -197,6 +208,7 @@ class MasterNode(Node):
                 pause_timeout_s=float(self.get_parameter("pause_timeout_s").value),
             )
         )
+        self.virtual_leader.set_target_speed(init_tgt_spd, hard_cap_mps=hard_cap_spd)
         self.geofence = GeofenceConfig(
             radius_m=float(self.get_parameter("geofence_radius_m").value),
             min_altitude_m=float(self.get_parameter("geofence_min_altitude_m").value),
@@ -233,9 +245,14 @@ class MasterNode(Node):
                 margin_m=self.nofly_safety_margin_m,
             )
         self.mission_stale_timeout_s = float(self.get_parameter("mission_stale_timeout_s").value)
+        init_lead_tgt = (
+            min(hard_cap_spd, max(0.0, float(self.get_parameter("lead_max_speed_mps").value)))
+            if raw_tgt_spd < 0.0
+            else init_tgt_spd
+        )
         self.lead_drone = LeadDroneController(
             LeadDroneConfig(
-                max_speed_mps=float(self.get_parameter("lead_max_speed_mps").value),
+                max_speed_mps=hard_cap_spd,
                 max_accel_mps2=float(self.get_parameter("lead_max_accel_mps2").value),
                 goal_tolerance_m=float(self.get_parameter("goal_tolerance_m").value),
                 deadman_timeout_s=float(self.get_parameter("lead_deadman_timeout_s").value),
@@ -249,6 +266,8 @@ class MasterNode(Node):
                 follower_brake_stop_m=float(self.get_parameter("lead_follower_brake_stop_m").value),
             )
         )
+        self.lead_drone.set_target_speed(init_lead_tgt, hard_cap_mps=hard_cap_spd)
+        self._target_speed_mps: float = init_tgt_spd
         self.geo_ref_drone_id = int(self.get_parameter("geo_ref_drone_id").value)
         self.geo_ref_origin_world_enu = self._load_geo_ref_origin()
         self.geo_ref: WorldGeoReference | None = None
@@ -991,6 +1010,11 @@ class MasterNode(Node):
             "rebalance_on_loss": bool(self.get_parameter("rebalance_on_loss").value),
             "min_separation_m": float(self.get_parameter("min_separation_m").value),
             "max_speed_mps": float(self.get_parameter("max_speed_mps").value),
+            "target_speed_mps": self._target_speed_mps,
+            "leader_max_speed_mps": float(self.get_parameter("leader_max_speed_mps").value),
+            "lead_max_speed_mps": float(self.get_parameter("lead_max_speed_mps").value),
+            "recommended_safe_max_speed_mps": float(self.get_parameter("recommended_safe_max_speed_mps").value),
+            "recommended_safe_max_speed_label": str(self.get_parameter("recommended_safe_max_speed_label").value),
             "hit_drone_radius_m": float(self.get_parameter("hit_drone_radius_m").value),
             "hit_collision_distance_m": float(self.get_parameter("hit_collision_distance_m").value),
             "virtual_hit_action_json": str(self.get_parameter("virtual_hit_action_json").value),
@@ -1032,9 +1056,20 @@ class MasterNode(Node):
         lat_changed = False
         lon_changed = False
         lead_param_seen = False
+        speed_param_seen = False
+        hard_cap_seen = False
+        rec_safe_seen = False
+        seen_speed_value: float | None = None
         for p in params:
             if p.name in values:
                 values[p.name] = p.value
+            if p.name in ("target_speed_mps", "leader_max_speed_mps", "lead_max_speed_mps"):
+                speed_param_seen = True
+                seen_speed_value = float(p.value)
+            if p.name == "max_speed_mps":
+                hard_cap_seen = True
+            if p.name in ("recommended_safe_max_speed_mps", "recommended_safe_max_speed_label"):
+                rec_safe_seen = True
             if p.name in topology_keys:
                 topology_changed = True
             if p.name == "spacing_m":
@@ -1148,9 +1183,21 @@ class MasterNode(Node):
                 if c_act not in ("cancel", "override_continue"):
                     raise ValueError(f"Unsupported corridor_action {c_act!r}; expected cancel or override_continue")
                 cand_corridor_action = c_act
+            hard_cap_cand = float(values["max_speed_mps"])
+            if not isfinite(hard_cap_cand) or hard_cap_cand <= 0.0:
+                raise ValueError(f"max_speed_mps hard cap must be finite and positive, got {values['max_speed_mps']!r}")
+            cand_target_spd = self._target_speed_mps
+            if speed_param_seen and seen_speed_value is not None:
+                if not isfinite(seen_speed_value) or seen_speed_value < 0.0 or seen_speed_value > hard_cap_cand + 1e-9:
+                    raise ValueError(
+                        f"target_speed_mps must be within [0.0, {hard_cap_cand:.2f}] m/s, got {seen_speed_value!r}"
+                    )
+                cand_target_spd = min(hard_cap_cand, max(0.0, float(seen_speed_value)))
+            elif hard_cap_seen:
+                cand_target_spd = min(hard_cap_cand, self._target_speed_mps)
             self.safety_monitor.update_limits(
                 min_separation_m=float(values["min_separation_m"]),
-                max_speed_mps=float(values["max_speed_mps"]),
+                max_speed_mps=hard_cap_cand,
             )
             self.hit_detector.update_limits(
                 drone_radius_m=float(values["hit_drone_radius_m"]),
@@ -1221,6 +1268,14 @@ class MasterNode(Node):
         if gseq != self._last_goal_seq:
             self._last_goal_seq = gseq
             self._start_world_goal(float(values["mission_goal_x"]), float(values["mission_goal_y"]))
+        if speed_param_seen or hard_cap_seen or rec_safe_seen:
+            self._target_speed_mps = cand_target_spd
+            self.virtual_leader.set_target_speed(cand_target_spd, hard_cap_mps=hard_cap_cand)
+            self.lead_drone.set_target_speed(cand_target_spd, hard_cap_mps=hard_cap_cand)
+            self.get_logger().info(
+                f"SPEED_LIMIT_UPDATED target={cand_target_spd:.2f}m/s hard_cap={hard_cap_cand:.2f}m/s"
+            )
+            self._emit_status_now()
         if formation_changed:
             if topology_changed:
                 self._dirty = True
@@ -1995,6 +2050,16 @@ class MasterNode(Node):
         if self.geo_ref is not None:
             mhlat, mhlon, _ = self.geo_ref.world_enu_to_latlon(self._arrival_home_xy[0], self._arrival_home_xy[1], 0.0)
             mission_home_latlon = [mhlat, mhlon]
+        snap_h = self._last_health_snapshot
+        actual_speeds = (
+            [math.hypot(float(v[0]), float(v[1])) for v in snap_h.healthy_velocities.values()]
+            if snap_h is not None and snap_h.healthy_velocities
+            else []
+        )
+        actual_fleet_speed = (sum(actual_speeds) / len(actual_speeds)) if actual_speeds else 0.0
+        actual_max_speed = max(actual_speeds) if actual_speeds else 0.0
+        rec_safe_speed = float(self.get_parameter("recommended_safe_max_speed_mps").value)
+        rec_safe_label = str(self.get_parameter("recommended_safe_max_speed_label").value)
         payload = {
             "wall_time_s": now_wall,
             "mission_active": bool(mission_active),
@@ -2047,7 +2112,13 @@ class MasterNode(Node):
             "formation_grid_width": gw_val,
             "formation_spacing_m": round(spacing_val, 3),
             "formation_altitude_m": alt_val,
-            "leader_max_speed_mps": vcfg.max_speed_mps,
+            "leader_max_speed_mps": round(self._target_speed_mps, 3),
+            "target_speed_mps": round(self._target_speed_mps, 3),
+            "speed_hard_cap_mps": round(float(self.safety_monitor.max_speed_mps), 3),
+            "recommended_safe_max_speed_mps": round(rec_safe_speed, 3),
+            "recommended_safe_max_speed_label": rec_safe_label,
+            "actual_fleet_speed_mps": round(actual_fleet_speed, 4),
+            "actual_max_drone_speed_mps": round(actual_max_speed, 4),
             "leader_max_accel_mps2": vcfg.max_accel_mps2,
             "leader_max_lateral_accel_mps2": vcfg.max_lateral_accel_mps2,
             "leader_corner_fillet_m": vcfg.corner_fillet_m,
@@ -2136,6 +2207,16 @@ class MasterNode(Node):
         self.safety_publisher.publish(String(data=json.dumps(payload)))
 
     def _publish_health(self, snapshot: HealthSnapshot, now_wall: float) -> None:
+        snap_h = self._last_health_snapshot
+        actual_speeds = (
+            [math.hypot(float(v[0]), float(v[1])) for v in snap_h.healthy_velocities.values()]
+            if snap_h is not None and snap_h.healthy_velocities
+            else []
+        )
+        actual_fleet_speed = (sum(actual_speeds) / len(actual_speeds)) if actual_speeds else 0.0
+        actual_max_speed = max(actual_speeds) if actual_speeds else 0.0
+        rec_safe_speed = float(self.get_parameter("recommended_safe_max_speed_mps").value)
+        rec_safe_label = str(self.get_parameter("recommended_safe_max_speed_label").value)
         payload = {
             "wall_time_s": now_wall,
             "stale_timeout_s": self.health_monitor.stale_timeout_s,

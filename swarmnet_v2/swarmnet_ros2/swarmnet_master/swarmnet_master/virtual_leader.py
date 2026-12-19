@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from math import acos, atan2, cos, hypot, isfinite, pi, sin, sqrt, tan
 
 STATE_IDLE = "IDLE"
@@ -62,6 +62,7 @@ class CornerCap:
     speed_limit_mps: float
     entry_s: float
     exit_s: float
+    intrinsic_speed_limit_mps: float = float("inf")
 
 
 @dataclass(frozen=True)
@@ -74,6 +75,7 @@ class _LineSeg:
     dir_xy: tuple[float, float]
     speed_limit_mps: float
     waypoint_index: int
+    intrinsic_speed_limit_mps: float = float("inf")
 
 
 @dataclass(frozen=True)
@@ -88,6 +90,7 @@ class _ArcSeg:
     length: float
     speed_limit_mps: float
     waypoint_index: int
+    intrinsic_speed_limit_mps: float = float("inf")
 
 
 _RouteSeg = _LineSeg | _ArcSeg
@@ -108,17 +111,22 @@ class RoutePlan:
     min_corner_radius_m: float | None
     eta_is_approximate: bool = False
 
+    def _seg_at(self, s_m: float) -> _RouteSeg | None:
+        if not self.segments or self.total_length_m <= 1e-9:
+            return None
+        s = max(0.0, min(self.total_length_m, float(s_m)))
+        for cand in self.segments:
+            if s <= cand.s1 + 1e-9:
+                return cand
+        return self.segments[-1]
+
     def sample(self, s_m: float) -> tuple[tuple[float, float], tuple[float, float], float, int]:
         """Evaluate (pos_xy, tangent_xy, active_speed_limit_mps, waypoint_index) at arc position s_m."""
-        if not self.segments or self.total_length_m <= 1e-9:
+        seg = self._seg_at(s_m)
+        if seg is None:
             end_xy = self.waypoints_xy[-1] if self.waypoints_xy else self.start_xy
             return end_xy, (1.0, 0.0), 0.0, len(self.waypoints_xy)
         s = max(0.0, min(self.total_length_m, float(s_m)))
-        seg = self.segments[-1]
-        for cand in self.segments:
-            if s <= cand.s1 + 1e-9:
-                seg = cand
-                break
         ds = max(0.0, min(seg.length, s - seg.s0))
         if isinstance(seg, _LineSeg):
             t = ds / max(seg.length, 1e-9)
@@ -135,13 +143,27 @@ class RoutePlan:
         tangent = (tx / tn, ty / tn) if tn > 1e-9 else (1.0, 0.0)
         return pos, tangent, seg.speed_limit_mps, seg.waypoint_index
 
-    def allowed_speed_at(self, s_m: float, cfg: VirtualLeaderConfig, dt_s: float) -> float:
+    def intrinsic_limit_at(self, s_m: float) -> float:
+        """Return pure geometric (centripetal/cusp) speed cap at s_m independent of cruise speed."""
+        seg = self._seg_at(s_m)
+        return float(seg.intrinsic_speed_limit_mps) if seg is not None else 0.0
+
+    def allowed_speed_at(
+        self,
+        s_m: float,
+        cfg: VirtualLeaderConfig,
+        dt_s: float,
+        *,
+        max_cruise_mps: float | None = None,
+    ) -> float:
         """Return longitudinal + corner + lookahead-braking speed bound at arc distance s_m."""
         if self.total_length_m <= 1e-9 or not self.segments:
             return 0.0
+        cruise_lim = cfg.max_speed_mps if max_cruise_mps is None else max(0.0, min(cfg.max_speed_mps, float(max_cruise_mps)))
+        if cruise_lim <= 0.0:
+            return 0.0
         s = max(0.0, min(self.total_length_m, float(s_m)))
-        _, _, cur_limit, _ = self.sample(s)
-        best = min(cfg.max_speed_mps, cur_limit)
+        best = min(cruise_lim, self.intrinsic_limit_at(s))
 
         def _brake_limit(dist_m: float, end_speed: float) -> float:
             d = max(0.0, dist_m)
@@ -153,10 +175,10 @@ class RoutePlan:
 
         for seg in self.segments:
             if seg.s0 >= s:
-                best = min(best, _brake_limit(seg.s0 - s, seg.speed_limit_mps))
+                best = min(best, _brake_limit(seg.s0 - s, min(cruise_lim, seg.intrinsic_speed_limit_mps)))
         for corner in self.corners:
             if corner.entry_s >= s:
-                best = min(best, _brake_limit(corner.entry_s - s, corner.speed_limit_mps))
+                best = min(best, _brake_limit(corner.entry_s - s, min(cruise_lim, corner.intrinsic_speed_limit_mps)))
         best = min(best, _brake_limit(self.total_length_m - s, 0.0))
         return max(0.0, best)
 
@@ -229,9 +251,10 @@ def build_route_plan(
             continue
         trim_d = min(cfg.corner_fillet_m, 0.45 * l_prev, 0.45 * l_next)
         radius_m = trim_d / max(tan(turn_rad * 0.5), 1e-9)
-        speed_lim = min(cfg.max_speed_mps, sqrt(cfg.max_lateral_accel_mps2 * radius_m))
+        intrinsic_lim = sqrt(cfg.max_lateral_accel_mps2 * radius_m)
+        speed_lim = min(cfg.max_speed_mps, intrinsic_lim)
         trims[i] = trim_d
-        corner_specs[i] = (turn_rad, radius_m, speed_lim, cross_z)
+        corner_specs[i] = (turn_rad, radius_m, speed_lim, intrinsic_lim, cross_z)
 
     segments: list[_RouteSeg] = []
     corners: list[CornerCap] = []
@@ -254,6 +277,7 @@ def build_route_plan(
                     dir_xy=u,
                     speed_limit_mps=cfg.max_speed_mps,
                     waypoint_index=i + 1,
+                    intrinsic_speed_limit_mps=float("inf"),
                 )
             )
             s_acc += seg_len
@@ -262,7 +286,11 @@ def build_route_plan(
 
         c_idx = i + 1
         if c_idx in corner_specs:
-            turn_rad, radius_m, speed_lim, cross_z = corner_specs[c_idx]
+            if len(corner_specs[c_idx]) == 4:
+                turn_rad, radius_m, speed_lim, cross_z = corner_specs[c_idx]
+                intrinsic_lim = 0.0
+            else:
+                turn_rad, radius_m, speed_lim, intrinsic_lim, cross_z = corner_specs[c_idx]
             if trims[c_idx] <= 1e-6 or radius_m <= 1e-6:
                 corners.append(
                     CornerCap(
@@ -274,6 +302,7 @@ def build_route_plan(
                         speed_limit_mps=0.0,
                         entry_s=s_acc,
                         exit_s=s_acc,
+                        intrinsic_speed_limit_mps=0.0,
                     )
                 )
                 continue
@@ -297,6 +326,7 @@ def build_route_plan(
                 length=arc_len,
                 speed_limit_mps=speed_lim,
                 waypoint_index=c_idx + 1,
+                intrinsic_speed_limit_mps=intrinsic_lim,
             )
             segments.append(arc_seg)
             corners.append(
@@ -309,6 +339,7 @@ def build_route_plan(
                     speed_limit_mps=speed_lim,
                     entry_s=s_acc,
                     exit_s=s_acc + arc_len,
+                    intrinsic_speed_limit_mps=intrinsic_lim,
                 )
             )
             steps = max(2, int(round(turn_rad / (pi / 18.0))))
@@ -428,6 +459,7 @@ class VirtualLeader:
 
     def __init__(self, config: VirtualLeaderConfig | None = None, initial_xy: tuple[float, float] = (0.0, 0.0)) -> None:
         self.config = config or VirtualLeaderConfig()
+        self.target_speed_mps: float = float(self.config.max_speed_mps)
         if not (isfinite(initial_xy[0]) and isfinite(initial_xy[1])):
             raise ValueError(f"initial_xy must be finite, got {initial_xy!r}")
         self.center_x: float = float(initial_xy[0])
@@ -443,6 +475,23 @@ class VirtualLeader:
         self._route_s: float = 0.0
         self._route_stopped_corners: set[int] = set()
         self._mission_wall_elapsed_s: float = 0.0
+        self._cached_eta: tuple[float, float] | None = None
+
+    def set_target_speed(self, speed_mps: float, *, hard_cap_mps: float | None = None) -> float:
+        """Set dynamic commanded cruise speed in [0.0, hard_cap] without interrupting active motion."""
+        cap = self.config.max_speed_mps if hard_cap_mps is None else float(hard_cap_mps)
+        if not isfinite(cap) or cap <= 0.0:
+            raise ValueError(f"hard_cap_mps must be finite and positive, got {cap!r}")
+        spd = float(speed_mps)
+        if not isfinite(spd) or spd < 0.0 or spd > cap + 1e-9:
+            raise ValueError(f"target_speed_mps must be in [0.0, {cap:.2f}], got {speed_mps!r}")
+        if abs(cap - self.config.max_speed_mps) > 1e-9:
+            self.config = replace(self.config, max_speed_mps=cap)
+            self._cached_eta = None
+        if abs(spd - self.target_speed_mps) > 1e-9:
+            self.target_speed_mps = min(cap, max(0.0, spd))
+            self._cached_eta = None
+        return self.target_speed_mps
 
     @property
     def center_xy(self) -> tuple[float, float]:
@@ -493,6 +542,7 @@ class VirtualLeader:
         self._route_plan = plan
         self._route_s = 0.0
         self._route_stopped_corners.clear()
+        self._cached_eta = None
         self.goal_xy = plan.waypoints_xy[-1]
         self._pause_started_at = None
         self._mission_started_at = now_mono
@@ -658,7 +708,7 @@ class VirtualLeader:
 
         half_step_v = 0.5 * cfg.max_accel_mps2 * dt_s
         v_brake = max(0.0, -half_step_v + sqrt(half_step_v * half_step_v + 2.0 * cfg.max_accel_mps2 * dist))
-        v_target = min(cfg.max_speed_mps * scale, v_brake)
+        v_target = min(self.target_speed_mps * scale, v_brake)
 
         if self.speed_mps <= v_target:
             self.speed_mps = min(v_target, self.speed_mps + cfg.max_accel_mps2 * dt_s)
@@ -696,8 +746,10 @@ class VirtualLeader:
         plan = self._route_plan
         cfg = self.config
         dist_rem = max(0.0, plan.total_length_m - self._route_s)
-        v_route_lim = plan.allowed_speed_at(self._route_s, cfg, max(dt_s, 1e-3))
-        v_target = min(v_route_lim, cfg.max_speed_mps * scale)
+        v_route_lim = plan.allowed_speed_at(
+            self._route_s, cfg, max(dt_s, 1e-3), max_cruise_mps=self.target_speed_mps
+        )
+        v_target = min(v_route_lim, self.target_speed_mps * scale)
 
         if self.speed_mps <= v_target:
             self.speed_mps = min(v_target, self.speed_mps + cfg.max_accel_mps2 * dt_s)
@@ -707,7 +759,7 @@ class VirtualLeader:
         if dist_rem > 1e-6 and self.speed_mps > 0.0:
             step_s = min(dist_rem, self.speed_mps * dt_s)
             self._route_s += step_s
-        elif scale > 0.0:
+        elif scale > 0.0 and self.target_speed_mps > 0.0:
             # Advance cleanly past exact-zero cusp reversal stops once speed reaches 0
             for c in plan.corners:
                 if (
@@ -720,7 +772,8 @@ class VirtualLeader:
                     self._route_s = min(plan.total_length_m, c.exit_s + 0.02)
                     break
 
-        pos_xy, heading_xy, seg_lim, wp_idx = plan.sample(self._route_s)
+        pos_xy, heading_xy, _seg_lim, wp_idx = plan.sample(self._route_s)
+        eff_seg_lim = min(self.target_speed_mps, plan.intrinsic_limit_at(self._route_s))
         self.center_x, self.center_y = pos_xy
         self.heading_xy = heading_xy
         dist_rem = max(0.0, plan.total_length_m - self._route_s)
@@ -740,7 +793,7 @@ class VirtualLeader:
             scale=scale,
             pause_elapsed=pause_elapsed,
             prev_state=prev_state,
-            seg_speed_limit=seg_lim,
+            seg_speed_limit=eff_seg_lim,
             wp_index=wp_idx,
         )
 
@@ -756,11 +809,13 @@ class VirtualLeader:
         if self._route_plan is not None:
             plan = self._route_plan
             dist_rem = max(0.0, plan.total_length_m - self._route_s)
-            eta_rem = (
-                plan.eta_s * (dist_rem / max(plan.total_length_m, 1e-6))
-                if plan.total_length_m > 1e-6 and self.active
-                else 0.0
-            )
+            if self.target_speed_mps <= 0.0 or not self.active or plan.total_length_m <= 1e-6:
+                eta_rem = 0.0
+            else:
+                if self._cached_eta is None or abs(self._cached_eta[0] - self.target_speed_mps) > 1e-6:
+                    eta_full, _ = estimate_route_eta(plan, replace(self.config, max_speed_mps=self.target_speed_mps))
+                    self._cached_eta = (self.target_speed_mps, eta_full)
+                eta_rem = self._cached_eta[1] * (dist_rem / max(plan.total_length_m, 1e-6))
             return LeaderStep(
                 center_xy=(self.center_x, self.center_y),
                 goal_xy=self.goal_xy,
