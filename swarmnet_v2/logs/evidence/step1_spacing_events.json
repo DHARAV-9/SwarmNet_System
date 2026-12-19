@@ -1,0 +1,81 @@
+{
+  "hover_2_0m": {
+    "samples": 1565,
+    "rms_error_m": 0.0311,
+    "p95_error_m": 0.0674,
+    "max_error_m": 0.1193,
+    "sync_min_sep_m": 1.9739
+  },
+  "hover_1_5m": {
+    "target_spacing_m": 1.5,
+    "from_spacing_m": 2.0,
+    "ramp_duration_s": 1.403,
+    "saw_ramping_flag": true,
+    "max_step_delta_m": 0.05,
+    "trace_points": 11,
+    "samples": 1555,
+    "rms_error_m": 0.0238,
+    "p95_error_m": 0.036,
+    "max_error_m": 0.0456,
+    "sync_min_sep_m": 1.453
+  },
+  "hover_3_0m": {
+    "target_spacing_m": 3.0,
+    "from_spacing_m": 1.5,
+    "ramp_duration_s": 3.986,
+    "saw_ramping_flag": true,
+    "max_step_delta_m": 0.05,
+    "trace_points": 31,
+    "samples": 1555,
+    "rms_error_m": 0.026,
+    "p95_error_m": 0.0448,
+    "max_error_m": 0.0493,
+    "sync_min_sep_m": 2.9499
+  },
+  "hover_restore_2_0m": {
+    "target_spacing_m": 2.0,
+    "from_spacing_m": 3.0,
+    "ramp_duration_s": 2.987,
+    "saw_ramping_flag": true,
+    "max_step_delta_m": 0.05,
+    "trace_points": 21,
+    "samples": 1565,
+    "rms_error_m": 0.0215,
+    "p95_error_m": 0.0347,
+    "max_error_m": 0.0526,
+    "sync_min_sep_m": 1.9613
+  },
+  "rejections": {
+    "below_min_1_2m": {
+      "status": 400,
+      "error": "spacing_m must be >= 1.5 m, got 1.2"
+    },
+    "geofence_outside": {
+      "status": 409,
+      "error": "cannot set spacing_m=4.50m: formation slot 0 radius 5.03m exceeds geofence radius 4.00m"
+    },
+    "nofly_overlap": {
+      "status": 409,
+      "error": "cannot set spacing_m=3.50m: formation slot #3 is inside virtual no-fly zone 'East Pad'"
+    }
+  },
+  "motion_slowdown_on_spacing_change": {
+    "pre_speed_mps": 1.35,
+    "min_speed_during_ramp_mps": 0.6,
+    "post_speed_mps": 1.338,
+    "sync_min_sep_m": 1.9589
+  },
+  "corridor_squeeze_override": {
+    "mode": "column",
+    "user_spacing_m": 2.0,
+    "corridor_spacing_m": 1.7
+  },
+  "min_sep_violations": 0,
+  "safety_cumulative": {
+    "total_violations": 0,
+    "separation_violation_count": 0,
+    "velocity_violation_count": 0,
+    "min_ever_separation_m": 1.4429,
+    "max_ever_speed_mps": 1.423
+  }
+}
