@@ -31,7 +31,14 @@ from swarmnet_master.camera_bridge_node import (
     format_camera_streams_payload,
     normalize_camera_source,
 )
-from swarmnet_master.formation import DEFAULT_ALTITUDE_M, DEFAULT_GRID_WIDTH, DEFAULT_SPACING_M, preset_slots
+from swarmnet_master.formation import (
+    DEFAULT_ALTITUDE_M,
+    DEFAULT_GRID_WIDTH,
+    DEFAULT_SPACING_M,
+    MIN_SPACING_M,
+    WARN_SPACING_BELOW_M,
+    preset_slots,
+)
 from swarmnet_master.geo import WorldGeoReference, format_geodesic_readout, geodesic_distance_and_bearing
 from swarmnet_master.mission_guard import (
     GeofenceConfig,
@@ -446,8 +453,12 @@ class MapUIState:
                 "items": [],
             },
             "formation_preset": "grid",
+            "effective_preset": "grid",
             "formation_grid_width": DEFAULT_GRID_WIDTH,
             "formation_spacing_m": DEFAULT_SPACING_M,
+            "effective_spacing_m": DEFAULT_SPACING_M,
+            "spacing_ramping": False,
+            "spacing_speed_scale": 1.0,
             "formation_altitude_m": DEFAULT_ALTITUDE_M,
             "leader_max_speed_mps": 1.5,
             "leader_max_accel_mps2": 0.75,
@@ -869,6 +880,14 @@ def validate_params_payload(payload: dict[str, Any]) -> dict[str, Any]:
                     raise ValueError(f"geofence_center_lon out of bounds [-180, 180]: {raw_lon!r}")
                 cleaned["geofence_center_lat"] = lat
                 cleaned["geofence_center_lon"] = lon
+    if "spacing_m" in cleaned:
+        raw_sp = cleaned["spacing_m"]
+        if isinstance(raw_sp, bool):
+            raise ValueError("spacing_m must be numeric")
+        sp_val = float(raw_sp)
+        if not isfinite(sp_val) or sp_val < MIN_SPACING_M:
+            raise ValueError(f"spacing_m must be >= {MIN_SPACING_M:.1f} m, got {raw_sp!r}")
+        cleaned["spacing_m"] = sp_val
     for key in ("hit_drone_radius_m", "hit_collision_distance_m", "altitude_m"):
         if key in cleaned:
             raw_v = cleaned[key]
@@ -1706,6 +1725,26 @@ LEAFLET_HTML = r"""<!DOCTYPE html>
     font-size: 0.76rem;
     font-family: ui-monospace, "SF Mono", Menlo, monospace;
   }
+  .slider-num-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .slider-num-row input[type="range"] {
+    flex: 1;
+    accent-color: var(--cyan);
+    cursor: pointer;
+  }
+  .slider-num-row input[type="number"] {
+    width: 68px;
+    background: #0f172a;
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 4px 6px;
+    font-size: 0.76rem;
+    font-family: ui-monospace, "SF Mono", Menlo, monospace;
+  }
   .warn-banner {
     margin-top: 6px;
     padding: 6px 8px;
@@ -2109,6 +2148,18 @@ LEAFLET_HTML = r"""<!DOCTYPE html>
         <button data-preset="circle" onclick="setPreset('circle')">Circle</button>
         <button data-preset="line" onclick="setPreset('line')">Line</button>
       </div>
+      <div style="margin-top:8px;padding-top:7px;border-top:1px solid var(--border);">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:4px;">
+          <span style="font-size:0.74rem;color:var(--muted);">Spacing (&ge;1.5 m)</span>
+          <span id="spacingStatusNote" class="badge mono" style="display:none;"></span>
+        </div>
+        <div class="slider-num-row">
+          <input id="spacingSlider" type="range" min="1.5" max="5.0" step="0.1" value="2.0" oninput="onSpacingSliderInput(this.value)" onchange="commitSpacingValue(this.value)">
+          <input id="spacingInput" type="number" min="1.5" max="20.0" step="0.1" value="2.0" oninput="onSpacingNumberInput(this.value)" onkeydown="if(event.key==='Enter'){applySpacingInput();}">
+          <button id="applySpacingBtn" onclick="applySpacingInput()">Set</button>
+        </div>
+        <div id="spacingWarnBanner" class="warn-banner mono"></div>
+      </div>
       <div class="kv" style="margin-top:6px;"><span>Corridor Mode</span><b id="corridorModeLabel" class="mono">normal (grid)</b></div>
       <div class="kv"><span>Free Width / Min 1-File</span><b id="corridorWidthLabel" class="mono">- / 2.50 m</b></div>
       <div class="kv"><span>Squeeze Lat Err / Sep</span><b id="corridorMetricsLabel" class="mono">-</b></div>
@@ -2319,6 +2370,12 @@ let latestDronesSnapshot = {};
 let latestLeadIdSnapshot = null;
 let lastSeenHitSeq = null;
 let hitLimitsDirty = false;
+let spacingInputsDirty = false;
+let lastAuthoritativeSpacing = 2.0;
+let spacingCommitTimer = null;
+let spacingRejectError = "";
+const MIN_SPACING_UI_M = 1.5;
+const WARN_SPACING_UI_M = 2.0;
 const activeHitBurstMarkers = [];
 
 function triggerHitFlash() {
@@ -3254,6 +3311,115 @@ async function setPreset(preset) {
   }
 }
 
+function updateSpacingWarningUI(val, errMsg = "") {
+  const banner = document.getElementById("spacingWarnBanner");
+  if (!banner) return;
+  if (errMsg) {
+    banner.textContent = errMsg;
+    banner.style.borderColor = "rgba(239, 68, 68, 0.7)";
+    banner.style.background = "rgba(127, 29, 29, 0.28)";
+    banner.style.color = "#fecaca";
+    banner.style.display = "block";
+    return;
+  }
+  if (Number.isFinite(val) && val >= MIN_SPACING_UI_M && val < WARN_SPACING_UI_M) {
+    banner.textContent = "Warning: spacing < 2.0 m reduces inter-drone margin (min 1.5 m).";
+    banner.style.borderColor = "rgba(245, 158, 11, 0.65)";
+    banner.style.background = "rgba(245, 158, 11, 0.14)";
+    banner.style.color = "#fde68a";
+    banner.style.display = "block";
+    return;
+  }
+  banner.style.display = "none";
+}
+
+function syncSpacingControlDOM(val) {
+  const sliderEl = document.getElementById("spacingSlider");
+  const numEl = document.getElementById("spacingInput");
+  if (sliderEl) sliderEl.value = String(Math.max(MIN_SPACING_UI_M, Math.min(5.0, val)).toFixed(2));
+  if (numEl) numEl.value = String(Number(val).toFixed(2));
+}
+
+function onSpacingSliderInput(raw) {
+  const v = Number(raw);
+  if (!Number.isFinite(v)) return;
+  const clamped = Math.max(MIN_SPACING_UI_M, v);
+  spacingInputsDirty = true;
+  spacingRejectError = "";
+  const numEl = document.getElementById("spacingInput");
+  if (numEl) numEl.value = clamped.toFixed(2);
+  updateSpacingWarningUI(clamped, "");
+  if (spacingCommitTimer) clearTimeout(spacingCommitTimer);
+  spacingCommitTimer = setTimeout(() => {
+    commitSpacingValue(clamped);
+  }, 150);
+}
+
+function onSpacingNumberInput(raw) {
+  spacingInputsDirty = true;
+  spacingRejectError = "";
+  const v = Number(raw);
+  if (!Number.isFinite(v)) return;
+  if (v < MIN_SPACING_UI_M) {
+    updateSpacingWarningUI(v, `Spacing below ${MIN_SPACING_UI_M.toFixed(1)} m is not allowed.`);
+    return;
+  }
+  const sliderEl = document.getElementById("spacingSlider");
+  if (sliderEl) sliderEl.value = String(Math.max(MIN_SPACING_UI_M, Math.min(5.0, v)).toFixed(2));
+  updateSpacingWarningUI(v, "");
+}
+
+function applySpacingInput() {
+  const numEl = document.getElementById("spacingInput");
+  if (!numEl) return;
+  commitSpacingValue(numEl.value);
+}
+
+async function commitSpacingValue(raw) {
+  if (spacingCommitTimer) {
+    clearTimeout(spacingCommitTimer);
+    spacingCommitTimer = null;
+  }
+  const val = Number(raw);
+  if (!Number.isFinite(val) || val < MIN_SPACING_UI_M) {
+    const msg = `Formation spacing minimum is ${MIN_SPACING_UI_M.toFixed(1)} m`;
+    spacingRejectError = msg;
+    spacingInputsDirty = false;
+    syncSpacingControlDOM(lastAuthoritativeSpacing);
+    updateSpacingWarningUI(lastAuthoritativeSpacing, msg);
+    showToast(msg, true);
+    return;
+  }
+  try {
+    const res = await fetch("/api/params", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ spacing_m: val }),
+    });
+    const data = await res.json();
+    if (!res.ok || data.error) {
+      const errMsg = data.error || "Spacing change rejected";
+      spacingRejectError = errMsg;
+      spacingInputsDirty = false;
+      syncSpacingControlDOM(lastAuthoritativeSpacing);
+      updateSpacingWarningUI(lastAuthoritativeSpacing, errMsg);
+      showToast(errMsg, true);
+    } else {
+      spacingRejectError = "";
+      spacingInputsDirty = false;
+      lastAuthoritativeSpacing = val;
+      updateSpacingWarningUI(val, "");
+      showToast(`Spacing -> ${val.toFixed(2)} m (ramping smoothly)`, false);
+    }
+    refreshState();
+  } catch (err) {
+    spacingRejectError = "Spacing update failed: " + err;
+    spacingInputsDirty = false;
+    updateSpacingWarningUI(lastAuthoritativeSpacing, spacingRejectError);
+    showToast(spacingRejectError, true);
+  }
+}
+
 function centerOnFleet() {
   if (!map || !window._lastCenterLatLon) return;
   map.setView(window._lastCenterLatLon, Math.max(map.getZoom(), 18));
@@ -3464,6 +3630,7 @@ function setRelocationControlsLocked(locked, msg = "", elapsedS = 0.0, estS = 11
   const lockIds = [
     "modeGoalBtn", "modeRouteBtn", "startRouteBtn", "undoRouteBtn", "clearRouteBtn",
     "applyFenceBtn", "dragFenceBtn", "resetFenceBtn",
+    "spacingSlider", "spacingInput", "applySpacingBtn",
     "fenceLatInput", "fenceLonInput", "fenceRadiusInput",
     "relocateHomeBtn", "relocateLatInput", "relocateLonInput", "relocateAltInput",
     "confirmRelocateOfferBtn",
@@ -3567,6 +3734,7 @@ async function resetGeofenceOrigin() {
 
 function updateUI(st) {
   const m = st.mission || {};
+  const leadId = m.lead_drone_id || null;
   const mstate = m.state || "IDLE";
   const badge = document.getElementById("missionBadge");
   badge.textContent = mstate;
@@ -3582,7 +3750,35 @@ function updateUI(st) {
     b.classList.toggle("active", b.dataset.preset === st.formation_preset);
   });
 
+  const userSpacing = Number(m.formation_spacing_m ?? 2.0);
+  const effSpacing = Number(m.effective_spacing_m ?? userSpacing);
+  lastAuthoritativeSpacing = userSpacing;
+  const spSliderEl = document.getElementById("spacingSlider");
+  const spNumEl = document.getElementById("spacingInput");
+  const editingSpacing = (document.activeElement === spSliderEl || document.activeElement === spNumEl || spacingInputsDirty);
+  if (!editingSpacing && Number.isFinite(userSpacing)) {
+    syncSpacingControlDOM(userSpacing);
+    updateSpacingWarningUI(userSpacing, spacingRejectError);
+  }
+
   const corr = m.corridor || {};
+  const spNoteEl = document.getElementById("spacingStatusNote");
+  if (spNoteEl) {
+    const corrMode = String(corr.active_mode || "normal");
+    const corrSpacing = Number(corr.active_spacing_m ?? effSpacing);
+    const isSqueezed = corrMode !== "normal" && Number.isFinite(corrSpacing) && Math.abs(corrSpacing - userSpacing) > 0.01;
+    if (isSqueezed) {
+      spNoteEl.textContent = `squeezed to ${corrSpacing.toFixed(2)} m`;
+      spNoteEl.className = "badge warn mono";
+      spNoteEl.style.display = "inline-block";
+    } else if (Boolean(m.spacing_ramping) || Math.abs(effSpacing - userSpacing) > 0.02) {
+      spNoteEl.textContent = `ramping ${effSpacing.toFixed(2)} m`;
+      spNoteEl.className = "badge info mono";
+      spNoteEl.style.display = "inline-block";
+    } else {
+      spNoteEl.style.display = "none";
+    }
+  }
   const corrModeEl = document.getElementById("corridorModeLabel");
   const corrWidthEl = document.getElementById("corridorWidthLabel");
   const corrMetEl = document.getElementById("corridorMetricsLabel");
@@ -3609,7 +3805,6 @@ function updateUI(st) {
     }
   }
 
-  const leadId = m.lead_drone_id || null;
   activeLeadDroneId = leadId;
   document.getElementById("leadBadge").textContent = leadId ? `DRONE ${leadId} (${m.lead_drone_state || ""})` : "NONE (Waypoint)";
   const lstate = m.lead_drone_state || "IDLE";

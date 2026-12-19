@@ -392,3 +392,35 @@ def test_lead_drone_clamps_around_dynamic_geofence_center() -> None:
         positions[1] = (out.commanded_xy[0] - 2.0, out.commanded_xy[1], 2.5)
         positions[3] = (out.commanded_xy[0] + 2.0, out.commanded_xy[1], 2.5)
     assert hypot(out.commanded_xy[0] - 15.0, out.commanded_xy[1] + 10.0) <= 8.0 + 1e-6
+
+
+def test_lead_drone_spacing_ramp_slows_and_keeps_slots() -> None:
+    """Ramping spacing_m slows lead speed via external_speed_scale without swapping follower slots or lifting Z."""
+    ctrl = LeadDroneController(LeadDroneConfig(max_speed_mps=1.5, max_accel_mps2=2.0, cmd_leash_m=None))
+    positions = {
+        1: (0.0, 0.0, 2.5),
+        2: (-2.0, -2.0, 2.5),
+        3: (2.0, -2.0, 2.5),
+        4: (-2.0, 2.0, 2.5),
+        5: (2.0, 2.0, 2.5),
+    }
+    zeros = {did: (0.0, 0.0, 0.0) for did in positions}
+    ctrl.select_lead(1, measured_pos=positions[1], measured_vel=(0.0, 0.0, 0.0), altitude_m=2.5)
+    ctrl.set_goal(30.0, 0.0)
+    out0 = ctrl.step(
+        dt_s=0.1, now_mono=0.1, preset="grid", spacing_m=2.0, altitude_m=2.5,
+        active_ids=(1, 2, 3, 4, 5), live_positions=positions, live_velocities=zeros, external_speed_scale=1.0,
+    )
+    initial_mapping = dict(ctrl._follower_slot_indices)
+
+    t = 0.1
+    for step_idx in range(15):
+        t += 0.1
+        out = ctrl.step(
+            dt_s=0.1, now_mono=t, preset="grid", spacing_m=2.0 + 0.05 * (step_idx + 1), altitude_m=2.5,
+            active_ids=(1, 2, 3, 4, 5), live_positions=positions, live_velocities=zeros, external_speed_scale=0.4,
+        )
+        assert ctrl._follower_slot_indices == initial_mapping
+        assert all(abs(tgt.z - 2.5) < 1e-6 for tgt in out.targets)
+    assert out.speed_mps <= 1.5 * 0.4 + 1e-6
+    assert out0.lead_drone_id == 1

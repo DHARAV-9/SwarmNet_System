@@ -965,3 +965,47 @@ def test_http_corridor_action_params_and_html() -> None:
         assert fake.corridor_actions == ["cancel"]
     finally:
         server.server_close()
+
+
+def test_http_spacing_control_validation_corridor_note_and_js_init() -> None:
+    """Verify spacing_m >= 1.5 validation, spacing HTML controls, squeeze badge, and updateUI leadId ordering."""
+    assert validate_params_payload({"spacing_m": 1.5})["spacing_m"] == pytest.approx(1.5)
+    assert validate_params_payload({"spacing_m": 3.2})["spacing_m"] == pytest.approx(3.2)
+    with pytest.raises(ValueError, match="1.5"):
+        validate_params_payload({"spacing_m": 1.49})
+    with pytest.raises(ValueError, match="numeric"):
+        validate_params_payload({"spacing_m": True})
+
+    fake = _FakeBackend()
+    server = make_map_http_server("0.0.0.0", 0, fake)
+    handler_cls = server.RequestHandlerClass
+    try:
+        c_html, b_html = _dispatch(handler_cls, b"GET / HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n")
+        assert c_html == 200
+        html = b_html.decode("utf-8")
+        for tok in (
+            'id="spacingSlider"',
+            'id="spacingInput"',
+            'id="applySpacingBtn"',
+            'id="spacingStatusNote"',
+            'id="spacingWarnBanner"',
+            "squeezed to ",
+            "onSpacingSliderInput",
+            "applySpacingInput",
+        ):
+            assert tok in html
+        # Regression check: const leadId in updateUI must appear before corrFloat uses !leadId
+        idx_decl = html.find("const leadId = m.lead_drone_id")
+        idx_use = html.find("!leadId && !relocateControlsLocked")
+        assert 0 < idx_decl < idx_use
+
+        c_bad, b_bad = _dispatch(handler_cls, _post_bytes("/api/params", {"spacing_m": 1.2}))
+        assert c_bad == 400
+        assert "1.5" in json.loads(b_bad)["error"]
+
+        c_good, b_good = _dispatch(handler_cls, _post_bytes("/api/params", {"spacing_m": 2.7}))
+        assert c_good == 200
+        assert json.loads(b_good)["ok"] is True
+        assert fake.params[-1]["spacing_m"] == pytest.approx(2.7)
+    finally:
+        server.server_close()

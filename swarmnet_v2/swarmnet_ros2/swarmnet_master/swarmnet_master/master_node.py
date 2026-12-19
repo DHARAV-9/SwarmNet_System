@@ -37,10 +37,13 @@ from swarmnet_master.formation import (
     DEFAULT_SPACING_M,
     FormationSlot,
     FormationTarget,
+    MIN_SPACING_M,
+    SPACING_CHANGE_SPEED_SCALE,
     formation_type_code,
     lead_follower_slots,
     normalize_preset,
     preset_slots,
+    step_spacing_ramp,
 )
 from swarmnet_master.geo import WorldGeoReference, format_geodesic_readout
 from swarmnet_master.health_monitor import HealthMonitor, HealthSnapshot
@@ -59,7 +62,6 @@ from swarmnet_master.mission_guard import (
     check_geofence,
     check_geofence_change,
     check_relocation_allowed,
-    check_route_geofence,
     world_ground_warning_for_circle,
 )
 from swarmnet_master.nofly_planner import (
@@ -69,6 +71,7 @@ from swarmnet_master.nofly_planner import (
     NoFlyZone,
     VIRTUAL_NOFLY_NOTE,
     check_nofly_zones_definition,
+    check_spacing_change,
     formation_bounding_radius_m,
     inflate_zones,
     parse_nofly_zones_json,
@@ -257,9 +260,12 @@ class MasterNode(Node):
         self._last_goal_seq: int = int(self.get_parameter("mission_goal_seq").value)
         self._last_published_center: tuple[float, float] = (0.0, 0.0)
         self._last_published_heading: float = 0.0
+        self._last_published_spacing: float = float(self.get_parameter("spacing_m").value)
         self._active_mission_polyline_xy: tuple[tuple[float, float], ...] = ()
         self._effective_preset: str = str(self.get_parameter("formation_preset").value)
         self._effective_spacing_m: float = float(self.get_parameter("spacing_m").value)
+        self._ramped_spacing_m: float = float(self.get_parameter("spacing_m").value)
+        self._spacing_changing: bool = False
         self._effective_heading_rad: float = 0.0
         self._last_tick_mono: float = time.monotonic()
         self._last_health_signature: tuple | None = None
@@ -479,7 +485,6 @@ class MasterNode(Node):
         preset_u, _gw, spacing_u, *_ = self._config()
         self.corridor_controller.reset_for_new_mission(preset_u, spacing_u)
         self._effective_preset = preset_u
-        self._effective_spacing_m = spacing_u
         self._dirty = True
         self.virtual_leader.cancel(reason)
         step = self.virtual_leader.step(dt_s=0.0, now_mono=time.monotonic(), max_drone_error_m=self._last_max_drone_error_m)
@@ -555,6 +560,70 @@ class MasterNode(Node):
             center_y=cy,
         )
         return {idx + 1: (float(s.x), float(s.y)) for idx, s in enumerate(slots)}
+
+    def _validate_candidate_spacing(
+        self,
+        *,
+        spacing_m: float,
+        preset: str,
+        grid_width: int,
+        altitude_m: float,
+        margin_m: float,
+        rebalance_on_loss: bool,
+    ) -> None:
+        """Ensure candidate spacing >= MIN_SPACING_M and all slots fit within geofence and no-fly zones."""
+        if not isfinite(spacing_m) or spacing_m < MIN_SPACING_M:
+            raise ValueError(f"spacing_m must be >= {MIN_SPACING_M:.1f} m, got {spacing_m!r}")
+        snap = self._last_health_snapshot or self.health_monitor.evaluate(time.monotonic(), time.time())
+        if self.lead_drone.lead_drone_id is not None:
+            lead_id = self.lead_drone.lead_drone_id
+            active_count = (
+                len(set(snap.active_for_assignment_ids) | {lead_id})
+                if rebalance_on_loss and snap.active_for_assignment_ids
+                else self.n_drones
+            )
+            l_slot, f_slots = lead_follower_slots(
+                preset,
+                max(0, active_count - 1),
+                spacing_m=spacing_m,
+                altitude_m=altitude_m,
+                center_x=0.0,
+                center_y=0.0,
+            )
+            offsets = [(l_slot.x, l_slot.y), *((s.x, s.y) for s in f_slots)]
+            center_xy = (self.lead_drone.filtered_pos[0], self.lead_drone.filtered_pos[1])
+        else:
+            active_count = (
+                len(snap.active_for_assignment_ids)
+                if rebalance_on_loss and snap.active_for_assignment_ids
+                else self.n_drones
+            )
+            slots = preset_slots(
+                preset,
+                max(1, active_count),
+                spacing_m=spacing_m,
+                altitude_m=altitude_m,
+                grid_width=grid_width,
+                center_x=0.0,
+                center_y=0.0,
+                heading_rad=self._effective_heading_rad,
+            )
+            offsets = [(s.x, s.y) for s in slots]
+            center_xy = self.virtual_leader.center_xy
+
+        ok, reason = check_spacing_change(
+            spacing_m=spacing_m,
+            slot_offsets_xy=offsets,
+            altitude_m=altitude_m,
+            center_xy=center_xy,
+            geofence=self.geofence,
+            planning_zones=self._combined_planning_zones(),
+            safety_margin_m=margin_m,
+            active_goal_xy=self.virtual_leader.goal_xy if self.virtual_leader.active else None,
+            route_polyline_xy=self._active_mission_polyline_xy if self.virtual_leader.active else (),
+        )
+        if not ok:
+            raise ValueError(reason)
 
     def _format_outside_plane_reason(
         self,
@@ -941,12 +1010,15 @@ class MasterNode(Node):
             "mission_goal_seq": int(self.get_parameter("mission_goal_seq").value),
             "lead_drone_id": int(self.get_parameter("lead_drone_id").value),
         }
-        formation_keys = {"formation_preset", "grid_width", "spacing_m", "altitude_m", "use_hungarian", "rebalance_on_loss"}
+        topology_keys = {"formation_preset", "grid_width", "altitude_m", "use_hungarian", "rebalance_on_loss"}
+        formation_keys = topology_keys | {"spacing_m"}
         geofence_keys = {"geofence_radius_m", "geofence_center_lat", "geofence_center_lon"}
         nofly_keys = {"nofly_zones_json", "nofly_safety_margin_m"}
         building_keys = {"osm_buildings_json", "allow_building_fly_over", "altitude_m"}
         corridor_keys = {"corridor_aware", "corridor_min_single_file_m", "corridor_squeeze_speed_scale"}
         formation_changed = False
+        topology_changed = False
+        spacing_param_seen = False
         geofence_changed = False
         nofly_changed = False
         buildings_changed = False
@@ -962,6 +1034,10 @@ class MasterNode(Node):
         for p in params:
             if p.name in values:
                 values[p.name] = p.value
+            if p.name in topology_keys:
+                topology_changed = True
+            if p.name == "spacing_m":
+                spacing_param_seen = True
             if p.name in formation_keys:
                 formation_changed = True
             if p.name in geofence_keys:
@@ -1009,6 +1085,15 @@ class MasterNode(Node):
             new_lead_id = int(values["lead_drone_id"])
             if gw < 1 or not isfinite(sp) or sp <= 0 or not isfinite(alt) or alt <= 0:
                 raise ValueError("grid_width, spacing_m, and altitude_m must be finite and positive")
+            if spacing_param_seen:
+                self._validate_candidate_spacing(
+                    spacing_m=sp,
+                    preset=normalize_preset(str(values["formation_preset"])),
+                    grid_width=gw,
+                    altitude_m=alt,
+                    margin_m=float(values["nofly_safety_margin_m"]),
+                    rebalance_on_loss=bool(values["rebalance_on_loss"]),
+                )
             if not (isfinite(gx) and isfinite(gy)):
                 raise ValueError("mission_goal_x and mission_goal_y must be finite")
             if not (0 <= new_lead_id <= self.n_drones):
@@ -1071,6 +1156,8 @@ class MasterNode(Node):
                 collision_distance_m=float(values["hit_collision_distance_m"]),
             )
         except (TypeError, ValueError, RuntimeError, json.JSONDecodeError) as exc:
+            if spacing_param_seen:
+                self.get_logger().warning(f"SPACING_UPDATE_REJECTED: {exc}")
             if geofence_changed:
                 self.get_logger().warning(f"GEOFENCE_UPDATE_REJECTED: {exc}")
             if nofly_changed:
@@ -1134,7 +1221,8 @@ class MasterNode(Node):
             self._last_goal_seq = gseq
             self._start_world_goal(float(values["mission_goal_x"]), float(values["mission_goal_y"]))
         if formation_changed:
-            self._dirty = True
+            if topology_changed:
+                self._dirty = True
             if self.nofly_zones or self._building_load_result is not None:
                 new_r = formation_bounding_radius_m([
                     (s.x, s.y)
@@ -1157,7 +1245,7 @@ class MasterNode(Node):
                         allow_fly_over=self.allow_building_fly_over,
                         margin_m=self.nofly_safety_margin_m,
                     )
-                self._emit_status_now()
+            self._emit_status_now()
         return SetParametersResult(successful=True)
 
     def _apply_lead_selection(self, new_lead_id: int, altitude_m: float) -> None:
@@ -1196,7 +1284,6 @@ class MasterNode(Node):
         preset_u, _gw, spacing_u, *_ = self._config()
         self.corridor_controller.reset_for_new_mission(preset_u, spacing_u)
         self._effective_preset = preset_u
-        self._effective_spacing_m = spacing_u
         if is_return_home:
             self._arrival_return_in_progress = True
             self._arrival_prompt_pending = False
@@ -1569,16 +1656,23 @@ class MasterNode(Node):
             else:
                 active_ids = tuple(range(1, self.n_drones + 1))
 
+            next_spacing, spacing_changing = step_spacing_ramp(self._ramped_spacing_m, spacing_m, dt_s)
+            self._ramped_spacing_m = next_spacing
+            self._effective_spacing_m = next_spacing
+            self._spacing_changing = spacing_changing
+            spacing_spd_scale = SPACING_CHANGE_SPEED_SCALE if spacing_changing else 1.0
+
             lead_out = self.lead_drone.step(
                 dt_s=dt_s,
                 now_mono=now_mono,
                 preset=preset,
-                spacing_m=spacing_m,
+                spacing_m=next_spacing,
                 altitude_m=altitude_m,
                 active_ids=active_ids,
                 live_positions=snapshot.healthy_positions,
                 live_velocities=snapshot.healthy_velocities,
                 use_hungarian=use_hungarian,
+                external_speed_scale=spacing_spd_scale,
             )
             self._last_lead_tick = lead_out
             self._lead_commands = lead_out.targets
@@ -1587,7 +1681,7 @@ class MasterNode(Node):
                 for c in lead_out.targets
             )
             self._publish_formation(preset)
-            if lead_out.changed_state or self.lead_drone.state != LEAD_STATE_STALE:
+            if lead_out.changed_state or spacing_changing or self.lead_drone.state != LEAD_STATE_STALE:
                 self._publish_mission_status(self._last_leader_step, now_wall)
             return
 
@@ -1604,7 +1698,7 @@ class MasterNode(Node):
             if self.virtual_leader._route_plan is not None
             else self._active_mission_polyline_xy
         )
-        eff_preset, eff_spacing, corr_heading, corr_spd_scale, corr_pause_reason = self.corridor_controller.evaluate(
+        eff_preset, target_eff_spacing, corr_heading, corr_spd_scale, corr_pause_reason = self.corridor_controller.evaluate(
             user_preset=u_preset,
             user_spacing_m=u_spacing,
             n_drones=self.n_drones,
@@ -1616,22 +1710,27 @@ class MasterNode(Node):
             now_mono=now_mono,
             mission_active=self.virtual_leader.active,
         )
-        if eff_preset != self._effective_preset or abs(eff_spacing - self._effective_spacing_m) > 1e-4:
-            self._dirty = True
-            self.get_logger().info(
-                f"CORRIDOR_FORMATION mode={self.corridor_controller.active_mode} "
-                f"preset={self._effective_preset}->{eff_preset} spacing={eff_spacing:.2f}m "
-                f"width={self.corridor_controller.last_measured_width_m} spd_scale={corr_spd_scale:.2f}"
-            )
+        next_spacing, spacing_changing = step_spacing_ramp(self._ramped_spacing_m, target_eff_spacing, dt_s)
+        self._spacing_changing = spacing_changing
+        if eff_preset != self._effective_preset or abs(next_spacing - self._effective_spacing_m) > 1e-4:
+            if eff_preset != self._effective_preset:
+                self._dirty = True
+                self.get_logger().info(
+                    f"CORRIDOR_FORMATION mode={self.corridor_controller.active_mode} "
+                    f"preset={self._effective_preset}->{eff_preset} spacing={next_spacing:.2f}m "
+                    f"width={self.corridor_controller.last_measured_width_m} spd_scale={corr_spd_scale:.2f}"
+                )
         self._effective_preset = eff_preset
-        self._effective_spacing_m = eff_spacing
+        self._effective_spacing_m = next_spacing
+        self._ramped_spacing_m = next_spacing
         self._effective_heading_rad = corr_heading
 
+        spacing_spd_scale = SPACING_CHANGE_SPEED_SCALE if spacing_changing else 1.0
         leader_step = self.virtual_leader.step(
             dt_s=dt_s,
             now_mono=now_mono,
             max_drone_error_m=max_err,
-            external_speed_scale=corr_spd_scale,
+            external_speed_scale=min(corr_spd_scale, spacing_spd_scale),
             corridor_pause_reason=corr_pause_reason,
         )
         self._last_leader_step = leader_step
@@ -1648,16 +1747,16 @@ class MasterNode(Node):
                 f"reason={leader_step.reason}"
             )
             self._publish_mission_status(leader_step, now_wall)
-        elif was_active:
+        elif was_active or spacing_changing:
             self._publish_mission_status(leader_step, now_wall)
 
         self._lead_commands = ()
         self._recompute_and_publish(snapshot, leader_step)
 
     def _recompute_and_publish(self, snapshot: HealthSnapshot, leader_step: LeaderStep) -> None:
-        user_preset, grid_width, user_spacing_m, altitude_m, use_hungarian, rebalance_on_loss = self._config()
+        user_preset, grid_width, _user_spacing_m, altitude_m, use_hungarian, rebalance_on_loss = self._config()
         preset = self._effective_preset if self.virtual_leader.active else user_preset
-        spacing_m = self._effective_spacing_m if self.virtual_leader.active else user_spacing_m
+        spacing_m = self._ramped_spacing_m
         heading_rad = self._effective_heading_rad
         live_positions = snapshot.healthy_positions
         cx, cy = leader_step.center_xy
@@ -1673,7 +1772,6 @@ class MasterNode(Node):
         sig = (
             preset,
             grid_width,
-            round(spacing_m, 3),
             altitude_m,
             use_hungarian,
             rebalance_on_loss,
@@ -1683,7 +1781,8 @@ class MasterNode(Node):
         need_reassign = self._dirty or sig != self._assigned_signature
         center_moved = math.hypot(cx - self._last_published_center[0], cy - self._last_published_center[1]) > 1e-4
         heading_moved = preset == "column" and abs(heading_rad - self._last_published_heading) > 0.03
-        if not need_reassign and not center_moved and not heading_moved:
+        spacing_moved = abs(spacing_m - self._last_published_spacing) > 1e-4
+        if not need_reassign and not center_moved and not heading_moved and not spacing_moved:
             return
 
         if not active_ids:
@@ -1751,6 +1850,7 @@ class MasterNode(Node):
         self._dirty = False
         self._last_published_center = (cx, cy)
         self._last_published_heading = heading_rad
+        self._last_published_spacing = spacing_m
         if need_reassign:
             self.get_logger().info(
                 f"ASSIGNMENT preset={preset} hungarian={use_hungarian} "
@@ -1940,9 +2040,11 @@ class MasterNode(Node):
             "corridor": self.corridor_controller.to_payload(),
             "formation_preset": preset_name,
             "effective_preset": self._effective_preset if self.virtual_leader.active else preset_name,
-            "effective_spacing_m": round(self._effective_spacing_m if self.virtual_leader.active else spacing_val, 3),
+            "effective_spacing_m": round(self._ramped_spacing_m, 3),
+            "spacing_ramping": bool(self._spacing_changing),
+            "spacing_speed_scale": SPACING_CHANGE_SPEED_SCALE if self._spacing_changing else 1.0,
             "formation_grid_width": gw_val,
-            "formation_spacing_m": spacing_val,
+            "formation_spacing_m": round(spacing_val, 3),
             "formation_altitude_m": alt_val,
             "leader_max_speed_mps": vcfg.max_speed_mps,
             "leader_max_accel_mps2": vcfg.max_accel_mps2,

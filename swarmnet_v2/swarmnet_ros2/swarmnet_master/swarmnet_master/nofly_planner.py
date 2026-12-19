@@ -9,7 +9,13 @@ import math
 from math import acos, cos, hypot, isfinite, pi, sin
 from typing import Any, Sequence
 
-from swarmnet_master.mission_guard import GeofenceConfig, WORLD_GROUND_HALF_EXTENT_M
+from swarmnet_master.formation import MIN_SPACING_M
+from swarmnet_master.mission_guard import (
+    GeofenceConfig,
+    WORLD_GROUND_HALF_EXTENT_M,
+    check_geofence,
+    check_route_geofence,
+)
 
 DEFAULT_NOFLY_MARGIN_M = 1.0
 MAX_NOFLY_ZONES = 16
@@ -693,3 +699,75 @@ def parse_nofly_zones_json(raw_json: str, geo_ref: Any | None = None) -> tuple[N
             raise ValueError(f"zone '{label}' must supply 'waypoints' (lat/lon) or 'vertices_enu'")
         parsed.append(NoFlyZone(zone_id=zid, vertices_xy=tuple(verts), label=label))
     return tuple(parsed)
+
+
+def check_spacing_change(
+    *,
+    spacing_m: float,
+    slot_offsets_xy: Sequence[tuple[float, float]],
+    altitude_m: float,
+    center_xy: tuple[float, float],
+    geofence: GeofenceConfig,
+    planning_zones: Sequence[NoFlyZone] = (),
+    safety_margin_m: float = DEFAULT_NOFLY_MARGIN_M,
+    active_goal_xy: tuple[float, float] | None = None,
+    route_polyline_xy: Sequence[tuple[float, float]] = (),
+    min_spacing_m: float = MIN_SPACING_M,
+    world_half_extent_m: float | None = WORLD_GROUND_HALF_EXTENT_M,
+) -> tuple[bool, str]:
+    """Validate candidate formation spacing >= min_spacing_m and check all slots against fence & no-fly zones."""
+    if not isfinite(spacing_m) or spacing_m < min_spacing_m:
+        return False, f"spacing_m must be >= {min_spacing_m:.1f} m, got {spacing_m!r}"
+
+    ok_f, reason_f = check_geofence(
+        center_xy,
+        slot_offsets_xy,
+        altitude_m,
+        geofence,
+        world_half_extent_m=world_half_extent_m,
+    )
+    if not ok_f:
+        return False, f"cannot set spacing_m={spacing_m:.2f}m: {reason_f}"
+
+    if active_goal_xy is not None:
+        ok_gf, reason_gf = check_geofence(
+            active_goal_xy,
+            slot_offsets_xy,
+            altitude_m,
+            geofence,
+            world_half_extent_m=world_half_extent_m,
+        )
+        if not ok_gf:
+            return False, f"cannot set spacing_m={spacing_m:.2f}m at goal: {reason_gf}"
+        if route_polyline_xy:
+            ok_rf, reason_rf = check_route_geofence(
+                route_polyline_xy,
+                slot_offsets_xy,
+                altitude_m,
+                geofence,
+                world_half_extent_m=world_half_extent_m,
+            )
+            if not ok_rf:
+                return False, f"cannot set spacing_m={spacing_m:.2f}m along route: {reason_rf}"
+
+    if planning_zones:
+        r_form = formation_bounding_radius_m(slot_offsets_xy)
+        check_centers = [center_xy]
+        if active_goal_xy is not None:
+            check_centers.append(active_goal_xy)
+        for cx, cy in check_centers:
+            cand_world = [(cx + dx, cy + dy) for dx, dy in slot_offsets_xy]
+            ok_nf, reason_nf, _ = check_nofly_zones_definition(
+                planning_zones,
+                drone_positions_xy=None,
+                slot_targets_xy=cand_world,
+                inflation_m=r_form + float(safety_margin_m),
+                safety_margin_m=float(safety_margin_m),
+                mission_active=False,
+                world_half_extent_m=world_half_extent_m,
+                max_zones=MAX_TOTAL_OBSTACLES,
+            )
+            if not ok_nf:
+                return False, f"cannot set spacing_m={spacing_m:.2f}m: {reason_nf}"
+
+    return True, f"spacing_m={spacing_m:.2f}m valid"

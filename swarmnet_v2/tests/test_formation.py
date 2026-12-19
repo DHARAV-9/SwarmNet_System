@@ -15,6 +15,7 @@ from swarmnet_master.formation import (
     grid_targets,
     normalize_preset,
     preset_slots,
+    step_spacing_ramp,
 )
 
 
@@ -90,3 +91,22 @@ def test_preset_normalization_and_codes():
     assert formation_type_code("line") == 3
     with pytest.raises(ValueError, match="Unsupported formation preset"):
         normalize_preset("triangle")
+
+
+def test_step_spacing_ramp_smooth_rate_limit():
+    cur = 2.0
+    for _ in range(10):
+        cur, changing = step_spacing_ramp(cur, 3.0, 0.1, max_rate_mps=0.5)
+        assert changing is True
+    assert cur == pytest.approx(2.5)
+    for _ in range(10):
+        cur, changing = step_spacing_ramp(cur, 3.0, 0.1, max_rate_mps=0.5)
+    assert cur == pytest.approx(3.0)
+    cur_done, still_changing = step_spacing_ramp(cur, 3.0, 0.1, max_rate_mps=0.5)
+    assert cur_done == pytest.approx(3.0)
+    assert still_changing is False
+
+    cur_dn, ch_dn = step_spacing_ramp(2.5, 1.5, 0.5, max_rate_mps=0.5)
+    assert cur_dn == pytest.approx(2.25) and ch_dn is True
+    with pytest.raises(ValueError):
+        step_spacing_ramp(2.0, 2.5, -0.1)

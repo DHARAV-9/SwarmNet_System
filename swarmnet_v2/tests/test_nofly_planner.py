@@ -22,6 +22,7 @@ from swarmnet_master.nofly_planner import (  # noqa: E402
     NoFlyZone,
     VIRTUAL_NOFLY_NOTE,
     check_nofly_zones_definition,
+    check_spacing_change,
     formation_bounding_radius_m,
     inflate_polygon_beveled,
     min_path_clearance_m,
@@ -164,3 +165,38 @@ def test_parse_nofly_zones_json_latlon_roundtrip() -> None:
     assert len(parsed) == 1 and parsed[0].label == "Tower"
     for (gx, gy), (ex, ey) in zip(parsed[0].vertices_xy, pts_enu):
         assert math.hypot(gx - ex, gy - ey) < 1e-4
+
+
+def test_check_spacing_change_rejects_min_fence_and_nofly() -> None:
+    """check_spacing_change must block <1.5m, out-of-fence slots, and slots entering no-fly polygons."""
+    fence = GeofenceConfig(radius_m=10.0, center_x_m=0.0, center_y_m=0.0)
+    slots_small = [(s.x, s.y) for s in preset_slots("grid", 5, spacing_m=1.2, grid_width=3)]
+    ok_min, r_min = check_spacing_change(
+        spacing_m=1.2, slot_offsets_xy=slots_small, altitude_m=2.5, center_xy=(0.0, 0.0), geofence=fence
+    )
+    assert ok_min is False and "1.5" in r_min
+
+    slots_ok = [(s.x, s.y) for s in preset_slots("grid", 5, spacing_m=2.0, grid_width=3)]
+    ok_fit, _ = check_spacing_change(
+        spacing_m=2.0, slot_offsets_xy=slots_ok, altitude_m=2.5, center_xy=(0.0, 0.0), geofence=fence
+    )
+    assert ok_fit is True
+
+    slots_wide = [(s.x, s.y) for s in preset_slots("line", 5, spacing_m=4.0, grid_width=3)]
+    ok_fence, r_fence = check_spacing_change(
+        spacing_m=4.0, slot_offsets_xy=slots_wide, altitude_m=2.5, center_xy=(5.0, 0.0), geofence=fence
+    )
+    assert ok_fence is False and "geofence radius" in r_fence
+
+    zone = NoFlyZone("nf-1", ((4.5, -2.0), (8.5, -2.0), (8.5, 2.0), (4.5, 2.0)), "West Pad")
+    big_fence = GeofenceConfig(radius_m=50.0, center_x_m=0.0, center_y_m=0.0)
+    ok_nf, r_nf = check_spacing_change(
+        spacing_m=3.0,
+        slot_offsets_xy=[(s.x, s.y) for s in preset_slots("line", 5, spacing_m=3.0, grid_width=3)],
+        altitude_m=2.5,
+        center_xy=(0.0, 0.0),
+        geofence=big_fence,
+        planning_zones=(zone,),
+        safety_margin_m=1.0,
+    )
+    assert ok_nf is False and "West Pad" in r_nf

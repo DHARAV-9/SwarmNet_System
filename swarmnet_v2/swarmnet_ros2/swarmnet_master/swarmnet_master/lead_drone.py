@@ -130,6 +130,7 @@ class LeadDroneController:
         # Preserve follower slot assignment across steady/moving lead frames unless lead/preset/health changes
         self._follower_slot_indices: dict[int, int] = {}
         self._assignment_sig: tuple | None = None
+        self._topology_sig: tuple | None = None
         self._lifted_followers: dict[int, tuple[float, float, float]] = {}
         self._role_epoch: int = 0
 
@@ -153,6 +154,7 @@ class LeadDroneController:
         self._has_filtered_sample = False
         self._follower_slot_indices = {}
         self._assignment_sig = None
+        self._topology_sig = None
         self._lifted_followers.clear()
         self.state = LEAD_STATE_IDLE
         self.reason = "lead-drone mode inactive"
@@ -405,6 +407,7 @@ class LeadDroneController:
         live_positions: Mapping[int, Vector3],
         live_velocities: Mapping[int, Vector3],
         use_hungarian: bool = True,
+        external_speed_scale: float = 1.0,
     ) -> LeadTickOutput:
         """Advance lead-drone kinematics and compute one command pose for every active vehicle."""
         if self.lead_drone_id is None:
@@ -431,7 +434,9 @@ class LeadDroneController:
             des_dir = self.teleop_target_vxy
         else:
             des_dir = (0.0, 0.0)
-        lead_speed_scale = self._compute_follower_clearance_scale(lead_id, follower_ids, live_positions, des_dir)
+        follower_scale = self._compute_follower_clearance_scale(lead_id, follower_ids, live_positions, des_dir)
+        ext_scale = max(0.0, min(1.0, float(external_speed_scale)))
+        lead_speed_scale = min(follower_scale, ext_scale)
         self._step_lead_kinematics(dt_s, now_mono, max_follower_r, lead_speed_scale=lead_speed_scale)
 
         anchor_x, anchor_y, _ = self.filtered_pos
@@ -440,8 +445,8 @@ class LeadDroneController:
             for s in zero_follower_slots
         ]
 
-        sig = (lead_id, preset, spacing_m, altitude_m, use_hungarian, follower_ids, self._role_epoch)
-        if sig != self._assignment_sig and follower_ids:
+        topo_sig = (lead_id, preset, use_hungarian, follower_ids, self._role_epoch)
+        if topo_sig != self._topology_sig and follower_ids:
             if use_hungarian:
                 fallback = {did: slot.xyz for did, slot in zip(follower_ids, follower_slots_world)}
                 pos_map = {did: live_positions.get(did, fallback[did]) for did in follower_ids}
@@ -458,9 +463,9 @@ class LeadDroneController:
                 self._follower_slot_indices = assigned
             else:
                 self._follower_slot_indices = {did: idx for idx, did in enumerate(follower_ids)}
-            self._assignment_sig = sig
+            self._topology_sig = topo_sig
 
-            # Check role-switch 2D chord conflicts against other vehicles; hold XY until climbed above transit_climb_gate_m
+            # Check role-switch/preset 2D chord conflicts against peers; avoid triggering during spacing ramps
             self._lifted_followers.clear()
             lift_rank = 0
             for did, slot_idx in self._follower_slot_indices.items():
@@ -482,6 +487,7 @@ class LeadDroneController:
                         self._lifted_followers[did] = (float(cur[0]), float(cur[1]), lift_m)
                         lift_rank += 1
                         break
+        self._assignment_sig = (lead_id, preset, spacing_m, altitude_m, use_hungarian, follower_ids, self._role_epoch)
 
         ff_vx = self.filtered_vel[0] if self.state != LEAD_STATE_STALE else 0.0
         ff_vy = self.filtered_vel[1] if self.state != LEAD_STATE_STALE else 0.0

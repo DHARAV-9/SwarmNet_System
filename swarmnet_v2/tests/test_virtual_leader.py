@@ -13,7 +13,12 @@ MASTER_ROOT = Path(__file__).resolve().parent.parent / "swarmnet_ros2" / "swarmn
 if str(MASTER_ROOT) not in sys.path:
     sys.path.insert(0, str(MASTER_ROOT))
 
-from swarmnet_master.formation import formation_targets, preset_slots  # noqa: E402
+from swarmnet_master.formation import (  # noqa: E402
+    SPACING_CHANGE_SPEED_SCALE,
+    formation_targets,
+    preset_slots,
+    step_spacing_ramp,
+)
 from swarmnet_master.safety import SafetyMonitor  # noqa: E402
 from swarmnet_master.virtual_leader import (  # noqa: E402
     STATE_ARRIVED,
@@ -328,3 +333,33 @@ def test_arrival_chain_hold_and_finish() -> None:
     step_done = leader.step(dt_s=0.05, now_mono=t + 0.05, max_drone_error_m=0.05)
     assert step_done.route_waypoints_xy == ()
     assert step_done.goal_xy is None
+
+
+def test_virtual_leader_slows_while_spacing_changes_during_motion() -> None:
+    """Fleet cruise speed must slow down within accel limits while formation spacing ramps mid-flight."""
+    leader = VirtualLeader(VirtualLeaderConfig(max_speed_mps=1.5, max_accel_mps2=0.75))
+    t = 0.0
+    leader.set_goal(40.0, 0.0, now_mono=t)
+    # Accelerate up to full 1.5 m/s cruise first
+    for _ in range(60):
+        t += 0.05
+        step = leader.step(dt_s=0.05, now_mono=t, max_drone_error_m=0.05, external_speed_scale=1.0)
+    assert step.speed_mps == pytest.approx(1.5, abs=1e-4)
+
+    # Trigger spacing change 2.0 -> 3.0 m at 0.5 m/s (takes 2.0 s); fleet slows to 1.5 * SPACING_CHANGE_SPEED_SCALE
+    cur_sp = 2.0
+    min_slow_spd = 999.0
+    for _ in range(45):
+        t += 0.05
+        cur_sp, changing = step_spacing_ramp(cur_sp, 3.0, 0.05, max_rate_mps=0.5)
+        scale = SPACING_CHANGE_SPEED_SCALE if changing else 1.0
+        step = leader.step(dt_s=0.05, now_mono=t, max_drone_error_m=0.05, external_speed_scale=scale)
+        if changing:
+            min_slow_spd = min(min_slow_spd, step.speed_mps)
+    assert cur_sp == pytest.approx(3.0)
+    assert min_slow_spd <= 1.5 * SPACING_CHANGE_SPEED_SCALE + 0.05
+    # After ramp finishes, cruise resumes smoothly back toward 1.5 m/s
+    for _ in range(40):
+        t += 0.05
+        step_resumed = leader.step(dt_s=0.05, now_mono=t, max_drone_error_m=0.05, external_speed_scale=1.0)
+    assert step_resumed.speed_mps == pytest.approx(1.5, abs=1e-4)
