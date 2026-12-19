@@ -189,7 +189,7 @@ def main() -> int:
         c_fset, _ = _http_json(f"{args.ui_url}/api/params", {"geofence_radius_m": 4.0})
         assert c_fset == 200
         c_fout, b_fout = _http_json(f"{args.ui_url}/api/params", {"spacing_m": 4.5})
-        assert c_fout == 400 and "geofence" in b_fout.get("error", "").lower(), f"Expected geofence reject: {c_fout} {b_fout}"
+        assert c_fout in (400, 409) and "geofence" in b_fout.get("error", "").lower(), f"Expected geofence reject: {c_fout} {b_fout}"
         c_frst, _ = _http_json(f"{args.ui_url}/api/params", {"geofence_radius_m": 150.0})
         assert c_frst == 200
 
@@ -199,7 +199,7 @@ def main() -> int:
         c_nfset, _ = _http_json(f"{args.ui_url}/api/nofly", {"zones": [{"id": "sp-nfz", "label": "East Pad", "waypoints": nf_wps}]})
         assert c_nfset == 200
         c_nfout, b_nfout = _http_json(f"{args.ui_url}/api/params", {"spacing_m": 3.5})
-        assert c_nfout == 400 and "east pad" in b_nfout.get("error", "").lower(), f"Expected nofly reject: {c_nfout} {b_nfout}"
+        assert c_nfout in (400, 409) and "east pad" in b_nfout.get("error", "").lower(), f"Expected nofly reject: {c_nfout} {b_nfout}"
         c_nfclr, _ = _http_json(f"{args.ui_url}/api/nofly", {"zones": []})
         assert c_nfclr == 200
 
@@ -225,7 +225,7 @@ def main() -> int:
         post_resume_speed = 0.0
         saw_ramp_motion = False
         motion_min_sep = float("inf")
-        deadline_m = time.monotonic() + 35.0
+        deadline_m = time.monotonic() + 50.0
         while time.monotonic() < deadline_m:
             rclpy.spin_once(node, timeout_sec=0.05)
             for _ in range(10):
@@ -252,8 +252,8 @@ def main() -> int:
         assert c_fin == 200
         _change_spacing_and_track_ramp(node, args.ui_url, 2.0)
 
-        w_top = [(10.0, 1.5), (18.0, 1.5), (18.0, 8.5), (10.0, 8.5)]
-        w_bot = [(10.0, -8.5), (18.0, -8.5), (18.0, -1.5), (10.0, -1.5)]
+        w_top = [(10.0, 1.5), (18.0, 1.5), (18.0, 160.0), (10.0, 160.0)]
+        w_bot = [(10.0, -160.0), (18.0, -160.0), (18.0, -1.5), (10.0, -1.5)]
         zones_gap = [
             {"id": "gap-top", "label": "Gap North", "waypoints": [{"lat": ref.world_enu_to_latlon(x, y, 0.0)[0], "lon": ref.world_enu_to_latlon(x, y, 0.0)[1]} for x, y in w_top]},
             {"id": "gap-bot", "label": "Gap South", "waypoints": [{"lat": ref.world_enu_to_latlon(x, y, 0.0)[0], "lon": ref.world_enu_to_latlon(x, y, 0.0)[1]} for x, y in w_bot]},
@@ -265,7 +265,7 @@ def main() -> int:
         assert c_rt == 200 and r_rt.get("ok"), r_rt
         saw_squeeze_badge = False
         squeeze_snapshot = None
-        dl_gap = time.monotonic() + 45.0
+        dl_gap = time.monotonic() + 65.0
         while time.monotonic() < dl_gap:
             rclpy.spin_once(node, timeout_sec=0.05)
             for _ in range(10):

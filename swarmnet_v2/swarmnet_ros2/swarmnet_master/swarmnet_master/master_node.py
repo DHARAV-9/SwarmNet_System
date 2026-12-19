@@ -62,6 +62,7 @@ from swarmnet_master.mission_guard import (
     check_geofence,
     check_geofence_change,
     check_relocation_allowed,
+    check_route_geofence,
     world_ground_warning_for_circle,
 )
 from swarmnet_master.nofly_planner import (
