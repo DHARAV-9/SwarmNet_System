@@ -98,55 +98,60 @@ def _probe_gz_live_rate_capability(topic_hint: str) -> dict:
         svc_info = info_res.stdout.strip()
 
         def _measure_15s_after_first_frame() -> dict:
-            probe_py = (
-                "import json, time, urllib.request\n"
-                "def health():\n"
-                "    return json.loads(urllib.request.urlopen('http://127.0.0.1:17050/healthz', timeout=3).read())\n"
-                "t_open = time.monotonic()\n"
-                "resp = urllib.request.urlopen('http://127.0.0.1:17050/video', timeout=25)\n"
-                "buf = bytearray(); t_first = None; rx_first = None; frames = 0; end_t = None\n"
-                "try:\n"
-                "    while True:\n"
-                "        chunk = resp.read(8192)\n"
-                "        if not chunk:\n"
-                "            break\n"
-                "        buf.extend(chunk)\n"
-                "        while True:\n"
-                "            s = buf.find(b'\\xff\\xd8')\n"
-                "            if s < 0:\n"
-                "                if buf.endswith(b'\\xff'): del buf[:-1]\n"
-                "                else: buf.clear()\n"
-                "                break\n"
-                "            if s > 0: del buf[:s]\n"
-                "            e = buf.find(b'\\xff\\xd9', 2)\n"
-                "            if e < 0: break\n"
-                "            del buf[:e+2]\n"
-                "            now = time.monotonic()\n"
-                "            if t_first is None:\n"
-                "                t_first = now\n"
-                "                rx_first = int(health().get('frames_received') or 0)\n"
-                "                end_t = t_first + 15.0\n"
-                "            else:\n"
-                "                frames += 1\n"
-                "        if end_t is not None and time.monotonic() >= end_t:\n"
-                "            break\n"
-                "        if t_first is None and (time.monotonic() - t_open) > 22.0:\n"
-                "            raise TimeoutError('No first frame during set_rate probe')\n"
-                "finally:\n"
-                "    resp.close()\n"
-                "t_done = time.monotonic()\n"
-                "rx_end = int(health().get('frames_received') or 0)\n"
-                "dt = max(1e-3, t_done - t_first)\n"
-                "print(json.dumps({\n"
-                "    'ttff_s': round(t_first - t_open, 3),\n"
-                "    'window_s': round(dt, 3),\n"
-                "    'http_frames': frames,\n"
-                "    'http_fps': round(frames / dt, 3),\n"
-                "    'gz_sensor_hz': round((rx_end - rx_first) / dt, 3),\n"
-                "}))\n"
-            )
+            probe_py = """
+import json, time, urllib.request
+def health():
+    return json.loads(urllib.request.urlopen('http://127.0.0.1:17050/healthz', timeout=3).read())
+t_open = time.monotonic()
+resp = urllib.request.urlopen('http://127.0.0.1:17050/video', timeout=25)
+buf = bytearray(); t_first = None; rx_first = None; frames = 0; end_t = None
+try:
+    while True:
+        chunk = resp.read(8192)
+        if not chunk:
+            break
+        buf.extend(chunk)
+        while True:
+            s = buf.find(b'\\xff\\xd8')
+            if s < 0:
+                if buf.endswith(b'\\xff'):
+                    del buf[:-1]
+                else:
+                    buf.clear()
+                break
+            if s > 0:
+                del buf[:s]
+            e = buf.find(b'\\xff\\xd9', 2)
+            if e < 0:
+                break
+            del buf[:e + 2]
+            now = time.monotonic()
+            if t_first is None:
+                t_first = now
+                rx_first = int(health().get('frames_received') or 0)
+                end_t = t_first + 15.0
+            else:
+                frames += 1
+        if end_t is not None and time.monotonic() >= end_t:
+            break
+        if t_first is None and (time.monotonic() - t_open) > 22.0:
+            raise TimeoutError('No first frame during set_rate probe')
+finally:
+    resp.close()
+t_done = time.monotonic()
+rx_end = int(health().get('frames_received') or 0)
+dt = max(1e-3, t_done - t_first)
+print(json.dumps({
+    'ttff_s': round(t_first - t_open, 3),
+    'window_s': round(dt, 3),
+    'http_frames': frames,
+    'http_fps': round(frames / dt, 3),
+    'gz_sensor_hz': round((rx_end - rx_first) / dt, 3),
+}))
+""".lstrip()
             res = subprocess.run(
-                _docker_cmd("px4_sitl", f"python3 -c {probe_py!r}"),
+                _docker_cmd("px4_sitl", "python3 -"),
+                input=probe_py,
                 capture_output=True,
                 text=True,
                 timeout=45.0,
@@ -482,7 +487,7 @@ def main() -> int:
                 cond, window_s=args.window_s, probe_gz_services=probe, benchmark_only_config=False
             )
         except Exception as exc:
-            if cond["mode"] == "camera":
+            if cond["mode"] == "camera" and "fleet_hover_control.py takeoff" in str(exc):
                 print(
                     f"[step3-bench] {cond['label']} failed normal flight settings ({exc}); "
                     f"retrying with benchmark-only config and marking NOT FLYABLE",
