@@ -92,15 +92,18 @@ def test_camera_streams_payload_and_source_config_resolution() -> None:
 
 
 def test_build_ffmpeg_cmd_mjpeg_and_rtsp_bounds() -> None:
-    """Verify ffmpeg command enforces <= 640x480 and <= 10 fps for both HTTP MJPEG and RTSP."""
+    """Verify ffmpeg command preserves low-rate HTTP MJPEG frames via passthrough while bounding RTSP fps & size."""
     http_cmd = build_ffmpeg_cmd("http://phone:8080/video")
     assert "-rtsp_transport" not in http_cmd
     vf_http = http_cmd[http_cmd.index("-vf") + 1]
-    assert f"fps={DEFAULT_MAX_FPS:g}" in vf_http
+    assert "fps=" not in vf_http
+    assert "-vsync" in http_cmd and http_cmd[http_cmd.index("-vsync") + 1] == "passthrough"
     assert f"min({DEFAULT_MAX_WIDTH},iw)" in vf_http
     assert f"min({DEFAULT_MAX_HEIGHT},ih)" in vf_http
 
     rtsp_cmd = build_ffmpeg_cmd("rtsp://10.0.0.5:554/h264")
+    vf_rtsp = rtsp_cmd[rtsp_cmd.index("-vf") + 1]
+    assert f"fps={DEFAULT_MAX_FPS:g}" in vf_rtsp
     assert "-rtsp_transport" in rtsp_cmd and "tcp" in rtsp_cmd
     assert "-stimeout" in rtsp_cmd
     assert "-f" in rtsp_cmd and "image2pipe" in rtsp_cmd

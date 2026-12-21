@@ -464,9 +464,10 @@ def build_ffmpeg_cmd(
     max_fps: float = DEFAULT_MAX_FPS,
     quality: int = DEFAULT_JPEG_QUALITY,
 ) -> list[str]:
-    """Build low-latency ffmpeg command converting HTTP MJPEG or RTSP into <= 640x480 @ <= 10 fps JPEGs."""
+    """Build low-latency ffmpeg command converting HTTP MJPEG or RTSP into <= 640x480 @ <= max_fps JPEGs."""
     valid_url = validate_camera_url(url)
     scheme = urllib.parse.urlsplit(valid_url).scheme.lower()
+    is_rtsp = scheme.startswith("rtsp")
     cmd = [
         "ffmpeg",
         "-nostdin",
@@ -478,20 +479,26 @@ def build_ffmpeg_cmd(
         "-flags",
         "low_delay",
     ]
-    if scheme.startswith("rtsp"):
+    if is_rtsp:
         cmd.extend(["-rtsp_transport", "tcp", "-stimeout", "5000000"])
+        vf = (
+            f"fps={max_fps:g},"
+            f"scale='min({max_width},iw)':'min({max_height},ih)':force_original_aspect_ratio=decrease"
+        )
+        sync_args: list[str] = []
     else:
         cmd.extend(["-reconnect", "1", "-reconnect_streamed", "1", "-reconnect_delay_max", "2"])
-    vf = (
-        f"fps={max_fps:g},"
-        f"scale='min({max_width},iw)':'min({max_height},ih)':force_original_aspect_ratio=decrease"
-    )
+        # HTTP mpjpeg has no input timestamps (ffmpeg assumes 25 fps, so -vf fps=10 drops 60% of 3 Hz frames);
+        # pass every decoded HTTP frame straight through and enforce max_fps via wall-clock gate in _run_loop.
+        vf = f"scale='min({max_width},iw)':'min({max_height},ih)':force_original_aspect_ratio=decrease"
+        sync_args = ["-vsync", "passthrough"]
     cmd.extend([
         "-i",
         valid_url,
         "-an",
         "-vf",
         vf,
+        *sync_args,
         "-q:v",
         str(int(quality)),
         "-f",

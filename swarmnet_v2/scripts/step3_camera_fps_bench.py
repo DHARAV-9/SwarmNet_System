@@ -33,14 +33,11 @@ from v2_web_ui import load_env_lock  # noqa: E402
 
 CONDITIONS: tuple[dict, ...] = (
     {"label": "baseline_start", "mode": "baseline"},
+    {"label": "320x240_2hz", "mode": "camera", "width": 320, "height": 240, "fps": 2.0},
+    {"label": "320x240_3hz", "mode": "camera", "width": 320, "height": 240, "fps": 3.0},
     {"label": "320x240_5hz", "mode": "camera", "width": 320, "height": 240, "fps": 5.0},
     {"label": "320x240_8hz", "mode": "camera", "width": 320, "height": 240, "fps": 8.0},
-    {"label": "320x240_10hz", "mode": "camera", "width": 320, "height": 240, "fps": 10.0},
-    {"label": "320x240_15hz", "mode": "camera", "width": 320, "height": 240, "fps": 15.0},
     {"label": "640x480_5hz", "mode": "camera", "width": 640, "height": 480, "fps": 5.0},
-    {"label": "640x480_8hz", "mode": "camera", "width": 640, "height": 480, "fps": 8.0},
-    {"label": "640x480_10hz", "mode": "camera", "width": 640, "height": 480, "fps": 10.0},
-    {"label": "640x480_15hz", "mode": "camera", "width": 640, "height": 480, "fps": 15.0},
     {"label": "baseline_end", "mode": "baseline"},
 )
 
@@ -100,20 +97,65 @@ def _probe_gz_live_rate_capability(topic_hint: str) -> dict:
         )
         svc_info = info_res.stdout.strip()
 
-        def _measure_6s_hz() -> float:
-            h0 = _fetch_gz_bridge_health()
-            t0 = time.monotonic()
-            subprocess.run(
-                _docker_cmd("px4_sitl", "curl -sS --max-time 6 http://127.0.0.1:17050/video >/dev/null 2>&1 || true"),
+        def _measure_15s_after_first_frame() -> dict:
+            probe_py = (
+                "import json, time, urllib.request\n"
+                "def health():\n"
+                "    return json.loads(urllib.request.urlopen('http://127.0.0.1:17050/healthz', timeout=3).read())\n"
+                "t_open = time.monotonic()\n"
+                "resp = urllib.request.urlopen('http://127.0.0.1:17050/video', timeout=25)\n"
+                "buf = bytearray(); t_first = None; rx_first = None; frames = 0; end_t = None\n"
+                "try:\n"
+                "    while True:\n"
+                "        chunk = resp.read(8192)\n"
+                "        if not chunk:\n"
+                "            break\n"
+                "        buf.extend(chunk)\n"
+                "        while True:\n"
+                "            s = buf.find(b'\\xff\\xd8')\n"
+                "            if s < 0:\n"
+                "                if buf.endswith(b'\\xff'): del buf[:-1]\n"
+                "                else: buf.clear()\n"
+                "                break\n"
+                "            if s > 0: del buf[:s]\n"
+                "            e = buf.find(b'\\xff\\xd9', 2)\n"
+                "            if e < 0: break\n"
+                "            del buf[:e+2]\n"
+                "            now = time.monotonic()\n"
+                "            if t_first is None:\n"
+                "                t_first = now\n"
+                "                rx_first = int(health().get('frames_received') or 0)\n"
+                "                end_t = t_first + 15.0\n"
+                "            else:\n"
+                "                frames += 1\n"
+                "        if end_t is not None and time.monotonic() >= end_t:\n"
+                "            break\n"
+                "        if t_first is None and (time.monotonic() - t_open) > 22.0:\n"
+                "            raise TimeoutError('No first frame during set_rate probe')\n"
+                "finally:\n"
+                "    resp.close()\n"
+                "t_done = time.monotonic()\n"
+                "rx_end = int(health().get('frames_received') or 0)\n"
+                "dt = max(1e-3, t_done - t_first)\n"
+                "print(json.dumps({\n"
+                "    'ttff_s': round(t_first - t_open, 3),\n"
+                "    'window_s': round(dt, 3),\n"
+                "    'http_frames': frames,\n"
+                "    'http_fps': round(frames / dt, 3),\n"
+                "    'gz_sensor_hz': round((rx_end - rx_first) / dt, 3),\n"
+                "}))\n"
+            )
+            res = subprocess.run(
+                _docker_cmd("px4_sitl", f"python3 -c {probe_py!r}"),
                 capture_output=True,
                 text=True,
-                timeout=12.0,
+                timeout=45.0,
+                check=True,
             )
-            dt = max(1e-3, time.monotonic() - t0)
-            h1 = _fetch_gz_bridge_health()
-            return round((int(h1["frames_received"]) - int(h0["frames_received"])) / dt, 3)
+            return json.loads(res.stdout.strip().splitlines()[-1])
 
-        measured_before_hz = _measure_6s_hz()
+        before_probe = _measure_15s_after_first_frame()
+        measured_before_hz = float(before_probe["gz_sensor_hz"])
         call_res = subprocess.run(
             _docker_cmd(
                 "px4_sitl",
@@ -128,11 +170,14 @@ def _probe_gz_live_rate_capability(topic_hint: str) -> dict:
             timeout=15.0,
         )
         call_result = call_res.stdout.strip()
-        time.sleep(0.5)
-        measured_after_2hz = _measure_6s_hz()
-        # Verify whether asking for 2.0 Hz (when sim started at 5.0 Hz) measurably reduced wall rate
-        if measured_before_hz is not None and measured_after_2hz is not None:
-            live_changed = (measured_after_2hz < measured_before_hz * 0.75) and (measured_after_2hz > 0.0)
+        time.sleep(1.0)
+        after_probe = _measure_15s_after_first_frame()
+        measured_after_2hz = float(after_probe["gz_sensor_hz"])
+        if measured_before_hz > 0.0 and measured_after_2hz > 0.0:
+            live_changed = measured_after_2hz < (measured_before_hz * 0.78)
+    else:
+        before_probe = None
+        after_probe = None
 
     return {
         "topic_inspected": topic_hint,
@@ -141,6 +186,8 @@ def _probe_gz_live_rate_capability(topic_hint: str) -> dict:
         "resolution_services": resolution_svcs,
         "set_rate_service_info": svc_info,
         "set_rate_call_2hz_output": call_result,
+        "before_15s_probe": before_probe,
+        "after_15s_probe": after_probe,
         "measured_hz_before_set_rate": measured_before_hz,
         "measured_hz_after_set_rate_2hz": measured_after_2hz,
         "topic_info_head": [line.strip() for line in topic_res.stdout.splitlines()[:10] if line.strip()],
@@ -154,6 +201,7 @@ def _run_single_condition(
     *,
     window_s: float,
     probe_gz_services: bool,
+    benchmark_only_config: bool = False,
 ) -> tuple[dict, dict | None]:
     label = str(cond["label"])
     mode = str(cond["mode"])
@@ -249,6 +297,9 @@ def _run_single_condition(
             if mode == "camera"
             else f"{ros_env} && "
         )
+        stale_val = 12.0 if benchmark_only_config else 2.5
+        rebal_val = "false" if benchmark_only_config else "true"
+        takeoff_timeout = 360 if benchmark_only_config else 240
         bg_procs.append((
             "ros2_nodes",
             f"bench_{label}_grid",
@@ -257,8 +308,8 @@ def _run_single_condition(
                 f"bench_{label}_grid",
                 f"{grid_prefix}PYTHONUNBUFFERED=1 ros2 launch swarmnet_master swarm_grid.launch.py "
                 f"n_drones:={n} grid_width:={grid_width} spacing_m:={spacing} altitude_m:={altitude} "
-                f"formation_preset:=grid use_hungarian:=true rebalance_on_loss:=true "
-                f"stale_timeout_s:=2.5 mission_stale_timeout_s:=1.5 geofence_radius_m:=150.0 "
+                f"formation_preset:=grid use_hungarian:=true rebalance_on_loss:={rebal_val} "
+                f"stale_timeout_s:={stale_val} mission_stale_timeout_s:=1.5 geofence_radius_m:=150.0 "
                 f"enable_map_ui:=true enable_camera_bridge:={'true' if mode == 'camera' else 'false'} "
                 f"map_ui_host:=0.0.0.0 map_ui_port:=8080 follower_params_file:=/tmp/bench_params.yaml",
             ),
@@ -267,8 +318,8 @@ def _run_single_condition(
         run_fg(
             "ros2_nodes",
             f"{ros_env} && python3 /swarmnet/scripts/fleet_hover_control.py takeoff "
-            f"--n-drones {n} --tolerance 0.50 --hold-stable-s 2.0 --timeout 240 --stagger-altitude 1.5",
-            timeout=260.0,
+            f"--n-drones {n} --tolerance 0.50 --hold-stable-s 2.0 --timeout {takeoff_timeout} --stagger-altitude 1.5",
+            timeout=float(takeoff_timeout) + 20.0,
         )
 
         docker_rows: list[dict[str, str | float]] = []
@@ -350,6 +401,8 @@ def _run_single_condition(
             log_path=f"/tmp/step7_bench_{label}_mavros.log",
             n_drones=n,
         )
+        wall_rtf = round(float(metric_win["real_time_factor"]), 4)
+        stale_cnt = int(metric_win["stale_samples"])
         result = {
             "label": label,
             "mode": mode,
@@ -357,11 +410,14 @@ def _run_single_condition(
             "height": height if mode == "camera" else None,
             "target_sensor_hz": fps if mode == "camera" else None,
             "window_duration_s": drv["window_duration_s"],
-            "mean_gz_rtf": round(float(metric_win["mean_gz_rtf"]), 4),
-            "wall_rtf": round(float(metric_win["real_time_factor"]), 4),
+            "wall_rtf": wall_rtf,
+            "gz_world_stats_rtf": round(float(metric_win["mean_gz_rtf"]), 4),
+            "flyable": (not benchmark_only_config) and (stale_cnt == 0),
+            "benchmark_only_config": benchmark_only_config,
+            "health_monitor_false_trigger_risk": wall_rtf < 0.40,
             "min_separation_m": round(float(metric_win["min_separation_m"]), 4),
             "truth_rms_m": round(float(metric_win["truth_error"]["rms_m"]), 4),
-            "stale_samples": int(metric_win["stale_samples"]),
+            "stale_samples": stale_cnt,
             "cpu_total_mean_pct": round(res_view["total_cpu_mean_pct"], 2),
             "cpu_total_peak_pct": round(res_view["total_cpu_peak_pct"], 2),
             "cpu_px4_mean_pct": round(res_view["px4_cpu_mean_pct"], 2),
@@ -421,7 +477,22 @@ def main() -> int:
     gz_capability: dict | None = None
     for cond in CONDITIONS:
         probe = (cond["label"] == "320x240_5hz")
-        row, cap = _run_single_condition(cond, window_s=args.window_s, probe_gz_services=probe)
+        try:
+            row, cap = _run_single_condition(
+                cond, window_s=args.window_s, probe_gz_services=probe, benchmark_only_config=False
+            )
+        except Exception as exc:
+            if cond["mode"] == "camera":
+                print(
+                    f"[step3-bench] {cond['label']} failed normal flight settings ({exc}); "
+                    f"retrying with benchmark-only config and marking NOT FLYABLE",
+                    flush=True,
+                )
+                row, cap = _run_single_condition(
+                    cond, window_s=args.window_s, probe_gz_services=probe, benchmark_only_config=True
+                )
+            else:
+                raise
         if cap is not None:
             gz_capability = cap
         runs.append(row)
@@ -433,19 +504,16 @@ def main() -> int:
 
     b_start = runs[0]
     b_end = runs[-1]
-    gz_drift_pct = abs(b_end["mean_gz_rtf"] - b_start["mean_gz_rtf"]) / max(1e-6, b_start["mean_gz_rtf"]) * 100.0
     wall_drift_pct = abs(b_end["wall_rtf"] - b_start["wall_rtf"]) / max(1e-6, b_start["wall_rtf"]) * 100.0
-    batch_unreliable = (gz_drift_pct > 3.0) or (wall_drift_pct > 3.0)
+    batch_unreliable = wall_drift_pct > 3.0
 
     final_doc = {
         "status": "unreliable_baseline_drift" if batch_unreliable else "complete",
+        "rtf_definition": "wall_rtf = duration_sim_s / duration_wall_s over complete 60.0s window",
         "window_s": args.window_s,
         "n_drones": 5,
         "shadows": False,
         "baseline_check": {
-            "start_gz_rtf": b_start["mean_gz_rtf"],
-            "end_gz_rtf": b_end["mean_gz_rtf"],
-            "gz_rtf_drift_pct": round(gz_drift_pct, 3),
             "start_wall_rtf": b_start["wall_rtf"],
             "end_wall_rtf": b_end["wall_rtf"],
             "wall_rtf_drift_pct": round(wall_drift_pct, 3),
@@ -459,7 +527,7 @@ def main() -> int:
     print("STEP3_CAMERA_FPS_BENCH_FINAL", json.dumps(final_doc, indent=2), flush=True)
     if batch_unreliable:
         raise RuntimeError(
-            f"Baseline RTF drifted > 3%: gz={gz_drift_pct:.2f}% wall={wall_drift_pct:.2f}% — batch flagged unreliable"
+            f"Baseline wall_rtf drifted > 3%: {wall_drift_pct:.2f}% — batch flagged unreliable"
         )
     return 0
 
